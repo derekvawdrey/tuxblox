@@ -754,8 +754,8 @@ FONTS
         printf 'ERROR: the icon theme is missing from the stack\n' >&2
         exit 1
     fi
-    if ! ls "$$StageDir"/fonts/AdwaitaSans-*.ttf >/dev/null 2>&1 || ! ls "$$StageDir"/fonts/AdwaitaMono-*.ttf >/dev/null 2>&1; then
-        printf 'ERROR: the stack is missing AdwaitaSans or AdwaitaMono\n' >&2
+    if ! ls "$$StageDir"/fonts/Inter-*.ttf >/dev/null 2>&1 || ! ls "$$StageDir"/fonts/AdwaitaMono-*.ttf >/dev/null 2>&1; then
+        printf 'ERROR: the stack is missing Inter or AdwaitaMono\n' >&2
         exit 1
     fi
     find "$$StageDir" \( -name '*.a' -o -name '*.la' \) -delete
@@ -977,13 +977,14 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_SVGS) $(TUXBLOX
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
 	        $${FLATPAK_ARG:-} && cmake --build build -j"$(JOBS)"'
 	@if [ ! -f launcher/build/TuxBloxLauncher ]; then echo "!! launcher/build/TuxBloxLauncher was not built" >&2; exit 1; fi
-	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd launcher && ./smoke-test.sh build/TuxBloxLauncher $(UI); \
+	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd launcher && ./smoke-test.sh build/TuxBloxLauncher $(UI) build/libtuxbloxui.so; \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi
 	@mkdir -p $(ART)
 	rm -rf $(ART)/launcher && mv launcher/build $(ART)/launcher
 	cp $(ART)/launcher/TuxBloxLauncher $@
 	rm -rf $(NATIVE)/libtuxblox && mkdir -p $(NATIVE)/libtuxblox
 	tar --zstd -xf $(UI) -C $(NATIVE)/libtuxblox
+	cp $(ART)/launcher/libtuxbloxui.so $(NATIVE)/libtuxblox/lib/x86_64-linux-gnu/
 
 define BUILD_ENTRY_POINT
 set -euo pipefail

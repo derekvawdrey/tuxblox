@@ -239,6 +239,7 @@ add_library(launcher_core STATIC
     src/session_log_match.cpp
     src/log_entry.cpp
     src/session_log_reader.cpp
+    src/ui_module.cpp
 )
 add_library(launcher_licenses STATIC src/license_tree.cpp)
 target_include_directories(launcher_licenses PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -264,7 +265,7 @@ if(TUXBLOX_TEST_SETUP_URL)
     target_compile_definitions(launcher_core PUBLIC TUXBLOX_TEST_SETUP_URL)
 endif()
 target_link_libraries(launcher_core PUBLIC
-    ${TUXBLOX_SHARED_LIBS} ${CMAKE_DL_LIBS} Threads::Threads PkgConfig::GDK_PIXBUF)
+    ${TUXBLOX_SHARED_LIBS} ${CMAKE_DL_LIBS} Threads::Threads)
 # --exclude-libs keeps these archives' symbols out of the binary's dynamic symbol table. They are
 # still linked in and callable from our own code; this only controls whether they are exported.
 # It is load-bearing for zlib, which this process holds twice on purpose: a static copy inside
@@ -320,6 +321,8 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
     endif()
 
     add_library(launcher_ui_adw STATIC
+        src/ui_adw/icons.cpp
+        src/ui_exports.cpp
         src/ui_adw/widgets.cpp
         src/ui_adw/dialog.cpp
         src/ui_adw/message_box.cpp
@@ -349,7 +352,18 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
     target_include_directories(launcher_ui_adw PUBLIC
         src src/ui_adw ${CMAKE_BINARY_DIR}/generated ${ADWAITA_INCLUDE_DIRS} ${X11_INCLUDE_DIRS})
     target_compile_options(launcher_ui_adw PUBLIC ${ADWAITA_CFLAGS_OTHER})
-    target_link_libraries(launcher_ui_adw PUBLIC launcher_core ${ADWAITA_LINK_LIBRARIES} ${X11_LINK_LIBRARIES})
+    target_link_libraries(launcher_ui_adw PUBLIC ${ADWAITA_LINK_LIBRARIES} ${X11_LINK_LIBRARIES})
+    target_include_directories(launcher_ui_adw PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+        $<TARGET_PROPERTY:launcher_core,INTERFACE_INCLUDE_DIRECTORIES>)
+    set_target_properties(launcher_ui_adw PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    add_library(tuxbloxui MODULE $<TARGET_OBJECTS:launcher_ui_adw>)
+    set_target_properties(tuxbloxui PROPERTIES
+        PREFIX "lib" OUTPUT_NAME "tuxbloxui"
+        BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN")
+    target_link_libraries(tuxbloxui PRIVATE ${ADWAITA_LINK_LIBRARIES} ${X11_LINK_LIBRARIES} PkgConfig::GDK_PIXBUF)
+    # Without this the module's calls bind to the shim in the executable, which calls back.
+    target_link_options(tuxbloxui PRIVATE -Wl,-Bsymbolic-functions)
     add_dependencies(launcher_ui_adw generate_asset_headers generate_logo_header)
 
     add_executable(TuxBloxLauncher
@@ -357,7 +371,11 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         src/watch_launch.cpp
     )
     target_include_directories(TuxBloxLauncher PRIVATE ${CMAKE_BINARY_DIR}/generated)
-    target_link_libraries(TuxBloxLauncher PRIVATE launcher_core launcher_ui_adw ${CMAKE_DL_LIBS} Threads::Threads)
+    target_link_libraries(TuxBloxLauncher PRIVATE
+        -Wl,--whole-archive launcher_core -Wl,--no-whole-archive
+        ${CMAKE_DL_LIBS} Threads::Threads)
+    set_target_properties(TuxBloxLauncher PROPERTIES ENABLE_EXPORTS TRUE)
+    add_dependencies(TuxBloxLauncher tuxbloxui)
     if(TUXBLOX_FLATPAK)
         target_link_libraries(TuxBloxLauncher PRIVATE launcher_licenses)
         target_compile_definitions(TuxBloxLauncher PRIVATE TUXBLOX_FLATPAK)

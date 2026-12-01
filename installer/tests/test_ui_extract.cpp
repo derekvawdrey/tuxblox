@@ -224,6 +224,42 @@ int main() {
         assert(countPartials() == 0);
     }
 
+    // installUiStack: the same payload, unpacked into an install rather than the cache.
+    {
+        fs::path dest = work / "install" / "libtuxblox";
+        fs::create_directories(dest);
+        { std::ofstream out(dest / "stale.so"); out << "a library from the release before"; }
+
+        struct archive* a = archive_write_new();
+        archive_write_add_filter_zstd(a);
+        archive_write_set_format_pax_restricted(a);
+        archive_write_open_filename(a, (work / "stack.tar.zst").c_str());
+        addFile(a, "TuxBloxInstaller-ui", "#!/bin/sh\n", 0755);
+        addFile(a, "lib/x86_64-linux-gnu/libgtk-4.so.1", "gtk", 0644);
+        addFile(a, "fonts/fonts.conf", "<fontconfig/>\n", 0644);
+        archive_write_close(a);
+        archive_write_free(a);
+        std::ifstream in(work / "stack.tar.zst", std::ios::binary);
+        buildFakeBinary(work / "packed", std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+
+        setenv(kPayloadSourceEnv, (work / "packed").c_str(), 1);
+        assert(installUiStack(dest.string()).empty());
+        assert(fs::exists(dest / "lib" / "x86_64-linux-gnu" / "libgtk-4.so.1"));
+        assert(fs::exists(dest / "fonts" / "fonts.conf"));
+        // The folder is replaced rather than merged into, so nothing of the release before survives.
+        assert(!fs::exists(dest / "stale.so"));
+        // The installer's own window belongs to the installer, not to the install.
+        assert(!fs::exists(dest / "TuxBloxInstaller-ui"));
+        assert(!fs::exists(dest.string() + ".incoming"));
+
+        // A binary carrying no payload cannot install libraries, and says so rather than leaving half a folder.
+        setenv(kPayloadSourceEnv, (work / "bare").c_str(), 1);
+        const std::string failure = installUiStack((work / "install" / "second").string());
+        assert(failure.find("no interface libraries") != std::string::npos);
+        assert(!fs::exists(work / "install" / "second"));
+        unsetenv(kPayloadSourceEnv);
+    }
+
     fs::remove_all(work);
     printf("ui_extract: all tests passed\n");
     return 0;

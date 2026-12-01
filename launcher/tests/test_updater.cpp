@@ -85,7 +85,7 @@ std::map<std::string, uintmax_t> snapshotDir(const fs::path& dir) {
 // reason that has nothing to do with what these tests are about.
 const std::map<std::string, std::string> kFullSet = {
     {"launcher", kTuxBloxVersion}, {"installer", "3.1.0"}, {"studio-mcp", "2.0.1"},
-    {"compat", "3.3.0"}, {"libtuxblox", "3.1.0"},
+    {"compat", "3.3.0"},
 };
 
 std::string releaseBody(const std::string& release, const std::string& channel,
@@ -113,27 +113,6 @@ void publish(const std::string& channel, const std::string& release,
     writeFile(gWork / "client" / "releases" / channel / "latest", release + "\n");
 }
 
-// The stack's library, carrying the release this fixture's stack belongs to. Built by cmake from
-// the shipped sources and stamped here, the way staging stamps the real one.
-void installStackLibrary(const fs::path& dir, const std::string& release) {
-    const fs::path target = dir / "libtuxblox" / "version.so";
-    fs::create_directories(target.parent_path());
-    fs::copy_file(TUXBLOX_TEST_STACK_LIBRARY, target, fs::copy_options::overwrite_existing);
-
-    // The same field, written the same way: marker, release, a zero byte, the channel.
-    static const std::string marker = "TUXBLOX_RELEASE_STAMP_V1:";
-    std::ifstream in(target, std::ios::binary);
-    std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    in.close();
-    const size_t at = bytes.find(marker);
-    assert(at != std::string::npos);
-    std::string payload = release + '\0' + "stable";
-    payload.resize(64 - marker.size(), '\0');
-    bytes.replace(at + marker.size(), payload.size(), payload);
-    writeFile(target, bytes);
-    fs::permissions(target, fs::perms::owner_all);
-}
-
 // An install: every component answering with the release it was published in. `odd` is what makes
 // an incoherent one -- a component naming a different release, or an empty string for one that is
 // not there at all, which is what an update that died midway leaves behind.
@@ -150,7 +129,6 @@ void writeInstall(const fs::path& dir, const std::string& release,
     for (const auto& [name, path] : binaries) {
         if (!answers(name).empty()) writeVersionStub(path, answers(name));
     }
-    if (!answers("libtuxblox").empty()) installStackLibrary(dir, answers("libtuxblox"));
     // Deliberately a leftover: nothing ships TuxBloxBootstrapper since 3.4.0, so it must never
     // read as part of the install -- counting it would hand off to a repair that cannot fix it.
     writeVersionStub(dir / "TuxBloxBootstrapper", "0.0.1");
@@ -169,20 +147,17 @@ void test_download_progress_fraction() {
     printf("  download progress fraction\n");
 }
 
-void test_reads_the_four_components_it_can_ask() {
-    // libtuxblox is new here, and it is read from its VERSION file rather than run. The launcher
-    // is still absent: it is the one asking. A bare "x.y.z" now, with no channel suffix.
-    const fs::path dir = gWork / "install_reads_four";
+void test_reads_the_components_it_can_ask() {
+    // The launcher is absent: it is the one asking. A bare "x.y.z" now, with no channel suffix.
+    const fs::path dir = gWork / "install_reads_components";
     writeInstall(dir, "3.6.0.0");
     auto v = readComponentVersions(dir.string());
-    assert(v.size() == 4);
+    assert(v.size() == 3);
     // The layout's order, the same one the installer and the About screen use.
-    assert((namesOf(v) == std::vector<std::string>{"installer", "studio-mcp", "compat", "libtuxblox"}));
+    assert((namesOf(v) == std::vector<std::string>{"installer", "studio-mcp", "compat"}));
     assert(versionOf(v, "compat") == "3.6.0.0");
-    // The stack answers through its library rather than by being run, and says the same release.
-    assert(versionOf(v, "libtuxblox") == "3.6.0.0");
     for (const ComponentVersion& c : v) assert(c.component != "bootstrapper");
-    printf("  reads the four components it can ask\n");
+    printf("  reads the components it can ask\n");
 }
 
 // Review Focus 3: a binary that exists but cannot be asked is ABSENT, not a version of "".
@@ -356,8 +331,6 @@ void test_a_flatpak_bundle_is_judged_on_component_versions_not_the_release() {
     fs::create_directories(dir);
     // Every part's own version is 3.9.0, and the release it answers with is deliberately nothing
     // like the one published: that is exactly the Flatpak's situation.
-    // libtuxblox is left out: its version comes from the real library's own exported value, which
-    // a stub cannot set. Every part is judged by the same two lines, so the two stubs cover it.
     writeVersionStub(dir / "TuxBloxLauncher", "0.0.0.0", "3.9.0");
     writeVersionStub(dir / "studio-mcp", "0.0.0.0", "2.2.0");
 
@@ -444,7 +417,7 @@ int main() {
     test_a_behind_flatpak_fetches_the_layer_for_its_own_release();
     test_a_release_that_did_not_answer_as_asked_is_not_installed();
     test_a_layer_naming_its_component_version_is_not_refetched();
-    test_reads_the_four_components_it_can_ask();
+    test_reads_the_components_it_can_ask();
     test_a_component_that_cannot_be_asked_counts_as_absent();
     test_an_unpublished_or_malformed_pointer_is_nothing_to_update_to();
     test_a_pointer_is_trimmed();

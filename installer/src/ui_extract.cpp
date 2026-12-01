@@ -17,6 +17,7 @@
 #include "ui_extract.h"
 #include "checksum.h"
 #include "i18n.h"
+#include "install_paths.h"
 #include "tar_extract.h"
 #include "ui_cache.h"
 #include "ui_payload.h"
@@ -33,6 +34,8 @@
 namespace fs = std::filesystem;
 
 namespace tuxblox {
+
+const char* const kPayloadSourceEnv = "TUXBLOX_INSTALLER_PAYLOAD";
 
 namespace {
 const char* const UiBinaryName = "TuxBloxInstaller-ui";
@@ -170,6 +173,67 @@ UiStackResult ensureUiStack(const std::string& selfExe, const std::string& versi
     // Always the cache folder itself: the prune removes every ui-* folder beside whatever it is given.
     uiCachePruneOthers(dir);
     return succeed(dir);
+}
+
+std::string installUiStack(const std::string& destDir) {
+    const char* named = std::getenv(kPayloadSourceEnv);
+    const std::string selfExe = named != nullptr && named[0] == '/' ? std::string(named) : selfExePath();
+    const auto trailer = readUiPayloadTrailer(selfExe);
+    if (!trailer.has_value()) {
+        return i18n::tr("This copy of the installer has no interface libraries attached to it. Download TuxBlox again.");
+    }
+
+    // Renamed over the folder, so a run that dies partway leaves the stack that was already there.
+    const fs::path staging = destDir + ".incoming";
+    std::error_code ec;
+    fs::remove_all(staging, ec);
+    fs::create_directories(staging, ec);
+    if (ec) {
+        return i18n::trf("TuxBlox could not create {0} to unpack its interface libraries: {1}", {staging.string(), ec.message()});
+    }
+
+    const fs::path archive = staging / "payload.tar.zst";
+    std::string detail;
+    if (!copyPayload(selfExe, *trailer, archive, detail)) {
+        fs::remove_all(staging, ec);
+        return i18n::trf("TuxBlox could not read its interface libraries out of this installer: {0}", {detail});
+    }
+
+    std::string actual;
+    try {
+        actual = sha256File(archive.string());
+    } catch (const std::exception& e) {
+        fs::remove_all(staging, ec);
+        return i18n::trf("TuxBlox could not check its interface libraries: {0}", {e.what()});
+    }
+    if (actual != trailer->sha256) {
+        fs::remove_all(staging, ec);
+        return i18n::tr("This copy of the installer is damaged: its interface libraries do not match its own checksum. Download TuxBlox again.");
+    }
+
+    try {
+        extractTarZst(archive.string(), staging.string());
+    } catch (const std::exception& e) {
+        fs::remove_all(staging, ec);
+        return i18n::trf("Unpacking the interface libraries failed: {0}", {e.what()});
+    }
+    fs::remove(archive, ec);
+    // The installer's own window, which belongs to the installer rather than to the install.
+    fs::remove(staging / UiBinaryName, ec);
+
+    if (!fs::is_directory(staging / "lib", ec) || !fs::exists(staging / "fonts" / "fonts.conf", ec)) {
+        fs::remove_all(staging, ec);
+        return i18n::tr("This copy of the installer is damaged: its interface libraries are incomplete. Download TuxBlox again.");
+    }
+
+    fs::remove_all(destDir, ec);
+    fs::rename(staging, destDir, ec);
+    if (ec) {
+        const std::string renameError = ec.message();
+        fs::remove_all(staging, ec);
+        return i18n::trf("Putting the interface libraries in place failed: {0}", {renameError});
+    }
+    return "";
 }
 
 } // namespace tuxblox

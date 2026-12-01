@@ -161,7 +161,7 @@ EnsureCompatResult ensureCompatInstalled(const ReleaseFile& release, const std::
 
 bool flatpakBundleBehind(const ReleaseFile& release, const std::string& installDir) {
     // compat is not here on purpose: it is the one part a Flatpak fetches for itself.
-    for (const char* name : {"launcher", "libtuxblox", "studio-mcp"}) {
+    for (const char* name : {"launcher", "studio-mcp"}) {
         const auto entry = release.components.find(name);
         if (entry == release.components.end()) continue;
         const std::optional<std::string> have = readComponentVersion(installDir, name);

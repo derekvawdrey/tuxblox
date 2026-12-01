@@ -276,6 +276,8 @@ int main(int argc, char** argv) {
             args.push_back(const_cast<char*>(resolvedDir.c_str()));
         }
         args.push_back(nullptr);
+        // The interface installs the libraries it is itself running from, and they are attached to this binary rather than to it.
+        setenv(kPayloadSourceEnv, selfExePath().c_str(), 1);
         execv(stack.uiBinaryPath.c_str(), args.data());
         const int execError = errno;
         reportError(i18n::tr("TuxBlox unpacked its interface but could not start it. This usually means the folder it was unpacked into does not allow programs to run. Try running this installer with --headless."));

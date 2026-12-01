@@ -32,10 +32,6 @@ AboutVersions aboutVersions(const std::string& installDir, const std::string& la
     about.channel = channel;
 
     for (const std::string& name : componentNames()) {
-        // Left out on purpose: the interface stack is GTK and libadwaita built from source, so its
-        // version tracks theirs and says nothing a reader of this screen can act on. It is still a
-        // component, still downloaded and still named while it installs -- just not listed here.
-        if (name == "libtuxblox") continue;
         // A Flatpak ships no installer, so listing it names a part that is never coming rather than
         // one that is missing: flatpak replaces the whole app, and nothing here ever installs it.
         if (kFlatpakBuild && name == "installer") continue;

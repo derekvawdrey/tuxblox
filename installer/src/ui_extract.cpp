@@ -16,6 +16,7 @@
 
 #include "ui_extract.h"
 #include "i18n.h"
+#include "atomic_dir.h"
 #include "tar_extract.h"
 #include "ui_cache.h"
 #include "ui_payload.h"
@@ -234,12 +235,10 @@ std::string installUiStack(const std::string& destDir) {
         return i18n::tr("This copy of the installer is damaged: its interface libraries are incomplete. Download TuxBlox again.");
     }
 
-    fs::remove_all(destDir, ec);
-    fs::rename(staging, destDir, ec);
-    if (ec) {
-        const std::string renameError = ec.message();
+    const std::string swapError = swapDirectoryInto(staging.string(), destDir);
+    if (!swapError.empty()) {
         fs::remove_all(staging, ec);
-        return i18n::trf("Putting the interface libraries in place failed: {0}", {renameError});
+        return i18n::trf("Putting the interface libraries in place failed: {0}", {swapError});
     }
     return "";
 }

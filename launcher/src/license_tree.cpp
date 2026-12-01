@@ -17,6 +17,7 @@
 #include "license_tree.h"
 
 #include "licenses_tar_gz.h"
+#include "atomic_dir.h"
 #include "tar_extract.h"
 
 #include <filesystem>
@@ -40,8 +41,14 @@ bool ensureLicenseTree(const std::string& installDir) {
             if (!file) return false;
         }
         std::error_code ec;
-        extractTarGz(staged.string(), destination.string());
+        const fs::path incoming = fs::path(installDir) / ".licenses.incoming";
+        fs::remove_all(incoming, ec);
+        extractTarGz(staged.string(), incoming.string());
         fs::remove(staged, ec);
+        if (!swapDirectoryInto(incoming.string(), destination.string()).empty()) {
+            fs::remove_all(incoming, ec);
+            return false;
+        }
         return fs::exists(destination);
     } catch (...) {
         return false;

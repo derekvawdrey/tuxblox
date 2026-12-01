@@ -116,6 +116,7 @@ add_library(installer_core STATIC
     src/downloader.cpp
     src/tar_extract.cpp
     src/license_tree.cpp
+    src/atomic_dir.cpp
     src/checksum.cpp
     src/ui_payload.cpp
     src/ui_cache.cpp

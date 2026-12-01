@@ -240,6 +240,7 @@ add_library(launcher_core STATIC
     src/log_entry.cpp
     src/session_log_reader.cpp
     src/ui_module.cpp
+    src/atomic_dir.cpp
 )
 add_library(launcher_licenses STATIC src/license_tree.cpp)
 target_include_directories(launcher_licenses PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

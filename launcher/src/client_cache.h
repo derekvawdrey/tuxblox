@@ -19,13 +19,13 @@
 
 namespace tuxblox {
 
-// Roblox's own content store inside the install, sharded into hex folders.
+// Roblox's content store, sharded into hex folders.
 std::string clientCachePath(const std::string& installDir);
 
-// Zero for a path that is not there. Never throws: a file can go mid-walk.
+// Zero when absent. Never throws: files vanish mid-walk.
 unsigned long long measureClientCache(const std::string& path);
 
-// Empties it, leaving the folder. Refuses any path that is not a cache.
+// Empties it, keeping the folder. Refuses a non-cache path.
 bool clearClientCache(const std::string& path);
 
 } // namespace tuxblox

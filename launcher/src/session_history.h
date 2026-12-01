@@ -32,10 +32,10 @@ struct HistoryEntry {
     std::string endedReason;
 };
 
-// Newest first. An unreadable file reads as empty rather than throwing.
+// Newest first. An unreadable file reads as empty.
 std::vector<HistoryEntry> readSessionHistory(const std::string& installDir);
 
-// Never throws: losing old history beats losing the session that just ended.
+// Never throws: the session that just ended matters more.
 void appendSessionHistory(const std::string& installDir, const HistoryEntry& entry);
 
 } // namespace tuxblox

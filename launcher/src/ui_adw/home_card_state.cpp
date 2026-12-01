@@ -19,20 +19,13 @@
 
 namespace tuxblox {
 
-CardState cardState(LaunchTarget target, bool installed, int sessions, bool stopping, bool launchPending,
-                     bool playerEnabled) {
+CardState cardState(LaunchTarget target, bool installed, int sessions, bool stopping,
+                     bool launchPending) {
     CardState state;
     const bool playerRunning = target == LaunchTarget::Player && sessions > 0;
     if (playerRunning) {
         state.launchLabel = stopping ? i18n::tr("Stopping…") : i18n::tr("Stop Player");
         state.launchStops = true;
-        return state;
-    }
-
-    // Below the branch above on purpose: a running Player must stay stoppable.
-    if (target == LaunchTarget::Player && !playerEnabled) {
-        state.launchLabel = i18n::tr("Coming soon");
-        state.launchDisabled = true;
         return state;
     }
 

@@ -31,6 +31,8 @@ TUXBLOX_RM_DIST ?=
 
 NODIST ?=
 
+CARGO_DIR ?= $(HOME)/.cargo-tuxblox
+
 BUILD := $(ROOT)/build
 ART := $(BUILD)/.artifacts
 PROTON := $(ART)/proton
@@ -41,6 +43,8 @@ LAUNCHER := $(NATIVE)/TuxBloxLauncher
 INSTALLER := $(NATIVE)/TuxBloxInstaller
 STUDIO_MCP := $(NATIVE)/studio-mcp
 COMPAT := $(NATIVE)/compat/main
+ROSEMARY := $(NATIVE)/compat/rosemary
+DARWIN_BUNDLE := $(NATIVE)/compat/minidarwin-x86_64.bundle
 UI_STACK_VERSION := $(shell sed -n 's/^UI_STACK_VERSION=//p' shared/ui/versions.env)
 UI := $(UI_DIST)/ui-stack-$(UI_STACK_VERSION)-x86_64.tar.zst
 LIBS := $(ART)/shared/lib/libcurl.a
@@ -59,7 +63,6 @@ CHANNEL = $(or $(CHANNEL_ENV),$(shell sed -n 3p VERSION 2>/dev/null | tr -d '[:s
 LIBADWAITA_DIR := $(shell cd $(ROOT)/shared/ui 2>/dev/null && pwd -P)/libadwaita
 LIBADWAITA_HEAD = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show-toplevel 2>/dev/null)" = "$$d" ] || exit 0; printf '%s%s' "$$(git -C $$d rev-parse HEAD)" "$$([ -n "$$(git -C $$d status --porcelain)" ] && echo -dirty)")
 LIBADWAITA_SHORT = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show-toplevel 2>/dev/null)" = "$$d" ] || exit 0; printf '%s%s' "$$(git -C $$d rev-parse --short HEAD)" "$$([ -n "$$(git -C $$d status --porcelain)" ] && echo -dirty)")
-LIBADWAITA_COMMIT = $(shell for t in $(UI_DIST)/ui-stack-*.tar.zst; do [ -f "$$t" ] || continue; c=$$(zstd -dc "$$t" 2>/dev/null | tar -xO LIBADWAITA_COMMIT 2>/dev/null | tr -d '[:space:]'); if [ -n "$$c" ]; then printf '%s' "$$c"; exit 0; fi; done; printf '%s' "$(LIBADWAITA_HEAD)")
 CCACHE_DIR ?= $(HOME)/.ccache
 
 UI_MOUNTS := -v $(CURDIR)/shared/ui/src:/ui-src:ro -v $(CURDIR)/shared/ui/dist/dev:/ui-dev:ro
@@ -80,9 +83,11 @@ INSTALLER_SRC := $(shell $(FIND) installer/src installer/CMakeLists.txt -type f 
 STUDIO_MCP_SRC := $(shell $(FIND) studio-mcp/src studio-mcp/CMakeLists.txt -type f 2>/dev/null)
 # third_party_licenses and LICENSE are staged into the layer below, so a licence that arrives or
 # leaves has to rebuild it: the layer ships its own copy and nothing else would notice.
-COMPAT_SRC := $(shell $(FIND) compat/tuxblox compat/wine/dlls compat/wine/programs compat/patches \
+COMPAT_SRC := $(shell $(FIND) compat/tuxblox compat/wine/dlls compat/wine/programs compat/wine/server compat/patches \
 	compat/Makefile.in compat/configure.sh compat/webkitgtk/prebuilt \
 	third_party_licenses LICENSE -type f 2>/dev/null)
+ROSEMARY_SRC := $(shell $(FIND) compat/rosemary/crates compat/rosemary/third_party \
+	compat/rosemary/Cargo.toml compat/rosemary/Cargo.lock -type f 2>/dev/null)
 
 export TUXBLOX_SKIP_DEPS := 1
 export TUXBLOX_MAKE_JOBS := $(JOBS)
@@ -242,7 +247,7 @@ studio-mcp: bump-build record-provenance $(STUDIO_MCP)
 ifdef NODIST
 compat: bump-build record-provenance compat-build
 else
-compat: bump-build record-provenance $(COMPAT)
+compat: bump-build record-provenance $(COMPAT) $(ROSEMARY) $(DARWIN_BUNDLE)
 endif
 
 .PHONY: bump-build
@@ -888,7 +893,6 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(TUXBLOX_ICONS) | $(
 	@mkdir -p $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e JOBS="$(JOBS)" \
 	    -e UI_STACK_ARG="$(UI_ARGS)" \
-	    -e LIBADWAITA_ARG="-DTUXBLOX_LIBADWAITA_COMMIT=$(LIBADWAITA_COMMIT)" \
 	    -e APPIMAGE_ARG="-DTUXBLOX_APPIMAGE=$(if $(TUXBLOX_APPIMAGE),ON,OFF)" \
 	    -e TUXBLOX_BUILD_VERSION="$(shell cat installer/VERSION 2>/dev/null)" \
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
@@ -903,7 +907,7 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(TUXBLOX_ICONS) | $(
 	        -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src \
 	        -DTUXBLOX_SHARED_RELEASE=/shared-release/src -DTUXBLOX_SHARED_FLAGS=/shared-flags \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
-	        $${UI_STACK_ARG:-} $${LIBADWAITA_ARG:-} $${APPIMAGE_ARG:-} && cmake --build build -j"$(JOBS)"'
+	        $${UI_STACK_ARG:-} $${APPIMAGE_ARG:-} && cmake --build build -j"$(JOBS)"'
 ifndef TUXBLOX_HEADLESS_ONLY
 	cd installer && ./append-payload.sh build/TuxBloxInstaller $(UI) build/TuxBloxInstaller-ui build/TuxBloxInstaller
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd installer && ./smoke-test.sh build/TuxBloxInstaller; \
@@ -937,7 +941,6 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_SVGS) $(TUXBLOX
 	    echo ":: Dropping launcher/build configured for another generator"; rm -rf build; fi
 	@mkdir -p $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e JOBS="$(JOBS)" \
-	    -e LIBADWAITA_ARG="-DTUXBLOX_LIBADWAITA_COMMIT=$(LIBADWAITA_COMMIT)" \
 	    -e FLATPAK_ARG="-DTUXBLOX_FLATPAK=$(if $(TUXBLOX_FLATPAK),ON,OFF)" \
 	    -e TUXBLOX_BUILD_VERSION="$(shell cat launcher/VERSION 2>/dev/null)" \
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
@@ -955,7 +958,7 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_SVGS) $(TUXBLOX
 	        -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src -DTUXBLOX_SHARED_RELEASE=/shared-release/src \
 	        -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_PATHS=/shared-paths/src \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
-	        $${LIBADWAITA_ARG:-} $${FLATPAK_ARG:-} && cmake --build build -j"$(JOBS)"'
+	        $${FLATPAK_ARG:-} && cmake --build build -j"$(JOBS)"'
 	@if [ ! -f launcher/build/TuxBloxLauncher ]; then echo "!! launcher/build/TuxBloxLauncher was not built" >&2; exit 1; fi
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd launcher && ./smoke-test.sh build/TuxBloxLauncher $(UI); \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi
@@ -1056,6 +1059,37 @@ $(COMPAT): $(COMPAT_SRC) $(PATCHES) $(LIBS) $(LAUNCHER) $(WEBVIEW) | $(PODMAN)
 	        -e "s/^\(\[.*\]\) [0-9][0-9]*$$/\1 $(SOURCE_DATE_EPOCH)/" "$$Skeleton"/*.reg; \
 	    printf '%s\n' "$(SOURCE_DATE_EPOCH)" > "$$Skeleton/.update-timestamp"
 	@python3 shared/tools/strip-pe-timestamps.py $(NATIVE)/compat
+
+FFMPEG_INCLUDE := $(ROOT)/build/.artifacts/proton/dst-ffmpeg-x86_64/include
+
+# Ordered after $(COMPAT) because staging the Wine layer replaces the whole directory.
+# The image's default cc is gcc-14, which has no libgcc_s.so.
+$(ROSEMARY): $(ROSEMARY_SRC) $(COMPAT) | $(PODMAN)
+	@mkdir -p $(CARGO_DIR) $(dir $@)
+	podman run --rm --userns=keep-id -e CARGO_HOME=/cargo -e CARGO_TERM_COLOR=never \
+	    -e CC=x86_64-linux-gnu-gcc-10 \
+	    -e RUSTFLAGS="-C linker=x86_64-linux-gnu-gcc-10" \
+	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
+	    -v $(ROOT)/compat/rosemary:/src:Z -v $(CARGO_DIR):/cargo:z \
+	    -v $(ROOT)/compat/VERSION:/src/VERSION:ro \
+	    -v $(FFMPEG_INCLUDE):/ffmpeg-include:ro -w /src \
+	    tuxblox-builder cargo build --release --locked --bin rosemary
+	install -m 755 compat/rosemary/target/release/rosemary $@
+
+DARWIN_SPEC := compat/rosemary/crates/prefix/src/specs/minidarwin-rootfs-x86_64-r21.spec.yaml
+DARWIN_SRC := $(ROOT)/compat/rosemary/darwin
+
+# Shipped so a first launch needs no download and no consent prompt. Members must be stored, not
+# compressed, and the names are the three the bundle reader looks for.
+$(DARWIN_BUNDLE): $(DARWIN_SRC)/minidarwin-rootfs-x86_64-r21.tar.gz \
+		$(DARWIN_SRC)/minidarwin-rootfs-x86_64-r21.manifest.yaml \
+		$(DARWIN_SPEC) $(ROSEMARY)
+	@python3 -c 'import sys, zipfile; \
+z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_STORED); \
+[z.write(src, name) for name, src in zip(("spec.yaml", "manifest.yaml", "rootfs.tar.gz"), sys.argv[2:])]; \
+z.close()' $@ $(ROOT)/$(DARWIN_SPEC) \
+	    $(DARWIN_SRC)/minidarwin-rootfs-x86_64-r21.manifest.yaml \
+	    $(DARWIN_SRC)/minidarwin-rootfs-x86_64-r21.tar.gz
 
 .PHONY: compat-build
 compat-build: $(COMPAT_SRC) $(PATCHES) $(LIBS) | $(PODMAN)

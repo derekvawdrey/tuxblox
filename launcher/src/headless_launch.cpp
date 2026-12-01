@@ -54,16 +54,6 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
     // written here rather than after the session, as the watched path does.
     exportPrefixShortcuts(installDir, selfExePath());
 
-    // The version picked in the Versions tab, not whatever the prefix scan
-    // reaches first: a menu entry or a roblox: link has to start the same
-    // version the launcher itself would, which is what the watched path does.
-    std::string exePath = resolveActiveVersionExePath(target, installDir);
-    if (exePath.empty()) exePath = resolveOrBootstrapExePath(target, installDir);
-    if (exePath.empty()) {
-        fprintf(stderr, "TuxBlox: could not resolve or download the Roblox executable\n");
-        return 1;
-    }
-
     // launchEnvPairs(), the same set the watched path builds: a desktop icon, a
     // menu entry, a roblox: link and a place file all arrive here, and without
     // it none of them carried the graphics-card selection, the Environment
@@ -74,7 +64,8 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
 
     // Both features are driven by reading the session log as it is written, which needs a process that outlives the launch, so when either is on the launch is tracked here rather than handed this process by the exec below -- exactly as the launcher's own window does it.
     // With both off nothing has to be watched and the exec is reached as before, which is what a default install does.
-    if (presenceWatchWanted(settings)) {
+    // The Player's backend is only prepared on this path.
+    if (target == LaunchTarget::Player || presenceWatchWanted(settings)) {
         // Same reason the watched launch does it: this process now lives for the whole session, and without a name of its own anything looking for the launcher would find a running Roblox session instead.
         setProcessName("tuxbloxWatcher");
 
@@ -92,6 +83,16 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
         return 0;
     }
 
+    // The version picked in the Versions tab, not whatever the prefix scan
+    // reaches first: a menu entry or a roblox: link has to start the same
+    // version the launcher itself would, which is what the watched path does.
+    std::string exePath = resolveActiveVersionExePath(target, installDir);
+    if (exePath.empty()) exePath = resolveOrBootstrapExePath(target, installDir);
+    if (exePath.empty()) {
+        fprintf(stderr, "TuxBlox: could not resolve or download the Roblox executable\n");
+        return 1;
+    }
+
     std::vector<std::string> launchEnv = launchEnvVars(installDir, target);
     for (const std::string& kv : flagEnvVars(installDir)) launchEnv.push_back(kv);
     // Last, so a variable the user typed in wins over one TuxBlox chose for them -- the order ProcessLauncher::launch() applies the same three in.
@@ -103,14 +104,6 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
 
     std::string proton = compatBinaryPath(installDir);
     std::vector<std::string> argvStrings = {proton, "run"};
-    // Without this a link or a menu entry opened during a session sets the drive
-    // up underneath the session already using it, and then waits for every
-    // Roblox process to leave before this process can exit -- which is the rest
-    // of that session. The watched path has always made this choice; this one
-    // never did.
-    if (launchJoinsPrefix(target, prefixSessions(installDir + "/runtime/pfx"))) {
-        argvStrings.push_back("--immediate");
-    }
     if (allowRoot()) argvStrings.push_back("--allow-root");
     argvStrings.push_back(exePath);
     if (!uri.empty()) argvStrings.push_back(uri);

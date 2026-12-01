@@ -26,93 +26,74 @@ int main() {
     // install, since Roblox has to be fetched first. The button has to say so and stay unclickable,
     // or an install that takes minutes looks like a button that did nothing.
     {
-        CardState starting = cardState(LaunchTarget::Studio, false, 0, false, true, true);
+        CardState starting = cardState(LaunchTarget::Studio, false, 0, false, true);
         assert(starting.launchLabel == "Starting\xE2\x80\xA6");
         assert(starting.launchDisabled);
         assert(!starting.launchStops);
     }
     {
         // Once its session exists the button goes back to what it was.
-        CardState live = cardState(LaunchTarget::Studio, true, 1, false, false, true);
+        CardState live = cardState(LaunchTarget::Studio, true, 1, false, false);
         assert(!live.launchDisabled);
     }
     {
         // The Player's button still turns into Stop while one is pending for the other app.
-        CardState player = cardState(LaunchTarget::Player, true, 1, false, false, true);
+        CardState player = cardState(LaunchTarget::Player, true, 1, false, false);
         assert(player.launchStops);
     }
 
     // Nothing installed: the card offers the install, whatever else is true.
-    CardState fresh = cardState(LaunchTarget::Player, false, 0, false, false, true);
+    CardState fresh = cardState(LaunchTarget::Player, false, 0, false, false);
     assert(fresh.launchLabel == "Install & Launch");
     assert(!fresh.launchStops);
 
     // Installed and idle.
-    CardState idlePlayer = cardState(LaunchTarget::Player, true, 0, false, false, true);
+    CardState idlePlayer = cardState(LaunchTarget::Player, true, 0, false, false);
     assert(idlePlayer.launchLabel == "Launch Player");
     assert(!idlePlayer.launchStops);
 
-    CardState idleStudio = cardState(LaunchTarget::Studio, true, 0, false, false, true);
+    CardState idleStudio = cardState(LaunchTarget::Studio, true, 0, false, false);
     assert(idleStudio.launchLabel == "Launch Studio");
     assert(!idleStudio.launchStops);
 
     // The Player's one button flips: one session at a time, so starting another is not on offer.
-    CardState livePlayer = cardState(LaunchTarget::Player, true, 1, false, false, true);
+    CardState livePlayer = cardState(LaunchTarget::Player, true, 1, false, false);
     assert(livePlayer.launchLabel == "Stop Player");
     assert(livePlayer.launchStops);
 
-    CardState stoppingPlayer = cardState(LaunchTarget::Player, true, 1, true, false, true);
+    CardState stoppingPlayer = cardState(LaunchTarget::Player, true, 1, true, false);
     assert(stoppingPlayer.launchLabel == "Stopping\xE2\x80\xA6");
     assert(stoppingPlayer.launchStops);
 
     // Studio's card says the same thing however many are open: what is open, and
     // stopping one of them, is the list below the cards rather than the card.
     for (int sessions : {1, 2, 12}) {
-        CardState studio = cardState(LaunchTarget::Studio, true, sessions, false, false, true);
+        CardState studio = cardState(LaunchTarget::Studio, true, sessions, false, false);
         assert(studio.launchLabel == "Launch Studio");
         assert(!studio.launchStops);
         assert(!studio.launchDisabled);
     }
 
-    CardState stoppingStudio = cardState(LaunchTarget::Studio, true, 3, true, false, true);
+    CardState stoppingStudio = cardState(LaunchTarget::Studio, true, 3, true, false);
     assert(stoppingStudio.launchLabel == "Launch Studio");
     assert(!stoppingStudio.launchStops);
 
     // A session running against a card that is somehow not installed still offers
     // the install -- the version could have been deleted mid-session.
-    CardState orphan = cardState(LaunchTarget::Studio, false, 1, false, false, true);
+    CardState orphan = cardState(LaunchTarget::Studio, false, 1, false, false);
     assert(orphan.launchLabel == "Install & Launch");
     assert(!orphan.launchStops);
 
-    // Gated: the Player's button says so and refuses clicks.
+    // A running Player is stoppable.
     {
-        CardState gated = cardState(LaunchTarget::Player, false, 0, false, false, false);
-        assert(gated.launchLabel == "Coming soon");
-        assert(gated.launchDisabled);
-        assert(!gated.launchStops);
-    }
-    // An installed Player is gated just the same.
-    {
-        CardState gated = cardState(LaunchTarget::Player, true, 0, false, false, false);
-        assert(gated.launchLabel == "Coming soon");
-        assert(gated.launchDisabled);
-    }
-    // A Player session that is somehow running must still be stoppable.
-    {
-        CardState running = cardState(LaunchTarget::Player, true, 1, false, false, false);
+        CardState running = cardState(LaunchTarget::Player, true, 1, false, false);
         assert(running.launchStops);
         assert(!running.launchDisabled);
         assert(running.launchLabel == "Stop Player");
     }
-    // Studio never sees the gate.
+    // An idle Player offers a launch.
     {
-        CardState studio = cardState(LaunchTarget::Studio, true, 0, false, false, false);
-        assert(studio.launchLabel == "Launch Studio");
-        assert(!studio.launchDisabled);
-    }
-    // With the setting on, the Player is exactly what it was.
-    {
-        CardState on = cardState(LaunchTarget::Player, true, 0, false, false, true);
+        CardState on = cardState(LaunchTarget::Player, true, 0, false, false);
         assert(on.launchLabel == "Launch Player");
         assert(!on.launchDisabled);
     }

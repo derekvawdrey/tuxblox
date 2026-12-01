@@ -43,6 +43,17 @@ static void makeProcEntry(const fs::path& procRoot, const std::string& pid,
     writeNulJoined(procRoot / pid / "environ", env);
 }
 
+static void makeMacProcEntry(const fs::path& procRoot, const std::string& pid,
+                             const std::string& cmdline, const std::string& rosemaryPrefix,
+                             bool marked) {
+    fs::create_directories(procRoot / pid);
+    writeNulJoined(procRoot / pid / "cmdline", {cmdline});
+    std::vector<std::string> env = {"PATH=/usr/bin"};
+    if (marked) env.push_back("TUXBLOX_MAC_CLIENT=1");
+    if (!rosemaryPrefix.empty()) env.push_back("ROSEMARY_PREFIX=" + rosemaryPrefix);
+    writeNulJoined(procRoot / pid / "environ", env);
+}
+
 int main() {
     using namespace tuxblox;
 
@@ -195,39 +206,6 @@ int main() {
         assert(envValueFromEnviron(blob, "TUXBLOX").empty());
     }
 
-    // launchJoinsPrefix(): which launches join a drive somebody else set up.
-    {
-        PrefixSessions empty;
-        assert(!launchJoinsPrefix(LaunchTarget::Player, empty));
-        assert(!launchJoinsPrefix(LaunchTarget::Studio, empty));
-
-        // A Player launch ignores the Player it is about to replace, so it still
-        // owns the drive and still tears it down on the way out.
-        PrefixSessions onePlayer;
-        onePlayer.player = 1;
-        onePlayer.playerPids = {10};
-        assert(!launchJoinsPrefix(LaunchTarget::Player, onePlayer));
-        // Studio makes no such claim -- several Studio sessions run at once.
-        assert(launchJoinsPrefix(LaunchTarget::Studio, onePlayer));
-
-        // Anything else holding the drive makes both launches guests.
-        PrefixSessions withStudio;
-        withStudio.studio = 1;
-        withStudio.studioPids = {11};
-        assert(launchJoinsPrefix(LaunchTarget::Player, withStudio));
-        assert(launchJoinsPrefix(LaunchTarget::Studio, withStudio));
-
-        PrefixSessions withInstaller;
-        withInstaller.installers = 1;
-        assert(launchJoinsPrefix(LaunchTarget::Player, withInstaller));
-        assert(launchJoinsPrefix(LaunchTarget::Studio, withInstaller));
-
-        PrefixSessions twoStudio;
-        twoStudio.studio = 2;
-        twoStudio.studioPids = {12, 13};
-        assert(launchJoinsPrefix(LaunchTarget::Studio, twoStudio));
-    }
-
     // layerProcessesForIn(): which compatibility-layer process is driving which
     // session. Identified by the resolved /proc/<pid>/exe rather than by argv[0],
     // so a different spelling of the same path still matches.
@@ -354,6 +332,48 @@ int main() {
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 203) == -1);
         // A Player session is never matched to a Studio layer.
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Player, 200) == -1);
+    }
+
+    // No WINEPREFIX to match on, so the marker and the prefix identify it.
+    {
+        const fs::path macRoot = tmp / "proc_mac";
+        fs::create_directories(macRoot);
+        const std::string install = tmp.string();
+        const std::string rosemary = (tmp / "runtime" / "prefix").string();
+        const fs::path macos = tmp / "runtime" / "player" / "version-a" / "RobloxPlayer.app" /
+                               "Contents" / "MacOS";
+        const std::string player = (macos / "RobloxPlayer").string();
+        const std::string studio = (tmp / "runtime" / "studio" / "version-b" /
+                                    "RobloxStudio.app" / "Contents" / "MacOS" / "RobloxStudio").string();
+
+        makeMacProcEntry(macRoot, "40", player, rosemary, true);
+        // The marker alone is not enough: every guest rosemary starts inherits it.
+        makeMacProcEntry(macRoot, "41", player, rosemary, false);
+        makeMacProcEntry(macRoot, "42",
+                         (macos / "RobloxMenuBar.app" / "Contents" / "MacOS" / "RobloxMenuBar").string(),
+                         rosemary, true);
+        makeMacProcEntry(macRoot, "43", player, (tmp / "other" / "prefix").string(), true);
+        makeMacProcEntry(macRoot, "44", studio, rosemary, true);
+        // Studio carries a protocol handler of the same name inside itself.
+        makeMacProcEntry(macRoot, "45",
+                         studio + ".app/Contents/MacOS/RobloxStudio", rosemary, true);
+
+        assert((macClientPidsIn(macRoot.string(), install, LaunchTarget::Player) ==
+                std::vector<int>{40}));
+        assert((macClientPidsIn(macRoot.string(), install, LaunchTarget::Studio) ==
+                std::vector<int>{44}));
+        // A missing /proc root is "nothing running", not an error.
+        assert(macClientPidsIn((tmp / "nope").string(), install, LaunchTarget::Player).empty());
+
+        // Both backends add up, so a card can say Stop.
+        makeProcEntry(macRoot, "46", "C:\\x\\RobloxPlayerBeta.exe", wanted);
+        PrefixSessions both = installSessionsIn(macRoot.string(), install);
+        assert(both.player == 2);
+        assert(both.studio == 1);
+        std::vector<int> playerPids = both.playerPids;
+        std::sort(playerPids.begin(), playerPids.end());
+        assert((playerPids == std::vector<int>{40, 46}));
+        assert((both.studioPids == std::vector<int>{44}));
     }
 
     fs::remove_all(tmp);

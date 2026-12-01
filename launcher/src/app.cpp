@@ -135,7 +135,7 @@ App::App(std::string installDir, std::string launcherExePath)
     // Taken once here rather than only on the poll thread, so the first frame
     // already shows Stop for a session that was running before the launcher was
     // opened instead of flickering from Launch a second later.
-    snapshot_.sessions = prefixSessions(installDir_ + "/runtime/pfx");
+    snapshot_.sessions = installSessions(installDir_);
     sessionPollThread_ = std::thread(&App::sessionPollThreadMain, this);
 }
 
@@ -305,7 +305,7 @@ void App::terminateThreadMain() {
     // reporting only the sweep would then say nothing was running.
     const int signalled = sessions + terminatePrefixProcesses(installDir_ + "/runtime/pfx");
 
-    PrefixSessions sessionsLeft = prefixSessions(installDir_ + "/runtime/pfx");
+    PrefixSessions sessionsLeft = installSessions(installDir_);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         snapshot_.terminate.inProgress = false;
@@ -448,8 +448,8 @@ void App::sessionPollThreadMain() {
         }
         if (sessionPollStop_.load()) return;
 
-        PrefixSessions sessions = prefixSessions(installDir_ + "/runtime/pfx");
-        std::vector<Session> live = liveSessionsIn("/proc", installDir_ + "/runtime/pfx");
+        PrefixSessions sessions = installSessions(installDir_);
+        std::vector<Session> live = allLiveSessionsIn("/proc", installDir_);
 
         std::vector<Session> previous;
         {
@@ -672,7 +672,7 @@ void App::stopOneSessionThreadMain(int pid, LaunchTarget target) {
 void App::stopSessionsThreadMain(LaunchTarget target) {
     stopPrefixSessions(installDir_, target);
 
-    PrefixSessions sessions = prefixSessions(installDir_ + "/runtime/pfx");
+    PrefixSessions sessions = installSessions(installDir_);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         snapshot_.sessions = sessions;

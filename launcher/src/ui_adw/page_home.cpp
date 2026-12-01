@@ -319,15 +319,10 @@ gboolean HomePage::onLaunchCooldownOver(gpointer data) {
 }
 
 void HomePage::setCard(Card &card, bool installed, const std::string &versionLabel, int sessions,
-                       bool stopping, bool launchPending, bool playerEnabled) {
-    const bool gated = card.target == LaunchTarget::Player && !playerEnabled;
-    if (gated) {
-        setLabelText(card.pMeta, i18n::tr("Player support is in development"));
-    } else {
-        setLabelText(card.pMeta, installed ? versionLabel : i18n::tr("Not installed yet"));
-    }
+                       bool stopping, bool launchPending) {
+    setLabelText(card.pMeta, installed ? versionLabel : i18n::tr("Not installed yet"));
 
-    const CardState state = cardState(card.target, installed, sessions, stopping, launchPending, playerEnabled);
+    const CardState state = cardState(card.target, installed, sessions, stopping, launchPending);
 
     if (card.applied && card.appliedInstalled == installed &&
         card.appliedLaunchLabel == state.launchLabel && card.appliedStops == state.launchStops &&
@@ -360,7 +355,7 @@ void HomePage::setCard(Card &card, bool installed, const std::string &versionLab
         gtk_widget_add_css_class(GTK_WIDGET(card.pButton), "stop-red");
     } else {
         gtk_widget_remove_css_class(GTK_WIDGET(card.pButton), "stop-red");
-        if (installed && !gated) {
+        if (installed) {
             gtk_widget_add_css_class(GTK_WIDGET(card.pButton), "launch-green");
         } else {
             gtk_widget_remove_css_class(GTK_WIDGET(card.pButton), "launch-green");
@@ -383,9 +378,9 @@ void HomePage::setUpdateState(const std::string &text, const std::string &styleC
 
 void HomePage::update(const AppSnapshot &snap) {
     setCard(player_, !snap.versions.player.activeHash.empty(), versionLabel(snap.versions.player),
-            snap.sessions.player, snap.stoppingPlayer, snap.launchPending, launcherFlags().playerButton);
+            snap.sessions.player, snap.stoppingPlayer, snap.launchPending);
     setCard(studio_, !snap.versions.studio.activeHash.empty(), versionLabel(snap.versions.studio),
-            snap.sessions.studio, snap.stoppingStudio, snap.launchPending, launcherFlags().playerButton);
+            snap.sessions.studio, snap.stoppingStudio, snap.launchPending);
 
     // A Flatpak fetches its own compatibility layer, and one that does not match this release is
     // no use: after a flatpak update the layer on disk belongs to the release before it. So the

@@ -15,11 +15,18 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "wine_shortcut_export.h"
+#include "asset_roblox_player.h"
+#include "asset_roblox_studio.h"
 #include "flag_startup.h"
+#include "mac_client.h"
 #include "prefix_user.h"
+#include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
+#include <gdk-pixbuf/gdk-pixbuf.h>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -50,8 +57,12 @@ const std::vector<ExportTarget>& exportTargets() {
 
 // Same buckets writeDesktopEntries() populates -- see its own comment for why
 // every size gets a copy rather than only 256x256.
-const char* const kIconSizes[] = {"16x16", "24x24", "32x32", "48x48",
-                                   "64x64", "96x96", "128x128", "256x256"};
+const int kIconSides[] = {16, 24, 32, 48, 64, 96, 128, 256};
+
+std::string sizeDir(int side) {
+    const std::string n = std::to_string(side);
+    return n + "x" + n;
+}
 
 std::string toLower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -119,6 +130,189 @@ bool writeFileAtomic(const fs::path& dest, const std::string& contents) {
     return true;
 }
 
+// An .icns is a flat container of typed entries. Modern ones carry their
+// bitmaps as ordinary PNG files, so the largest one can be handed straight to
+// the icon theme without an image library. Older ARGB entries are ignored.
+std::string pngFromIcns(const std::string& icns) {
+    auto bigEndian = [](const unsigned char *p) {
+        return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) |
+               (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
+    };
+    if (icns.size() < 8 || icns.compare(0, 4, "icns") != 0) return std::string();
+    const auto *bytes = reinterpret_cast<const unsigned char *>(icns.data());
+    const uint32_t total = bigEndian(bytes + 4);
+    if (total < 8 || total > icns.size()) return std::string();
+
+    std::string best;
+    std::size_t at = 8;
+    while (at + 8 <= total) {
+        const uint32_t length = bigEndian(bytes + at + 4);
+        if (length < 8 || at + length > total) break;
+        const unsigned char *payload = bytes + at + 8;
+        const std::size_t payloadLength = length - 8;
+        const bool isPng = payloadLength >= 8 && std::memcmp(payload, "\x89PNG\r\n\x1a\n", 8) == 0;
+        if (isPng && payloadLength > best.size()) {
+            best.assign(reinterpret_cast<const char *>(payload), payloadLength);
+        }
+        at += length;
+    }
+    return best;
+}
+
+GdkPixbuf *decodePng(const std::string& png) {
+    GError *pError = nullptr;
+    GdkPixbufLoader *pLoader = gdk_pixbuf_loader_new();
+    bool ok = gdk_pixbuf_loader_write(pLoader,
+                                      reinterpret_cast<const guchar *>(png.data()), png.size(),
+                                      &pError);
+    if (ok) ok = gdk_pixbuf_loader_close(pLoader, &pError);
+    GdkPixbuf *pPixbuf = ok ? gdk_pixbuf_loader_get_pixbuf(pLoader) : nullptr;
+    if (pPixbuf != nullptr) g_object_ref(pPixbuf);
+    g_object_unref(pLoader);
+    if (pError != nullptr) g_error_free(pError);
+    return pPixbuf;
+}
+
+std::string encodePng(GdkPixbuf *pPixbuf) {
+    gchar *pBuffer = nullptr;
+    gsize size = 0;
+    GError *pError = nullptr;
+    std::string out;
+    if (gdk_pixbuf_save_to_buffer(pPixbuf, &pBuffer, &size, "png", &pError, nullptr)) {
+        out.assign(pBuffer, size);
+    }
+    g_free(pBuffer);
+    if (pError != nullptr) g_error_free(pError);
+    return out;
+}
+
+// A panel asks the icon theme for the size it draws at, so the artwork has to
+// be in that bucket rather than scaled down from the largest one.
+std::string scalePngTo(const std::string& png, int side) {
+    GdkPixbuf *pPixbuf = decodePng(png);
+    if (pPixbuf == nullptr) return std::string();
+    GdkPixbuf *pScaled = gdk_pixbuf_scale_simple(pPixbuf, side, side, GDK_INTERP_BILINEAR);
+    g_object_unref(pPixbuf);
+    if (pScaled == nullptr) return std::string();
+    const std::string out = encodePng(pScaled);
+    g_object_unref(pScaled);
+    return out;
+}
+
+// The app icon carries the transparent margin Apple's icon grid asks for.
+// On a Linux panel that makes it look smaller than the Studio icon, which
+// fills its canvas. Crop to the opaque square and scale to the icon size
+// the menu will ask for; the rounded corners and the artwork stay as shipped.
+std::string trimIconPng(const std::string& png) {
+    GdkPixbuf *pPixbuf = decodePng(png);
+    if (pPixbuf == nullptr || !gdk_pixbuf_get_has_alpha(pPixbuf)) {
+        if (pPixbuf != nullptr) g_object_unref(pPixbuf);
+        return std::string();
+    }
+
+    const int width = gdk_pixbuf_get_width(pPixbuf);
+    const int height = gdk_pixbuf_get_height(pPixbuf);
+    const int channels = gdk_pixbuf_get_n_channels(pPixbuf);
+    const int stride = gdk_pixbuf_get_rowstride(pPixbuf);
+    const guchar *pPixels = gdk_pixbuf_get_pixels(pPixbuf);
+
+    int minX = width, minY = height, maxX = -1, maxY = -1;
+    for (int y = 0; y < height; y++) {
+        const guchar *pRow = pPixels + y * stride;
+        for (int x = 0; x < width; x++) {
+            // The shadow fades out well below this; the icon itself is opaque.
+            if (pRow[x * channels + 3] <= 128) continue;
+            minX = std::min(minX, x);
+            maxX = std::max(maxX, x);
+            minY = std::min(minY, y);
+            maxY = std::max(maxY, y);
+        }
+    }
+    if (maxX < minX || maxY < minY) {
+        g_object_unref(pPixbuf);
+        return std::string();
+    }
+    if (minX == 0 && minY == 0 && maxX == width - 1 && maxY == height - 1 &&
+        width == 256 && height == 256) {
+        g_object_unref(pPixbuf);
+        return png;
+    }
+
+    int side = std::max(maxX - minX + 1, maxY - minY + 1);
+    side = std::min(side, std::min(width, height));
+    int left = (minX + maxX + 1) / 2 - side / 2;
+    int top = (minY + maxY + 1) / 2 - side / 2;
+    left = std::clamp(left, 0, width - side);
+    top = std::clamp(top, 0, height - side);
+
+    GdkPixbuf *pSub = gdk_pixbuf_new_subpixbuf(pPixbuf, left, top, side, side);
+    GdkPixbuf *pScaled = pSub == nullptr
+                             ? nullptr
+                             : gdk_pixbuf_scale_simple(pSub, 256, 256, GDK_INTERP_BILINEAR);
+    std::string out;
+    if (pScaled != nullptr) out = encodePng(pScaled);
+    if (pScaled != nullptr) g_object_unref(pScaled);
+    if (pSub != nullptr) g_object_unref(pSub);
+    g_object_unref(pPixbuf);
+    return out;
+}
+
+// The macOS client has no Windows shortcut to copy an icon out of. Prefer the
+// Player icon the client itself ships, which is the artwork people recognise
+// and stays legible on both light and dark panels; fall back to the embedded
+// one if a build ever stops carrying it.
+std::string writeMacClientIcon(const std::string& installDir, const std::string& iconsDir,
+                               LaunchTarget target, const std::string& slug) {
+    const std::string name = "tuxblox-roblox-" + slug;
+    // A Windows client installed earlier copied its own artwork into every
+    // bucket under this name, and a panel asking for 32px is served the bucket
+    // it asked for, not the largest one.
+    for (const int side : kIconSides) {
+        std::error_code rmEc;
+        fs::remove(fs::path(iconsDir) / sizeDir(side) / "apps" / (name + ".png"), rmEc);
+    }
+
+    macclient::Build build;
+    if (macclient::installedBuild(installDir, build, target)) {
+        const fs::path icns = fs::path(build.app) / "Contents" / "Resources" / "AppIcon.icns";
+        std::error_code ec;
+        if (fs::is_regular_file(icns, ec) && !ec) {
+            const std::string png = pngFromIcns(readWholeFile(icns));
+            const std::string trimmed = png.empty() ? std::string() : trimIconPng(png);
+            const std::string &icon = trimmed.empty() ? png : trimmed;
+            bool wroteAny = false;
+            for (const int side : kIconSides) {
+                if (icon.empty()) break;
+                const std::string scaled = side == 256 ? icon : scalePngTo(icon, side);
+                if (scaled.empty()) continue;
+                const fs::path dir = fs::path(iconsDir) / sizeDir(side) / "apps";
+                fs::create_directories(dir, ec);
+                if (ec) continue;
+                if (writeFileAtomic(dir / (name + ".png"), scaled)) wroteAny = true;
+            }
+            if (wroteAny) {
+                // An older fallback SVG would otherwise win the theme lookup on
+                // desktops that prefer scalable icons, bringing back the
+                // unreadable black-on-dark artwork.
+                std::error_code rmEc;
+                fs::remove(fs::path(iconsDir) / "scalable" / "apps" / (name + ".svg"), rmEc);
+                return name;
+            }
+        }
+    }
+
+    const fs::path dir = fs::path(iconsDir) / "scalable" / "apps";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) return std::string();
+    const bool player = target == LaunchTarget::Player;
+    const std::string svg(
+        reinterpret_cast<const char *>(player ? kAssetRobloxPlayer : kAssetRobloxStudio),
+        player ? kAssetRobloxPlayerLen : kAssetRobloxStudioLen);
+    if (!writeFileAtomic(dir / (name + ".svg"), svg)) return std::string();
+    return name;
+}
+
 // Copies the icon named by the source entry into every size bucket that has
 // one, under a deterministic TuxBlox-owned name. Returns the Icon= value to
 // write, or "" if nothing was copied. Each copy lands via a temp file +
@@ -128,11 +322,11 @@ std::string copyIcons(const fs::path& srcIconsRoot, const std::string& sourceIco
     if (sourceIconName.empty()) return "";
     const std::string destName = std::string("tuxblox-roblox-") + slug;
     bool copiedAny = false;
-    for (const char* size : kIconSizes) {
-        const fs::path src = srcIconsRoot / size / "apps" / (sourceIconName + ".png");
+    for (const int side : kIconSides) {
+        const fs::path src = srcIconsRoot / sizeDir(side) / "apps" / (sourceIconName + ".png");
         std::error_code ec;
         if (!fs::exists(src, ec) || ec) continue;
-        const fs::path destDir = iconsDir / size / "apps";
+        const fs::path destDir = iconsDir / sizeDir(side) / "apps";
         fs::create_directories(destDir, ec);
         if (ec) continue;
         const fs::path dest = destDir / (destName + ".png");
@@ -205,11 +399,12 @@ bool isTargetInstalled(const std::string& installDir, const char* exeLeaf) {
 // recognise the window and offer to pin it. The Exec launches through TuxBlox
 // rather than a recorded path, so it follows whichever version is installed.
 std::string builtinEntry(const ExportTarget& target, const std::string& launcherExePath,
-                         const std::string& iconsDir) {
+                         const std::string& iconsDir, const char *pWindowClass) {
     const std::string slugIcon = std::string("tuxblox-roblox-") + target.slug;
     std::error_code ec;
     const bool haveSlugIcon =
-        fs::exists(fs::path(iconsDir) / "256x256" / "apps" / (slugIcon + ".png"), ec);
+        fs::exists(fs::path(iconsDir) / "256x256" / "apps" / (slugIcon + ".png"), ec) ||
+        fs::exists(fs::path(iconsDir) / "scalable" / "apps" / (slugIcon + ".svg"), ec);
 
     std::ostringstream out;
     out << "[Desktop Entry]\n"
@@ -221,7 +416,7 @@ std::string builtinEntry(const ExportTarget& target, const std::string& launcher
            "Icon=" << (haveSlugIcon ? slugIcon : "tuxblox") << "\n"
            "Terminal=false\n"
            "StartupNotify=true\n"
-           "StartupWMClass=" << target.exeLeaf << "\n"
+           "StartupWMClass=" << pWindowClass << "\n"
            "Categories=Game;\n";
     return out.str();
 }
@@ -229,8 +424,46 @@ std::string builtinEntry(const ExportTarget& target, const std::string& launcher
 // The line that says TuxBlox wrote this file, and the only thing that authorises removing it.
 const char GeneratedMarker[] = "X-TuxBlox-Generated=true";
 
+// $XDG_DESKTOP_DIR as user-dirs.dirs sets it, else the usual place.
+fs::path userDesktopDir() {
+    const char *pHome = std::getenv("HOME");
+    if (pHome == nullptr || pHome[0] == '\0') return fs::path();
+    const std::string home = pHome;
+    std::istringstream dirs(readWholeFile(fs::path(home) / ".config" / "user-dirs.dirs"));
+    std::string line;
+    while (std::getline(dirs, line)) {
+        line = trimCR(line);
+        if (line.rfind("XDG_DESKTOP_DIR=", 0) != 0) continue;
+        std::string value = line.substr(std::string("XDG_DESKTOP_DIR=").size());
+        if (value.size() >= 2 && value.front() == '"') {
+            const size_t close = value.find('"', 1);
+            if (close == std::string::npos) continue;
+            value = value.substr(1, close - 1);
+        }
+        if (value.rfind("$HOME", 0) == 0) value = home + value.substr(5);
+        if (!value.empty()) return value;
+    }
+    return fs::path(home) / "Desktop";
+}
+
+// Where a client's icon belongs. The Windows prefix points its own Desktop at
+// the real one; a macOS install never had that prefix to point.
+fs::path clientDesktopDir(const std::string& installDir, LaunchTarget target) {
+    if (macclient::hasInstalledClient(installDir, target)) return userDesktopDir();
+    const std::string driveC = installDir + "/runtime/pfx/drive_c";
+    return fs::path(driveC) / "users" / prefixUserName(driveC) / "Desktop";
+}
+
+// What the window reports itself as: the SDL app id the macOS client is started
+// with, else the Windows executable's own name.
+std::string windowClassFor(const ExportTarget& target, bool macClient) {
+    const bool studio = std::string(target.slug) == "studio";
+    if (!macClient) return target.exeLeaf;
+    return std::string("net.tuxblox.TuxBlox.") + (studio ? "Studio" : "Player");
+}
+
 std::string clientDesktopEntry(LaunchTarget target, const std::string& launcherExePath,
-                               bool haveIcon) {
+                               bool haveIcon, bool macClient) {
     const ExportTarget *pTarget = nullptr;
     for (const auto& candidate : exportTargets()) {
         const bool player = std::string(candidate.slug) == "player";
@@ -248,7 +481,7 @@ std::string clientDesktopEntry(LaunchTarget target, const std::string& launcherE
            "Icon=" << icon << "\n"
            "Terminal=false\n"
            "StartupNotify=true\n"
-           "StartupWMClass=" << pTarget->exeLeaf << "\n"
+           "StartupWMClass=" << windowClassFor(*pTarget, macClient) << "\n"
            "Categories=Game;\n"
            // The menu entry beside this one is what application searches read. Without this the
            // desktop copy is indexed too and the same program is offered twice.
@@ -266,11 +499,9 @@ bool writeClientDesktopShortcut(const std::string& installDir, const std::string
     }
     if (pTarget == nullptr) return false;
 
-    const std::string driveC = installDir + "/runtime/pfx/drive_c";
-    const fs::path desktop =
-        fs::path(driveC) / "users" / prefixUserName(driveC) / "Desktop";
+    const fs::path desktop = clientDesktopDir(installDir, target);
     std::error_code ec;
-    if (!fs::is_directory(desktop, ec)) return false;
+    if (desktop.empty() || !fs::is_directory(desktop, ec)) return false;
 
     const char *pHome = std::getenv("HOME");
     const std::string iconsDir =
@@ -280,8 +511,10 @@ bool writeClientDesktopShortcut(const std::string& installDir, const std::string
         fs::exists(fs::path(iconsDir) / "256x256" / "apps" /
                        (std::string("tuxblox-roblox-") + pTarget->slug + ".png"), ec);
 
+    const bool macClient = macclient::hasInstalledClient(installDir, target);
     const fs::path file = desktop / (std::string(pTarget->name) + ".desktop");
-    if (!writeFileAtomic(file, clientDesktopEntry(target, launcherExePath, haveIcon))) return false;
+    if (!writeFileAtomic(file, clientDesktopEntry(target, launcherExePath, haveIcon, macClient)))
+        return false;
     // A desktop entry that is not executable is refused with a warning rather than launched.
     fs::permissions(file,
                     fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec,
@@ -324,6 +557,29 @@ int translateDesktopShortcuts(const std::string& installDir, const std::string& 
     return translated;
 }
 
+int refreshClientDesktopShortcuts(const std::string& installDir,
+                                  const std::string& launcherExePath) {
+    int refreshed = 0;
+    for (const LaunchTarget target : {LaunchTarget::Player, LaunchTarget::Studio}) {
+        const ExportTarget *pTarget = nullptr;
+        for (const auto& candidate : exportTargets()) {
+            const bool player = std::string(candidate.slug) == "player";
+            if (player == (target == LaunchTarget::Player)) pTarget = &candidate;
+        }
+        if (pTarget == nullptr) continue;
+        const fs::path desktop = clientDesktopDir(installDir, target);
+        if (desktop.empty()) continue;
+        const fs::path file = desktop / (std::string(pTarget->name) + ".desktop");
+        // Rewritten only where one already is: putting a deleted icon back is
+        // what writeClientDesktopShortcut() is for, and only on first install.
+        std::error_code ec;
+        if (!fs::is_regular_file(file, ec) || ec) continue;
+        if (readWholeFile(file).find(GeneratedMarker) == std::string::npos) continue;
+        if (writeClientDesktopShortcut(installDir, launcherExePath, target)) refreshed++;
+    }
+    return refreshed;
+}
+
 int removeGeneratedDesktopShortcuts(const std::string& desktopDir) {
     std::error_code ec;
     if (!fs::is_directory(desktopDir, ec)) return 0;
@@ -351,6 +607,9 @@ void exportPrefixShortcutsTo(const std::string& installDir, const std::string& l
         std::error_code mkEc;
         fs::create_directories(appsDir, mkEc);
 
+        const bool macPlayer = macclient::hasInstalledClient(installDir);
+        const bool macStudio = macclient::hasInstalledClient(installDir, LaunchTarget::Studio);
+
         std::vector<std::string> produced;
 
         std::error_code ec;
@@ -376,6 +635,8 @@ void exportPrefixShortcutsTo(const std::string& installDir, const std::string& l
                 for (const auto& t : exportTargets())
                     if (leaf == t.exeLeaf) slug = t.slug;
                 if (!slug) continue; // not Roblox -- don't publish it
+                if (macPlayer && std::string(slug) == "player") continue;
+                if (macStudio && std::string(slug) == "studio") continue;
 
                 std::string name = desktopValue(contents, "Name");
                 if (name.empty()) name = windowsBasename(exe);
@@ -415,17 +676,32 @@ void exportPrefixShortcutsTo(const std::string& installDir, const std::string& l
         // program is installed, and remove it only once it has gone (Roblox
         // uninstalled, prefix wiped). Only ever touches the ids this function owns.
         for (const auto& t : exportTargets()) {
-            const std::string id = std::string("tuxblox-roblox-") + t.slug + ".desktop";
+            const std::string legacyId = std::string("tuxblox-roblox-") + t.slug + ".desktop";
             bool stillThere = false;
-            for (const auto& p : produced) if (p == id) stillThere = true;
+            for (const auto& p : produced) if (p == legacyId) stillThere = true;
             if (stillThere) continue;
-            if (isTargetInstalled(installDir, t.exeLeaf)) {
+            // The macOS backend keeps the Player outside the Windows version
+            // tree, so the usual check cannot see it. The entry is only useful
+            // while the backend is on: with the flag off, --launch-player would
+            // look for a Windows Player that was never installed.
+            const bool isStudio = std::string(t.slug) == "studio";
+            const bool macTarget = isStudio ? macStudio : macPlayer;
+            const LaunchTarget target = isStudio ? LaunchTarget::Studio : LaunchTarget::Player;
+            // Wayland matches a window to its entry by app id, so the file carries that name.
+            const std::string id = macTarget ? windowClassFor(t, true) + ".desktop" : legacyId;
+            if (macTarget || isTargetInstalled(installDir, t.exeLeaf)) {
+                if (macTarget) writeMacClientIcon(installDir, iconsDir, target, t.slug);
                 writeFileAtomic(fs::path(appsDir) / id,
-                                builtinEntry(t, launcherExePath, iconsDir));
+                                builtinEntry(t, launcherExePath, iconsDir,
+                                             windowClassFor(t, macTarget).c_str()));
+                std::error_code staleEc;
+                if (id != legacyId) fs::remove(fs::path(appsDir) / legacyId, staleEc);
                 continue;
             }
+            // Both spellings: the app-id one is left behind when the macOS client goes.
             std::error_code rmEc;
             fs::remove(fs::path(appsDir) / id, rmEc);
+            fs::remove(fs::path(appsDir) / (windowClassFor(t, true) + ".desktop"), rmEc);
         }
     } catch (...) {
         // Best-effort -- must never fail an otherwise-working launch.
@@ -435,13 +711,12 @@ void exportPrefixShortcutsTo(const std::string& installDir, const std::string& l
 void exportPrefixShortcuts(const std::string& installDir, const std::string& launcherExePath) {
     const char* home = std::getenv("HOME");
     if (!home || home[0] == '\0') return;
+    refreshClientDesktopShortcuts(installDir, launcherExePath);
     exportPrefixShortcutsTo(installDir, launcherExePath,
                              std::string(home) + "/.local/share/applications",
                              std::string(home) + "/.local/share/icons/hicolor");
     // After the entries above, because the icon on the desktop is one of them.
-    if (launcherFlags().translateWindowsShortcuts) {
-        translateDesktopShortcuts(installDir, launcherExePath);
-    }
+    translateDesktopShortcuts(installDir, launcherExePath);
 }
 
 } // namespace tuxblox

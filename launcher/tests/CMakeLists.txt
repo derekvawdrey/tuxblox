@@ -264,6 +264,10 @@ add_executable(test_bloxstrap_rpc test_bloxstrap_rpc.cpp)
 target_link_libraries(test_bloxstrap_rpc PRIVATE launcher_core)
 add_test(NAME bloxstrap_rpc COMMAND test_bloxstrap_rpc)
 
+add_executable(test_license_tree test_license_tree.cpp)
+target_link_libraries(test_license_tree PRIVATE launcher_licenses launcher_core)
+add_test(NAME license_tree COMMAND test_license_tree)
+
 add_executable(test_player_presence test_player_presence.cpp)
 target_link_libraries(test_player_presence PRIVATE launcher_core)
 add_test(NAME player_presence COMMAND test_player_presence)
@@ -357,6 +361,10 @@ add_test(NAME sessions_page_state COMMAND test_sessions_page_state)
 add_executable(test_launch_follow_up test_launch_follow_up.cpp)
 target_link_libraries(test_launch_follow_up PRIVATE launcher_core)
 add_test(NAME launch_follow_up COMMAND test_launch_follow_up)
+
+add_executable(test_mac_client test_mac_client.cpp)
+target_link_libraries(test_mac_client PRIVATE launcher_core)
+add_test(NAME mac_client COMMAND test_mac_client)
 
 add_executable(test_i18n ${TUXBLOX_I18N_DIR}/tests/test_i18n.cpp)
 target_link_libraries(test_i18n PRIVATE launcher_core)

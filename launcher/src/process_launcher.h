@@ -111,9 +111,8 @@ bool launchRegistryEditor(const std::string& installDir);
 // <installDir>/logs/<Studio|Player>-<YYYYMMDDTHHMMSSZ>-<pid>.log
 //
 // The timestamp is UTC so a filename reads the same for everyone. The pid is
-// there because several instances can run at once (a second Studio goes
-// through "run --immediate", see ProcessLauncher::launch) and two launches in
-// the same second would otherwise dup2() into the same file.
+// there because several instances can run at once and two launches in the same
+// second would otherwise dup2() into the same file.
 std::string launchLogPath(const std::string& installDir, LaunchTarget target);
 
 class ProcessLauncher {

@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace tuxblox {
 
@@ -50,6 +51,30 @@ std::vector<Session> liveSessionsIn(const std::string& procRoot, const std::stri
     std::vector<Session> sessions;
     appendTarget(sessions, procRoot, census.playerPids, LaunchTarget::Player);
     appendTarget(sessions, procRoot, census.studioPids, LaunchTarget::Studio);
+    std::sort(sessions.begin(), sessions.end(), [](const Session& a, const Session& b) {
+        if (a.startedAt != b.startedAt) return a.startedAt < b.startedAt;
+        return a.pid < b.pid;
+    });
+    return sessions;
+}
+
+std::vector<Session> macSessionsIn(const std::string& procRoot, const std::string& installDir) {
+    std::vector<Session> sessions;
+    for (const LaunchTarget target : {LaunchTarget::Player, LaunchTarget::Studio})
+        appendTarget(sessions, procRoot, macClientPidsIn(procRoot, installDir, target), target);
+    std::sort(sessions.begin(), sessions.end(), [](const Session& a, const Session& b) {
+        if (a.startedAt != b.startedAt) return a.startedAt < b.startedAt;
+        return a.pid < b.pid;
+    });
+    return sessions;
+}
+
+std::vector<Session> allLiveSessionsIn(const std::string& procRoot,
+                                       const std::string& installDir) {
+    std::vector<Session> sessions =
+        liveSessionsIn(procRoot, installDir + "/runtime/pfx");
+    std::vector<Session> mac = macSessionsIn(procRoot, installDir);
+    sessions.insert(sessions.end(), mac.begin(), mac.end());
     std::sort(sessions.begin(), sessions.end(), [](const Session& a, const Session& b) {
         if (a.startedAt != b.startedAt) return a.startedAt < b.startedAt;
         return a.pid < b.pid;

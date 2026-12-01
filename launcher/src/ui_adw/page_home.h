@@ -46,7 +46,7 @@ private:
 
     GtkWidget *buildCard(Card &card, const char *pTitle, const unsigned char *pIcon, size_t iconLength);
     void setCard(Card &card, bool installed, const std::string &versionLabel, int sessions, bool stopping,
-                 bool launchPending, bool playerEnabled);
+                 bool launchPending);
     GtkWidget *buildSessions();
     void setSessions(const std::vector<Session> &sessions);
     void setUpdateState(const std::string &text, const std::string &styleClass);

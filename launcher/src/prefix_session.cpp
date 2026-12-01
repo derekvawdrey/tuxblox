@@ -129,6 +129,20 @@ bool anyAlive(const std::vector<int>& pids) {
     return false;
 }
 
+// Mirrors the private signal index the macOS runtime reserves for a stop, so the two move together.
+int runtimeStopSignal() { return SIGRTMAX - 5; }
+
+// SIGTERM reaches the guest, which catches it and carries on, so the runtime's own stop signal is used.
+void stopMacClients(const std::vector<int>& pids) {
+    if (pids.empty()) return;
+    for (int pid : pids) ::kill(pid, runtimeStopSignal());
+    for (int waited = 0; waited < 1000; waited += 100) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (!anyAlive(pids)) return;
+    }
+    for (int pid : pids) ::kill(pid, SIGKILL);
+}
+
 } // namespace
 
 std::string envValueFromEnviron(const std::string& environBlob, const std::string& key) {
@@ -250,10 +264,63 @@ PrefixSessions prefixSessions(const std::string& prefixDir) {
     return prefixSessionsIn("/proc", prefixDir);
 }
 
-bool launchJoinsPrefix(LaunchTarget target, const PrefixSessions& sessions) {
-    const int others = target == LaunchTarget::Player ? sessions.studio
-                                                      : sessions.player + sessions.studio;
-    return others + sessions.installers > 0;
+std::vector<int> macClientPidsIn(const std::string& procRoot, const std::string& installDir,
+                                 LaunchTarget target) {
+    std::vector<int> pids;
+    const bool studio = target == LaunchTarget::Studio;
+    const fs::path runtime = fs::path(installDir) / "runtime";
+    const std::string wantPrefix = (runtime / "prefix").string();
+    const std::string wantDir = (runtime / (studio ? "studio" : "player")).string();
+    const std::string wantExe = studio ? "RobloxStudio.app/Contents/MacOS/RobloxStudio"
+                                       : "RobloxPlayer.app/Contents/MacOS/RobloxPlayer";
+
+    const int self = static_cast<int>(getpid());
+    std::error_code ec;
+    fs::directory_iterator it(procRoot, ec);
+    if (ec) return pids;
+
+    for (const auto& entry : it) {
+        const std::string name = entry.path().filename().string();
+        if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
+        const int pid = std::atoi(name.c_str());
+        if (pid <= 0 || pid == self) continue;
+
+        // cmdline is world-readable, environ is not.
+        const std::string cmdline = readWholeFile(entry.path() / "cmdline");
+        if (cmdline.find(wantDir) == std::string::npos) continue;
+        if (cmdline.find(wantExe) == std::string::npos) continue;
+        // Studio carries a protocol handler of the same name inside itself.
+        if (studio && cmdline.find("MacOS/RobloxStudio.app/") != std::string::npos) continue;
+
+        // Every guest inherits the marker.
+        const std::string blob = readWholeFile(entry.path() / "environ");
+        if (envValueFromEnviron(blob, "TUXBLOX_MAC_CLIENT") != "1") continue;
+        const std::string prefix = envValueFromEnviron(blob, "ROSEMARY_PREFIX");
+        if (!prefix.empty() && prefix != wantPrefix) continue;
+        pids.push_back(pid);
+    }
+    return pids;
+}
+
+std::vector<int> macClientPids(const std::string& installDir, LaunchTarget target) {
+    return macClientPidsIn("/proc", installDir, target);
+}
+
+PrefixSessions installSessionsIn(const std::string& procRoot, const std::string& installDir) {
+    PrefixSessions sessions = prefixSessionsIn(procRoot, installDir + "/runtime/pfx");
+    for (int pid : macClientPidsIn(procRoot, installDir, LaunchTarget::Player)) {
+        sessions.player++;
+        sessions.playerPids.push_back(pid);
+    }
+    for (int pid : macClientPidsIn(procRoot, installDir, LaunchTarget::Studio)) {
+        sessions.studio++;
+        sessions.studioPids.push_back(pid);
+    }
+    return sessions;
+}
+
+PrefixSessions installSessions(const std::string& installDir) {
+    return installSessionsIn("/proc", installDir);
 }
 
 std::vector<int> layerProcessesForIn(const std::string& procRoot, const std::string& installDir,
@@ -312,6 +379,17 @@ int layerProcessForSessionIn(const std::string& procRoot, const std::string& ins
 }
 
 bool stopPrefixSession(const std::string& installDir, LaunchTarget target, int robloxPid) {
+    // After the exec no layer process is left to signal, so stop the marked process itself.
+    {
+        std::ifstream environ("/proc/" + std::to_string(robloxPid) + "/environ", std::ios::binary);
+        std::istreambuf_iterator<char> first(environ), last;
+        const std::string blob(first, last);
+        if (envValueFromEnviron(blob, "TUXBLOX_MAC_CLIENT") == "1") {
+            stopMacClients({robloxPid});
+            return true;
+        }
+    }
+
     const int layer = layerProcessForSessionIn("/proc", installDir, target, robloxPid);
     if (layer <= 0) return false;
 
@@ -332,10 +410,13 @@ bool stopPrefixSession(const std::string& installDir, LaunchTarget target, int r
 }
 
 int stopPrefixSessions(const std::string& installDir, LaunchTarget target) {
-    const PrefixSessions sessions = prefixSessions(installDir + "/runtime/pfx");
+    const PrefixSessions sessions = installSessions(installDir);
     const std::vector<int> clients = target == LaunchTarget::Player ? sessions.playerPids
                                                                     : sessions.studioPids;
     if (clients.empty()) return 0;
+
+    // No layer process to stand down: the exec replaced it.
+    stopMacClients(macClientPids(installDir, target));
 
     // SIGUSR1 is the compatibility layer's "stand down" signal: it closes the
     // session and reports success, so no crash window appears. A session whose

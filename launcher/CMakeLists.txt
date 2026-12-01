@@ -46,6 +46,13 @@ endif()
 
 # Still needed by the interface stack's UiStack.cmake, which finds GTK and libadwaita through pkg-config.
 find_package(PkgConfig REQUIRED)
+# Prefer the mounted stack's gdk-pixbuf and glib: the build image's copy is older than the stack's
+# GTK and cannot resolve the symbols it was built against.
+if(TUXBLOX_UI_STACK_DEV)
+    set(ENV{PKG_CONFIG_PATH}
+        "${TUXBLOX_UI_STACK_DEV}/lib/pkgconfig:${TUXBLOX_UI_STACK_DEV}/lib/x86_64-linux-gnu/pkgconfig")
+endif()
+pkg_check_modules(GDK_PIXBUF REQUIRED IMPORTED_TARGET gdk-pixbuf-2.0)
 
 # TuxBlox's own code that uses those libraries, mounted read-only into the build container.
 if(NOT TUXBLOX_SHARED_CRYPTO)
@@ -191,12 +198,13 @@ add_library(launcher_core STATIC
     src/manifest.cpp
     src/lnk_resolver.cpp
     src/launch_paths.cpp
+    src/mac_client.cpp
+    src/mac_signature.cpp
     src/process_launcher.cpp
     src/updater.cpp
     src/headless_launch.cpp
     src/desktop_integration.cpp
     src/desktop_notify.cpp
-    src/copyright_file.cpp
     src/license_file.cpp
     src/settings.cpp
     src/fastflag_file.cpp
@@ -232,9 +240,10 @@ add_library(launcher_core STATIC
     src/log_entry.cpp
     src/session_log_reader.cpp
 )
-if(TUXBLOX_LIBADWAITA_COMMIT)
-    target_compile_definitions(launcher_core PRIVATE TUXBLOX_LIBADWAITA_COMMIT="${TUXBLOX_LIBADWAITA_COMMIT}")
-endif()
+add_library(launcher_licenses STATIC src/license_tree.cpp)
+target_include_directories(launcher_licenses PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+include(${CMAKE_SOURCE_DIR}/../shared/cmake/EmbedLicenses.cmake)
+tuxblox_embed_licenses(launcher_licenses "${CMAKE_SOURCE_DIR}/../third_party_licenses")
 
 include(${TUXBLOX_SHARED_CRYPTO}/EmbedCaBundle.cmake)
 
@@ -246,7 +255,7 @@ if(TUXBLOX_TEST_SETUP_URL)
     target_compile_definitions(launcher_core PUBLIC TUXBLOX_TEST_SETUP_URL)
 endif()
 target_link_libraries(launcher_core PUBLIC
-    ${TUXBLOX_SHARED_LIBS} ${CMAKE_DL_LIBS} Threads::Threads)
+    ${TUXBLOX_SHARED_LIBS} ${CMAKE_DL_LIBS} Threads::Threads PkgConfig::GDK_PIXBUF)
 # --exclude-libs keeps these archives' symbols out of the binary's dynamic symbol table. They are
 # still linked in and callable from our own code; this only controls whether they are exported.
 # It is load-bearing for zlib, which this process holds twice on purpose: a static copy inside
@@ -268,10 +277,21 @@ target_link_options(launcher_core PUBLIC -static-libstdc++ -static-libgcc)
 include(cmake/FetchLogo.cmake)
 include(cmake/FetchWindowIcon.cmake)
 
-include(cmake/FetchFont.cmake)
-include(cmake/EmbedThirdPartyLicenses.cmake)
 include(cmake/EmbedLicense.cmake)
 include(cmake/EmbedAssets.cmake)
+
+# Pinned rather than taken from the machine's trust store: the client bundle is checked against
+# this certificate and nothing else.
+set(APPLE_ROOT_CA_SRC "${CMAKE_CURRENT_SOURCE_DIR}/resources/apple-root-ca.cer")
+set(APPLE_ROOT_CA_HEADER "${CMAKE_BINARY_DIR}/generated/apple_root_ca.h")
+add_custom_command(
+    OUTPUT ${APPLE_ROOT_CA_HEADER}
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${APPLE_ROOT_CA_SRC} -DOUTPUT=${APPLE_ROOT_CA_HEADER}
+            -DSYMBOL=kAppleRootCaDer -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BinToHeader.cmake
+    DEPENDS ${APPLE_ROOT_CA_SRC}
+    COMMENT "Embedding the pinned Apple root certificate"
+    VERBATIM)
+add_custom_target(generate_apple_root_ca_header DEPENDS ${APPLE_ROOT_CA_HEADER})
 
 # launcher_core's own sources need these generated headers regardless of
 # which downstream target (TuxBloxLauncher or launcher_ui_adw) triggers its
@@ -280,7 +300,7 @@ include(cmake/EmbedAssets.cmake)
 # and copyright_file.cpp/license_file.cpp embed license text. Declared here
 # on launcher_core itself, not duplicated on every consumer, since these
 # are launcher_core's own compile-time requirements.
-add_dependencies(launcher_core generate_ca_bundle_header generate_logo_header generate_font_header generate_thirdparty_license_headers generate_license_header generate_i18n_header generate_default_flags_header)
+add_dependencies(launcher_core generate_ca_bundle_header generate_apple_root_ca_header generate_logo_header generate_license_header generate_i18n_header generate_default_flags_header)
 
 # The window needs the interface stack's development tree, which only exists once the Makefile's $(UI) rule has run; without it only launcher_core and its tests build, and the Makefile refuses to finish.
 if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
@@ -329,13 +349,17 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
     )
     target_include_directories(TuxBloxLauncher PRIVATE ${CMAKE_BINARY_DIR}/generated)
     target_link_libraries(TuxBloxLauncher PRIVATE launcher_core launcher_ui_adw ${CMAKE_DL_LIBS} Threads::Threads)
+    if(TUXBLOX_FLATPAK)
+        target_link_libraries(TuxBloxLauncher PRIVATE launcher_licenses)
+        target_compile_definitions(TuxBloxLauncher PRIVATE TUXBLOX_FLATPAK)
+    endif()
     # The interface libraries are installed in the libtuxblox folder beside this binary
     if(NOT TUXBLOX_SYSTEM_UI)
         set_target_properties(TuxBloxLauncher PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE
             INSTALL_RPATH "$ORIGIN/libtuxblox/lib/x86_64-linux-gnu:$ORIGIN/libtuxblox/lib")
     endif()
-    add_dependencies(TuxBloxLauncher generate_thirdparty_license_headers generate_license_header generate_font_header)
+    add_dependencies(TuxBloxLauncher generate_license_header)
 endif()
 
 enable_testing()

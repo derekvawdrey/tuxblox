@@ -80,7 +80,6 @@ const LauncherFlags& launcherFlags() {
     // happens there and not under a window that is trying to draw.
     static const LauncherFlags flags = [] {
         LauncherFlags out;
-        out.playerButton = !flagBool("tbxFlagDisablePlayerButton");
         out.christmasTheme = flagBool("tbxFlagEnableChristmasTheme");
         out.geoTool = !flagBool("tbxFlagDisableGeoTool");
         out.crashTelemetry = !flagBool("tbxFlagDisableCrashTelemetry");

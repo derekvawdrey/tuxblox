@@ -154,7 +154,8 @@ int displayPixelScale() {
 void applyLook() {
     adw_style_manager_set_color_scheme(adw_style_manager_get_default(), ADW_COLOR_SCHEME_PREFER_DARK);
     useBundledIcons();
-    g_object_set(gtk_settings_get_default(), "gtk-font-name", "Adwaita Sans 11", nullptr);
+    g_object_set(gtk_settings_get_default(), "gtk-font-name", "Inter 11",
+                 "gtk-font-rendering", GTK_FONT_RENDERING_AUTOMATIC, nullptr);
 }
 
 void applyTheme(const std::string &theme) {

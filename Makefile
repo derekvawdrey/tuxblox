@@ -344,7 +344,11 @@ extractSource() {
     fi
     rm -rf "$$destDir"
     mkdir -p "$$destDir"
-    tar -xf "$$path" -C "$$destDir" --strip-components=1
+    case "$$archive" in
+        # this zip has no top-level directory, so nothing is stripped.
+        *.zip) python3 -m zipfile -e "$$path" "$$destDir" ;;
+        *) tar -xf "$$path" -C "$$destDir" --strip-components=1 ;;
+    esac
 }
 
 mesonBuild() {
@@ -535,6 +539,16 @@ buildLibadwaita() {
     mesonBuild libadwaita -Dintrospection=disabled -Dvapi=false -Dtests=false -Dexamples=false
 }
 
+buildInterFont() {
+    extractSource "Inter-$${INTER_VERSION}.zip" /build/inter
+    mkdir -p "$$Prefix/fonts"
+    find /build/inter/extras/ttf -name 'Inter-*.ttf' -exec cp -f {} "$$Prefix/fonts/" \;
+    if ! ls "$$Prefix"/fonts/Inter-*.ttf >/dev/null 2>&1; then
+        printf 'ERROR: no Inter fonts in the Inter archive\n' >&2
+        exit 1
+    fi
+}
+
 buildAdwaitaFonts() {
     extractSource "adwaita-fonts-$${ADWAITA_FONTS_VERSION}.tar.xz" /build/adwaita-fonts
     mkdir -p "$$Prefix/fonts"
@@ -580,6 +594,7 @@ case "$${LIBADWAITA_SOURCE:?the Makefile passes the submodule commit}" in
 esac
 runStep libadwaita "$$LIBADWAITA_SOURCE" buildLibadwaita
 runStep adwaita-fonts "$$ADWAITA_FONTS_VERSION" buildAdwaitaFonts
+runStep inter-font "$$INTER_VERSION" buildInterFont
 
 printf ':: Assembling the icon theme\n'
 themeDir="$$Prefix/share/icons/TuxBlox"

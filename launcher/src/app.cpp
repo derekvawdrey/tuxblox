@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include "roblox_log_capture.h"
 #include "process_launcher.h"
+#include "client_cache.h"
 #include "session_history.h"
 #include "session_log_match.h"
 #include "child_environment.h"
@@ -150,6 +151,7 @@ App::~App() {
     uninstallCancel_.store(true);
     versionInstallCancel_.store(true);
     sessionPollStop_.store(true);
+    if (clientCacheThread_.joinable()) clientCacheThread_.join();
     if (sessionPollThread_.joinable()) sessionPollThread_.join();
     if (stopOneThread_.joinable()) stopOneThread_.join();
     if (stopPlayerThread_.joinable()) stopPlayerThread_.join();
@@ -375,6 +377,39 @@ void App::uninstallThreadMain() {
 
     installerHandoffPath_ = ensured.installerPath; // see its declaration comment on write-before-flag ordering
     needsUninstallHandoff_.store(true);
+}
+
+void App::requestClientCacheSize() {
+    if (clientCacheBusy_.exchange(true)) return;
+    // Joinable after it finishes, so the previous one is collected before this starts.
+    if (clientCacheThread_.joinable()) clientCacheThread_.join();
+    clientCacheThread_ = std::thread([this] {
+        const unsigned long long bytes = measureClientCache(clientCachePath(installDir_));
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot_.clientCacheBytes = bytes;
+        }
+        clientCacheBusy_.store(false);
+    });
+}
+
+void App::requestClearClientCache() {
+    if (clientCacheBusy_.exchange(true)) return;
+    if (clientCacheThread_.joinable()) clientCacheThread_.join();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        snapshot_.clientCacheBytes.reset();
+    }
+    clientCacheThread_ = std::thread([this] {
+        const std::string path = clientCachePath(installDir_);
+        clearClientCache(path);
+        const unsigned long long bytes = measureClientCache(path);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot_.clientCacheBytes = bytes;
+        }
+        clientCacheBusy_.store(false);
+    });
 }
 
 void App::requestWipePrefix() {

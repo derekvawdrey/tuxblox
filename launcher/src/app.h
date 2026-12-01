@@ -108,6 +108,9 @@ struct AppSnapshot {
     // rather than leaving a launcher that cannot say why it will not start anything.
     bool runtimeMissing = false;
 
+    // Absent until the measurement finishes, so the page can show nothing rather than a zero.
+    std::optional<unsigned long long> clientCacheBytes;
+
     VersionsManifest versions;
     VersionInstallProgress versionInstall;
 
@@ -199,6 +202,10 @@ public:
     // a heavily-used prefix can be a few GB and this shouldn't freeze the
     // UI thread. snapshot().wipePrefix reflects progress/errors. A no-op
     // while already in progress.
+    // Measures Roblox's content store off the census, which cannot afford it.
+    void requestClientCacheSize();
+    void requestClearClientCache();
+
     void requestWipePrefix();
 
     // Closes every running session of `target` -- the Home cards' Stop buttons.
@@ -345,6 +352,8 @@ private:
     // this is a local fs::remove_all with no cancellation point of its own
     // -- the destructor just joins it and accepts the (typically brief)
     // wait.
+    std::atomic<bool> clientCacheBusy_{false};
+    std::thread clientCacheThread_;
     std::thread wipePrefixThread_;
 };
 

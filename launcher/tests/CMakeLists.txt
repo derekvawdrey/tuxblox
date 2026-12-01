@@ -324,6 +324,10 @@ add_executable(test_session_facts test_session_facts.cpp)
 target_link_libraries(test_session_facts PRIVATE launcher_core)
 add_test(NAME session_facts COMMAND test_session_facts)
 
+add_executable(test_client_cache test_client_cache.cpp)
+target_link_libraries(test_client_cache PRIVATE launcher_core)
+add_test(NAME client_cache COMMAND test_client_cache)
+
 add_executable(test_session_history test_session_history.cpp)
 target_link_libraries(test_session_history PRIVATE launcher_core)
 add_test(NAME session_history COMMAND test_session_history)

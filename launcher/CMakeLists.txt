@@ -240,6 +240,7 @@ add_library(launcher_core STATIC
     src/log_entry.cpp
     src/session_log_reader.cpp
     src/session_history.cpp
+    src/client_cache.cpp
     src/ui_module.cpp
     src/atomic_dir.cpp
 )

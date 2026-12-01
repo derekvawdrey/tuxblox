@@ -1,0 +1,64 @@
+// TuxBlox - Linux Compatibility Layer for the Roblox Engine
+// Copyright (C) 2026 TuxBlox Developers
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+#include "client_cache.h"
+
+#include <filesystem>
+
+namespace fs = std::filesystem;
+
+namespace tuxblox {
+
+namespace {
+
+constexpr const char* kCacheFolder = "rbx-storage";
+
+} // namespace
+
+std::string clientCachePath(const std::string& installDir) {
+    return installDir + "/roblox/" + kCacheFolder;
+}
+
+unsigned long long measureClientCache(const std::string& path) {
+    std::error_code ec;
+    if (!fs::is_directory(path, ec)) return 0;
+
+    unsigned long long total = 0;
+    fs::recursive_directory_iterator it(path, fs::directory_options::skip_permission_denied, ec);
+    const fs::recursive_directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code entryEc;
+        if (!it->is_regular_file(entryEc) || entryEc) continue;
+        const auto size = it->file_size(entryEc);
+        if (!entryEc) total += static_cast<unsigned long long>(size);
+    }
+    return total;
+}
+
+bool clearClientCache(const std::string& path) {
+    std::error_code ec;
+    // Named so a wrong argument cannot empty something else.
+    if (fs::path(path).filename() != kCacheFolder) return false;
+    if (!fs::is_directory(path, ec)) return false;
+
+    for (const auto& entry : fs::directory_iterator(path, ec)) {
+        if (ec) return false;
+        fs::remove_all(entry.path(), ec);
+    }
+    return fs::is_empty(path, ec) && !ec;
+}
+
+} // namespace tuxblox

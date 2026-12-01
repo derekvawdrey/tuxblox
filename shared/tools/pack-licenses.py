@@ -19,7 +19,7 @@
 
 import argparse
 import os
-import lzma
+import gzip
 import sys
 import tarfile
 
@@ -61,7 +61,7 @@ def main():
         return 1
 
     with open(args.output, "wb") as raw:
-        with lzma.LZMAFile(raw, "wb", preset=9) as stream:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as stream:
             with tarfile.open(fileobj=stream, mode="w", format=tarfile.GNU_FORMAT) as tar:
                 for name, full in entries:
                     tar.add(full, arcname=name, filter=normalise)

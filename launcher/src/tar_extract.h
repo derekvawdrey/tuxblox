@@ -41,7 +41,7 @@ void extractTarZst(const std::string& archivePath, const std::string& destDir,
 // packages come from a remote CDN (Roblox's setup.rbxcdn.com), not a
 // locally-trusted source. Throws std::runtime_error on any libarchive
 // error.
-void extractTarXz(const std::string& archivePath, const std::string& destDir,
+void extractTarGz(const std::string& archivePath, const std::string& destDir,
                   const TarExtractProgressFn& onProgress = TarExtractProgressFn());
 
 void extractZip(const std::string& archivePath, const std::string& destDir,

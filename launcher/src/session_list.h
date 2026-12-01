@@ -30,6 +30,10 @@ struct Session {
     int pid = 0;
     std::time_t startedAt = 0;
     unsigned long long residentBytes = 0;
+    unsigned long long cpuTicks = 0;
+    std::time_t sampledAt = 0;
+    // Absent until there are two readings to compare.
+    std::optional<double> cpuPercent;
     bool running = true;
     std::time_t endedAt = 0;
     std::string endedReason;

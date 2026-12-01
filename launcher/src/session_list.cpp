@@ -16,6 +16,8 @@
 
 #include "session_list.h"
 
+#include <unistd.h>
+
 #include "prefix_session.h"
 #include "session_facts.h"
 
@@ -26,6 +28,17 @@
 namespace tuxblox {
 
 namespace {
+
+// Absent unless two readings of the same session bracket a real interval.
+std::optional<double> cpuShare(const Session& old, const Session& fresh) {
+    if (old.sampledAt <= 0 || fresh.sampledAt <= old.sampledAt) return std::nullopt;
+    if (fresh.cpuTicks < old.cpuTicks) return std::nullopt;
+    const long ticksPerSecond = sysconf(_SC_CLK_TCK);
+    if (ticksPerSecond <= 0) return std::nullopt;
+    const double seconds = static_cast<double>(fresh.sampledAt - old.sampledAt);
+    const double used = static_cast<double>(fresh.cpuTicks - old.cpuTicks) / ticksPerSecond;
+    return 100.0 * used / seconds;
+}
 
 bool sameSession(const Session& a, const Session& b) {
     return a.pid == b.pid && a.startedAt == b.startedAt;
@@ -39,6 +52,8 @@ void appendTarget(std::vector<Session>& into, const std::string& procRoot,
         session.pid = pid;
         session.startedAt = processStartTime(procRoot, pid);
         session.residentBytes = processResidentBytes(procRoot, pid);
+        session.cpuTicks = processCpuTicks(procRoot, pid);
+        session.sampledAt = std::time(nullptr);
         session.running = true;
         into.push_back(session);
     }
@@ -116,6 +131,7 @@ std::vector<Session> mergeSessions(const std::vector<Session>& previous,
             // What was learned about this session -- which log files are its -- is not rediscovered every second.
             carried.capturedLogPath = old.capturedLogPath;
             carried.robloxLogPath = old.robloxLogPath;
+            carried.cpuPercent = cpuShare(old, fresh);
             break;
         }
         running.push_back(carried);

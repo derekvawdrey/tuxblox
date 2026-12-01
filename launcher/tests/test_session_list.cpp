@@ -67,6 +67,45 @@ Session running(LaunchTarget target, int pid, std::time_t startedAt) {
     return session;
 }
 
+Session sampled(int pid, std::time_t startedAt, unsigned long long ticks, std::time_t at) {
+    Session session = running(LaunchTarget::Player, pid, startedAt);
+    session.cpuTicks = ticks;
+    session.sampledAt = at;
+    return session;
+}
+
+void test_the_first_sample_reports_no_processor_share() {
+    const auto merged = mergeSessions({}, {sampled(42, 100, 750, 1000)});
+    assert(merged.size() == 1);
+    assert(!merged[0].cpuPercent.has_value());
+}
+
+void test_a_second_sample_reports_a_share() {
+    const auto first = mergeSessions({}, {sampled(42, 100, 0, 1000)});
+    const long ticks = sysconf(_SC_CLK_TCK);
+    const auto second = mergeSessions(first, {sampled(42, 100, ticks / 2, 1001)});
+    assert(second[0].cpuPercent.has_value());
+    assert(*second[0].cpuPercent > 40.0 && *second[0].cpuPercent < 60.0);
+}
+
+void test_a_reused_pid_does_not_carry_the_old_reading() {
+    const auto first = mergeSessions({}, {sampled(42, 100, 750, 1000)});
+    const auto second = mergeSessions(first, {sampled(42, 400, 10, 1001)});
+    assert(!second[0].cpuPercent.has_value());
+}
+
+void test_the_same_instant_twice_reports_no_share() {
+    const auto first = mergeSessions({}, {sampled(42, 100, 750, 1000)});
+    const auto second = mergeSessions(first, {sampled(42, 100, 900, 1000)});
+    assert(!second[0].cpuPercent.has_value());
+}
+
+void test_a_counter_that_went_backwards_reports_no_share() {
+    const auto first = mergeSessions({}, {sampled(42, 100, 750, 1000)});
+    const auto second = mergeSessions(first, {sampled(42, 100, 10, 1001)});
+    assert(!second[0].cpuPercent.has_value());
+}
+
 void test_lists_every_live_session_whatever_started_it(const fs::path& procRoot,
                                                         const std::string& prefix) {
     const std::vector<Session> live = liveSessionsIn(procRoot.string(), prefix);
@@ -238,6 +277,11 @@ int main() {
     test_a_session_of_another_app_still_counts_when_nothing_matches();
     test_the_newest_of_several_arrivals_wins();
     test_a_reused_pid_counts_as_an_arrival();
+    test_the_first_sample_reports_no_processor_share();
+    test_a_second_sample_reports_a_share();
+    test_a_reused_pid_does_not_carry_the_old_reading();
+    test_the_same_instant_twice_reports_no_share();
+    test_a_counter_that_went_backwards_reports_no_share();
 
     fs::remove_all(tmp);
     std::printf("session_list: all tests passed\n");

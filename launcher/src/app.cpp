@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include "roblox_log_capture.h"
 #include "process_launcher.h"
+#include "session_history.h"
 #include "session_log_match.h"
 #include "child_environment.h"
 #include "prefix_user.h"
@@ -438,6 +439,21 @@ void App::wipePrefixThreadMain() {
     snapshot_.versions = emptyVersions;
 }
 
+// Once per session: the merged list keeps ended entries for the rest of the run.
+void App::recordEndedSessions(const std::vector<Session>& previous,
+                              const std::vector<Session>& merged) {
+    for (const Session& session : merged) {
+        if (session.running || session.endedAt == 0) continue;
+        const bool wasRunning = std::any_of(previous.begin(), previous.end(),
+            [&session](const Session& old) {
+                return old.pid == session.pid && old.startedAt == session.startedAt && old.running;
+            });
+        if (!wasRunning) continue;
+        appendSessionHistory(installDir_,
+                             {session.target, session.startedAt, session.endedAt, session.endedReason});
+    }
+}
+
 void App::sessionPollThreadMain() {
     // Once a second, not on the interface's own 100 ms tick: this walks /proc
     // and reads a file per process, which is far too much work to do ten times
@@ -458,6 +474,7 @@ void App::sessionPollThreadMain() {
         }
         std::vector<Session> merged = mergeSessions(previous, live);
         resolveSessionLogs(merged);
+        recordEndedSessions(previous, merged);
 
         // The jump waits for a session to exist rather than firing on the click, so an install lands on the finished thing instead of on nothing.
         const int arrived = arrivedSession(previous, live,

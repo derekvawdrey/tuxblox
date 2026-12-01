@@ -274,6 +274,8 @@ private:
     bool prepareInstallerHandoff(const ReleaseFile& release, const std::string& releaseJson);
     void uninstallThreadMain();
     void wipePrefixThreadMain();
+    void recordEndedSessions(const std::vector<Session>& previous,
+                             const std::vector<Session>& merged);
     void sessionPollThreadMain();
     void refreshVersionsIfChanged();
     void stopSessionsThreadMain(LaunchTarget target);

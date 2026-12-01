@@ -22,5 +22,3 @@ wayland-${WAYLAND_VERSION}.tar.xz|https://gitlab.freedesktop.org/wayland/wayland
 wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.xz|https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/${WAYLAND_PROTOCOLS_VERSION}/downloads/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.xz https://wayland.freedesktop.org/releases/wayland-protocols-${WAYLAND_PROTOCOLS_VERSION}.tar.xz
 libxml2-${LIBXML2_VERSION}.tar.xz|https://download.gnome.org/sources/libxml2/${LIBXML2_VERSION%.*}/libxml2-${LIBXML2_VERSION}.tar.xz
 gtk-${GTK4_VERSION}.tar.xz|https://download.gnome.org/sources/gtk/${GTK4_VERSION%.*}/gtk-${GTK4_VERSION}.tar.xz
-adwaita-fonts-${ADWAITA_FONTS_VERSION}.tar.xz|https://download.gnome.org/sources/adwaita-fonts/${ADWAITA_FONTS_VERSION%%.*}/adwaita-fonts-${ADWAITA_FONTS_VERSION}.tar.xz
-Inter-${INTER_VERSION}.zip|https://github.com/rsms/inter/releases/download/v${INTER_VERSION}/Inter-${INTER_VERSION}.zip

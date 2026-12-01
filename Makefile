@@ -45,8 +45,7 @@ STUDIO_MCP := $(NATIVE)/studio-mcp
 COMPAT := $(NATIVE)/compat/main
 ROSEMARY := $(NATIVE)/compat/rosemary
 DARWIN_BUNDLE := $(NATIVE)/compat/minidarwin-x86_64.bundle
-UI_STACK_VERSION := $(shell sed -n 's/^UI_STACK_VERSION=//p' shared/ui/versions.env)
-UI := $(UI_DIST)/ui-stack-$(UI_STACK_VERSION)-x86_64.tar.zst
+UI := $(UI_DIST)/ui-stack-x86_64.tar.zst
 LIBS := $(ART)/shared/lib/libcurl.a
 PATCHES := $(ART)/.patches
 PODMAN := $(ART)/.podman
@@ -60,6 +59,7 @@ CHANNEL_ENV := $(TUXBLOX_CHANNEL)
 RELEASE = $(or $(RELEASE_ENV),$(shell $(RELEASE_AWK) 2>/dev/null))
 CHANNEL = $(or $(CHANNEL_ENV),$(shell sed -n 3p VERSION 2>/dev/null | tr -d '[:space:]'))
 
+FONTS_SOURCE = $(shell cat $(ROOT)/shared/ui/fonts/*.ttf 2>/dev/null | sha256sum | cut -c1-12)
 LIBADWAITA_DIR := $(shell cd $(ROOT)/shared/ui 2>/dev/null && pwd -P)/libadwaita
 LIBADWAITA_HEAD = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show-toplevel 2>/dev/null)" = "$$d" ] || exit 0; printf '%s%s' "$$(git -C $$d rev-parse HEAD)" "$$([ -n "$$(git -C $$d status --porcelain)" ] && echo -dirty)")
 LIBADWAITA_SHORT = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show-toplevel 2>/dev/null)" = "$$d" ] || exit 0; printf '%s%s' "$$(git -C $$d rev-parse --short HEAD)" "$$([ -n "$$(git -C $$d status --porcelain)" ] && echo -dirty)")
@@ -334,6 +334,24 @@ export CFLAGS="-O2"
 export CXXFLAGS="-O2"
 export PATH="$$Prefix/bin:$$PATH"
 
+applyPatches() {
+    local name="$$1" dir="$$2" patchDir="/src/ui/patches/$$1"
+    [ -d "$$patchDir" ] || return 0
+    local found=0
+    for p in "$$patchDir"/*.patch; do
+        [ -e "$$p" ] || continue
+        found=1
+        if ! patch -p1 -d "$$dir" < "$$p"; then
+            printf 'ERROR: %s did not apply to %s\n' "$$p" "$$name" >&2
+            exit 1
+        fi
+    done
+    if [ "$$found" -eq 0 ]; then
+        printf 'ERROR: patches/%s holds no patch, so it would never be applied\n' "$$name" >&2
+        exit 1
+    fi
+}
+
 extractSource() {
     local archive="$$1" destDir="$$2"
     local path="$$SourcesDir/$$archive"
@@ -344,11 +362,7 @@ extractSource() {
     fi
     rm -rf "$$destDir"
     mkdir -p "$$destDir"
-    case "$$archive" in
-        # this zip has no top-level directory, so nothing is stripped.
-        *.zip) python3 -m zipfile -e "$$path" "$$destDir" ;;
-        *) tar -xf "$$path" -C "$$destDir" --strip-components=1 ;;
-    esac
+    tar -xf "$$path" -C "$$destDir" --strip-components=1
 }
 
 mesonBuild() {
@@ -359,7 +373,7 @@ mesonBuild() {
 }
 
 runStep() {
-    local name="$$1" version="$$2" func="$$3" marker="$$Markers/$$1-$$2-stack$$UI_STACK_VERSION"
+    local name="$$1" version="$$2" func="$$3" marker="$$Markers/$$1-$$2"
     if [ -e "$$marker" ]; then
         printf ':: Skipping %s %s (already built)\n' "$$name" "$$version"
         return 0
@@ -525,6 +539,7 @@ buildLibxml2() {
 }
 buildGtk4() {
     extractSource "gtk-$${GTK4_VERSION}.tar.xz" /build/gtk4
+    applyPatches gtk4 /build/gtk4
     mesonBuild gtk4 -Dx11-backend=true -Dwayland-backend=true -Dvulkan=disabled \
         -Dmedia-gstreamer=disabled -Dbuild-tests=false -Dbuild-demos=false \
         -Dbuild-examples=false -Dbuild-testsuite=false -Dintrospection=disabled \
@@ -539,30 +554,18 @@ buildLibadwaita() {
     mesonBuild libadwaita -Dintrospection=disabled -Dvapi=false -Dtests=false -Dexamples=false
 }
 
-buildInterFont() {
-    extractSource "Inter-$${INTER_VERSION}.zip" /build/inter
+buildFonts() {
     mkdir -p "$$Prefix/fonts"
-    find /build/inter/extras/ttf -name 'Inter-*.ttf' -exec cp -f {} "$$Prefix/fonts/" \;
-    if ! ls "$$Prefix"/fonts/Inter-*.ttf >/dev/null 2>&1; then
-        printf 'ERROR: no Inter fonts in the Inter archive\n' >&2
-        exit 1
-    fi
+    find "$$Prefix/fonts" -maxdepth 1 -name '*.ttf' -delete
+    cp -f /src/ui/fonts/*.ttf "$$Prefix/fonts/"
+    for face in Inter-Regular AdwaitaMono-Regular; do
+        if [ ! -f "$$Prefix/fonts/$$face.ttf" ]; then
+            printf 'ERROR: %s.ttf is missing from ui/fonts\n' "$$face" >&2
+            exit 1
+        fi
+    done
 }
 
-buildAdwaitaFonts() {
-    extractSource "adwaita-fonts-$${ADWAITA_FONTS_VERSION}.tar.xz" /build/adwaita-fonts
-    mkdir -p "$$Prefix/fonts"
-    find /build/adwaita-fonts -name 'AdwaitaSans-*.ttf' -exec cp -f {} "$$Prefix/fonts/" \;
-    if ! ls "$$Prefix"/fonts/AdwaitaSans-*.ttf >/dev/null 2>&1; then
-        printf 'ERROR: no AdwaitaSans fonts in the adwaita-fonts archive\n' >&2
-        exit 1
-    fi
-    find /build/adwaita-fonts -name 'AdwaitaMono-*.ttf' -exec cp -f {} "$$Prefix/fonts/" \;
-    if ! ls "$$Prefix"/fonts/AdwaitaMono-*.ttf >/dev/null 2>&1; then
-        printf 'ERROR: no AdwaitaMono fonts in the adwaita-fonts archive\n' >&2
-        exit 1
-    fi
-}
 
 runStep zlib "$$ZLIB_VERSION" buildZlib
 runStep pcre2 "$$PCRE2_VERSION" buildPcre2
@@ -593,8 +596,7 @@ case "$${LIBADWAITA_SOURCE:?the Makefile passes the submodule commit}" in
     *) [ -e "$$Markers/libadwaita-$$LIBADWAITA_SOURCE" ] || rm -f "$$Markers"/libadwaita-* ;;
 esac
 runStep libadwaita "$$LIBADWAITA_SOURCE" buildLibadwaita
-runStep adwaita-fonts "$$ADWAITA_FONTS_VERSION" buildAdwaitaFonts
-runStep inter-font "$$INTER_VERSION" buildInterFont
+runStep fonts "$$FONTS_SOURCE" buildFonts
 
 printf ':: Assembling the icon theme\n'
 themeDir="$$Prefix/share/icons/TuxBlox"
@@ -697,7 +699,7 @@ Prefix=/opt/tuxblox-ui
 LibRel=lib/x86_64-linux-gnu
 StageDir=/tmp/ui-stack-stage
 OutDir=/out
-Tarball="ui-stack-$${UI_STACK_VERSION}-x86_64.tar.zst"
+Tarball="ui-stack-x86_64.tar.zst"
 export PATH="$$Prefix/bin:$$PATH"
 
 HostAllowList=(
@@ -832,7 +834,6 @@ stageVersionLibrary() {
     "$${CXX:-g++}" -std=c++20 -O2 -fPIC -shared -Wl,--no-undefined \
         -static-libstdc++ -static-libgcc \
         -I /src/release/src \
-        -DTUXBLOX_COMPONENT_VERSION="\"$${LIBTUXBLOX_VERSION:?shared/ui/versions.env sets the component version}\"" \
         -DTUXBLOX_RELEASE="\"$${TUXBLOX_RELEASE:-}\"" \
         -DTUXBLOX_CHANNEL="\"$${TUXBLOX_CHANNEL:-}\"" \
         -o "$$StageDir/version.so" \
@@ -843,10 +844,9 @@ writeTarball() {
     printf ':: Writing %s\n' "$$Tarball"
     mkdir -p "$$OutDir"
     printf '%s\n' "$${LIBADWAITA_COMMIT:?the Makefile passes the full submodule commit}" > "$$StageDir/LIBADWAITA_COMMIT"
-    printf '%s\n' "$${LIBTUXBLOX_VERSION:?shared/ui/versions.env sets the component version}" > "$$StageDir/VERSION"
     tar -C "$$StageDir" --sort=name --mtime="@$${SOURCE_DATE_EPOCH:?the Makefile exports the commit date}" \
         --owner=0 --group=0 --numeric-owner \
-        -cf - lib share fonts version.so LIBADWAITA_COMMIT VERSION | zstd -19 -T0 -q -o "$$OutDir/$$Tarball" -f
+        -cf - lib share fonts version.so LIBADWAITA_COMMIT | zstd -19 -T0 -q -o "$$OutDir/$$Tarball" -f
     python3 /src/tools/check-archive.py --epoch "$$SOURCE_DATE_EPOCH" "$$OutDir/$$Tarball"
 }
 
@@ -889,6 +889,7 @@ $(UI): shared/ui/versions.env shared/ui/sources.list Makefile | $(PODMAN)
 	    -v $(ROOT)/shared:/src:ro -v $(ROOT)/shared/ui/sources:/sources:ro \
 	    -v $(UI_DIST)/prefix:/opt/tuxblox-ui -v $(UI_DIST)/work:/build \
 	    -e JOBS="$(JOBS)" -e LIBADWAITA_SOURCE="$(LIBADWAITA_SHORT)" \
+	    -e FONTS_SOURCE="$(FONTS_SOURCE)" \
 	    -e CC=gcc-14 -e CXX=g++-14 \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G \
 	    tuxblox-builder bash -s

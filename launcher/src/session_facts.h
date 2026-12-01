@@ -27,9 +27,9 @@ long bootTimeSeconds(const std::string& procRoot);
 std::time_t processStartTime(const std::string& procRoot, int pid);
 
 // How much memory this process is actually holding, in bytes, or zero if it is gone.
-unsigned long long processCpuTicks(const std::string& procRoot, int pid);
-
 unsigned long long processResidentBytes(const std::string& procRoot, int pid);
+
+unsigned long long processCpuTicks(const std::string& procRoot, int pid);
 
 // How long something has been going, short enough to sit on one line beside other facts: "41s", "18m", "1h 04m", "2d 03h". Never empty.
 std::string formatUptime(long seconds);

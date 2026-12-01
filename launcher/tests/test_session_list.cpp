@@ -80,12 +80,24 @@ void test_the_first_sample_reports_no_processor_share() {
     assert(!merged[0].cpuPercent.has_value());
 }
 
-void test_a_second_sample_reports_a_share() {
+void test_a_second_sample_reports_a_share_of_the_whole_machine() {
     const auto first = mergeSessions({}, {sampled(42, 100, 0, 1000)});
     const long ticks = sysconf(_SC_CLK_TCK);
-    const auto second = mergeSessions(first, {sampled(42, 100, ticks / 2, 1001)});
+    // One core fully busy for one second, so the share is one core of all of them.
+    const auto second = mergeSessions(first, {sampled(42, 100, ticks, 1001)});
+    const double cores = static_cast<double>(sysconf(_SC_NPROCESSORS_ONLN));
+    const double expected = 100.0 / cores;
     assert(second[0].cpuPercent.has_value());
-    assert(*second[0].cpuPercent > 40.0 && *second[0].cpuPercent < 60.0);
+    assert(*second[0].cpuPercent > expected * 0.9 && *second[0].cpuPercent < expected * 1.1);
+}
+
+void test_every_core_busy_does_not_exceed_a_hundred() {
+    const auto first = mergeSessions({}, {sampled(42, 100, 0, 1000)});
+    const long ticks = sysconf(_SC_CLK_TCK);
+    const long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    const auto second = mergeSessions(first, {sampled(42, 100, ticks * cores, 1001)});
+    assert(second[0].cpuPercent.has_value());
+    assert(*second[0].cpuPercent <= 100.5);
 }
 
 void test_a_reused_pid_does_not_carry_the_old_reading() {
@@ -304,7 +316,8 @@ int main() {
     test_the_newest_of_several_arrivals_wins();
     test_a_reused_pid_counts_as_an_arrival();
     test_the_first_sample_reports_no_processor_share();
-    test_a_second_sample_reports_a_share();
+    test_a_second_sample_reports_a_share_of_the_whole_machine();
+    test_every_core_busy_does_not_exceed_a_hundred();
     test_a_reused_pid_does_not_carry_the_old_reading();
     test_the_same_instant_twice_reports_no_share();
     test_a_counter_that_went_backwards_reports_no_share();

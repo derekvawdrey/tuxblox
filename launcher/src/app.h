@@ -108,8 +108,10 @@ struct AppSnapshot {
     // rather than leaving a launcher that cannot say why it will not start anything.
     bool runtimeMissing = false;
 
-    // Absent until the measurement finishes, so the page can show nothing rather than a zero.
+    // Absent until measured, so the page shows nothing.
     std::optional<unsigned long long> clientCacheBytes;
+    // Non-empty when a clear failed, so the page can say so.
+    std::string clientCacheError;
 
     VersionsManifest versions;
     VersionInstallProgress versionInstall;
@@ -195,6 +197,10 @@ public:
     // exec() installerHandoffPath() with that flag, and never return.
     bool needsUninstallHandoff() const;
 
+    // Measured off the census, which cannot afford it.
+    void requestClientCacheSize();
+    void requestClearClientCache();
+
     // Deletes the contents of <installDir>/runtime (the Wine prefix) in the
     // background, leaving the runtime/ directory itself in place empty --
     // the next launch recreates whatever it needs inside it. Purely local
@@ -202,10 +208,6 @@ public:
     // a heavily-used prefix can be a few GB and this shouldn't freeze the
     // UI thread. snapshot().wipePrefix reflects progress/errors. A no-op
     // while already in progress.
-    // Measures Roblox's content store off the census, which cannot afford it.
-    void requestClientCacheSize();
-    void requestClearClientCache();
-
     void requestWipePrefix();
 
     // Closes every running session of `target` -- the Home cards' Stop buttons.
@@ -335,6 +337,9 @@ private:
     std::atomic<bool> stopStudioBusy_{false};
     std::atomic<bool> terminateBusy_{false};
 
+    std::atomic<bool> clientCacheBusy_{false};
+    std::thread clientCacheThread_;
+
     std::thread sessionPollThread_;
     std::thread stopOneThread_;
     // Sessions this launcher asked to stop, so an exit it caused is not reported as a crash. Only ever added to once a stop has actually been carried out, so a stop that could not be carried out does not claim one that was.
@@ -352,8 +357,6 @@ private:
     // this is a local fs::remove_all with no cancellation point of its own
     // -- the destructor just joins it and accepts the (typically brief)
     // wait.
-    std::atomic<bool> clientCacheBusy_{false};
-    std::thread clientCacheThread_;
     std::thread wipePrefixThread_;
 };
 

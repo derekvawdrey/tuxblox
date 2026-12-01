@@ -384,10 +384,14 @@ void App::requestClientCacheSize() {
     // Joinable after it finishes, so the previous one is collected before this starts.
     if (clientCacheThread_.joinable()) clientCacheThread_.join();
     clientCacheThread_ = std::thread([this] {
-        const unsigned long long bytes = measureClientCache(clientCachePath(installDir_));
+        const std::string path = clientCachePath(installDir_);
+        const bool there = clientCacheExists(path);
+        const unsigned long long bytes = there ? measureClientCache(path) : 0;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            snapshot_.clientCacheBytes = bytes;
+            // Absent rather than zero, so the page shows nothing instead of an answer.
+            if (there) snapshot_.clientCacheBytes = bytes;
+            else snapshot_.clientCacheBytes.reset();
         }
         clientCacheBusy_.store(false);
     });
@@ -402,11 +406,15 @@ void App::requestClearClientCache() {
     }
     clientCacheThread_ = std::thread([this] {
         const std::string path = clientCachePath(installDir_);
-        clearClientCache(path);
-        const unsigned long long bytes = measureClientCache(path);
+        const bool cleared = clearClientCache(path);
+        const bool there = clientCacheExists(path);
+        const unsigned long long bytes = there ? measureClientCache(path) : 0;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            snapshot_.clientCacheBytes = bytes;
+            if (there) snapshot_.clientCacheBytes = bytes;
+            else snapshot_.clientCacheBytes.reset();
+            snapshot_.clientCacheError =
+                cleared ? std::string() : i18n::tr("The cache could not be cleared. Close Roblox and try again.");
         }
         clientCacheBusy_.store(false);
     });
@@ -474,7 +482,7 @@ void App::wipePrefixThreadMain() {
     snapshot_.versions = emptyVersions;
 }
 
-// Once per session: the merged list keeps ended entries for the rest of the run.
+// Once per session: ended entries persist all run.
 void App::recordEndedSessions(const std::vector<Session>& previous,
                               const std::vector<Session>& merged) {
     for (const Session& session : merged) {
@@ -484,6 +492,8 @@ void App::recordEndedSessions(const std::vector<Session>& previous,
                 return old.pid == session.pid && old.startedAt == session.startedAt && old.running;
             });
         if (!wasRunning) continue;
+        // An unread start time would persist as a 1970 session.
+        if (session.startedAt <= 0 || session.endedAt <= session.startedAt) continue;
         appendSessionHistory(installDir_,
                              {session.target, session.startedAt, session.endedAt, session.endedReason});
     }

@@ -29,15 +29,17 @@ namespace tuxblox {
 
 namespace {
 
-// Absent unless two readings of the same session bracket a real interval.
+// Absent unless two readings bracket a real interval.
 std::optional<double> cpuShare(const Session& old, const Session& fresh) {
     if (old.sampledAt <= 0 || fresh.sampledAt <= old.sampledAt) return std::nullopt;
     if (fresh.cpuTicks < old.cpuTicks) return std::nullopt;
     const long ticksPerSecond = sysconf(_SC_CLK_TCK);
     if (ticksPerSecond <= 0) return std::nullopt;
+    const long cores = sysconf(_SC_NPROCESSORS_ONLN);
     const double seconds = static_cast<double>(fresh.sampledAt - old.sampledAt);
     const double used = static_cast<double>(fresh.cpuTicks - old.cpuTicks) / ticksPerSecond;
-    return 100.0 * used / seconds;
+    // A share of the whole machine: the client is threaded.
+    return 100.0 * used / seconds / static_cast<double>(cores > 0 ? cores : 1);
 }
 
 bool sameSession(const Session& a, const Session& b) {

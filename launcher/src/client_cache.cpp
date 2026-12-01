@@ -16,6 +16,8 @@
 
 #include "client_cache.h"
 
+#include "prefix_user.h"
+
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -29,7 +31,13 @@ constexpr const char* kCacheFolder = "rbx-storage";
 } // namespace
 
 std::string clientCachePath(const std::string& installDir) {
-    return installDir + "/roblox/" + kCacheFolder;
+    // The layer relocates the data: ask the drive.
+    return robloxDataDir(installDir) + "/" + kCacheFolder;
+}
+
+bool clientCacheExists(const std::string& path) {
+    std::error_code ec;
+    return fs::is_directory(path, ec);
 }
 
 unsigned long long measureClientCache(const std::string& path) {
@@ -44,6 +52,17 @@ unsigned long long measureClientCache(const std::string& path) {
         if (!it->is_regular_file(entryEc) || entryEc) continue;
         const auto size = it->file_size(entryEc);
         if (!entryEc) total += static_cast<unsigned long long>(size);
+    }
+    // A vanished shard ends iteration: resume past it.
+    while (ec && it != end) {
+        ec.clear();
+        it.increment(ec);
+        for (; !ec && it != end; it.increment(ec)) {
+            std::error_code entryEc;
+            if (!it->is_regular_file(entryEc) || entryEc) continue;
+            const auto size = it->file_size(entryEc);
+            if (!entryEc) total += static_cast<unsigned long long>(size);
+        }
     }
     return total;
 }

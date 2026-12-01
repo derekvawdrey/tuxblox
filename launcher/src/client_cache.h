@@ -22,6 +22,9 @@ namespace tuxblox {
 // Roblox's content store, sharded into hex folders.
 std::string clientCachePath(const std::string& installDir);
 
+// True when the store is there at all.
+bool clientCacheExists(const std::string& path);
+
 // Zero when absent. Never throws: files vanish mid-walk.
 unsigned long long measureClientCache(const std::string& path);
 

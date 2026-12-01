@@ -16,6 +16,8 @@
 
 #include "client_cache.h"
 
+#include "prefix_user.h"
+
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -59,8 +61,10 @@ void a_missing_cache_measures_zero() {
     assert(measureClientCache("/does/not/exist/rbx-storage") == 0);
 }
 
-void the_path_sits_under_the_roblox_folder() {
-    assert(clientCachePath("/opt/tuxblox") == "/opt/tuxblox/roblox/rbx-storage");
+void the_path_follows_the_drive_rather_than_the_install_root() {
+    // The layer relocates Roblox's data, so the cache is wherever the drive points.
+    const std::string expected = robloxDataDir("/opt/tuxblox") + "/rbx-storage";
+    assert(clientCachePath("/opt/tuxblox") == expected);
 }
 
 void clearing_leaves_the_folder_behind() {
@@ -88,7 +92,7 @@ void clearing_something_that_is_not_there_is_refused() {
 int main() {
     it_adds_up_the_shards();
     a_missing_cache_measures_zero();
-    the_path_sits_under_the_roblox_folder();
+    the_path_follows_the_drive_rather_than_the_install_root();
     clearing_leaves_the_folder_behind();
     clearing_a_path_that_is_not_a_cache_is_refused();
     clearing_something_that_is_not_there_is_refused();

@@ -65,6 +65,10 @@ add_executable(test_tar_extract test_tar_extract.cpp)
 target_link_libraries(test_tar_extract PRIVATE installer_core)
 add_test(NAME tar_extract COMMAND test_tar_extract)
 
+add_executable(test_license_tree test_license_tree.cpp)
+target_link_libraries(test_license_tree PRIVATE installer_core)
+add_test(NAME license_tree COMMAND test_license_tree)
+
 # A real interface-stack library to install into a fixture, built from the two sources the shipped
 # one is built from, so this stops matching if the exports or the stamp move.
 add_library(test_stack_version MODULE

@@ -115,6 +115,7 @@ add_library(installer_core STATIC
     src/manifest.cpp
     src/downloader.cpp
     src/tar_extract.cpp
+    src/license_tree.cpp
     src/checksum.cpp
     src/ui_payload.cpp
     src/ui_cache.cpp
@@ -147,6 +148,9 @@ target_link_options(installer_core PUBLIC
 # These would otherwise make every machine need a C++ runtime at least as new as this builder's, for no gain. The interface stack TuxBlox loads is all C, so nothing throws across a library boundary.
 target_link_options(installer_core PUBLIC -static-libstdc++ -static-libgcc)
 add_dependencies(installer_core generate_ca_bundle_header generate_i18n_header generate_default_flags_header)
+
+include(${CMAKE_SOURCE_DIR}/../shared/cmake/EmbedLicenses.cmake)
+tuxblox_embed_licenses(installer_core "${CMAKE_SOURCE_DIR}/../third_party_licenses")
 
 # Same version resolution as launcher/CMakeLists.txt: TUXBLOX_BUILD_VERSION wins, and
 # The Makefile sets it from installer/VERSION on the host, because cmake runs inside a
@@ -181,22 +185,16 @@ configure_file(${CMAKE_SOURCE_DIR}/cmake/version.h.in ${CMAKE_BINARY_DIR}/genera
 target_include_directories(installer_core PUBLIC ${CMAKE_BINARY_DIR}/generated)
 
 include(cmake/FetchLogo.cmake)
-include(cmake/FetchFont.cmake)
-include(cmake/EmbedThirdPartyLicenses.cmake)
 
 add_executable(TuxBloxInstaller
     src/main.cpp
     src/app.cpp
     src/console_ui.cpp
     src/desktop_shortcut.cpp
-    src/copyright_file.cpp
 )
 target_include_directories(TuxBloxInstaller PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(TuxBloxInstaller PRIVATE installer_core ${CMAKE_DL_LIBS} Threads::Threads)
-add_dependencies(TuxBloxInstaller generate_logo_header generate_font_header generate_thirdparty_license_headers)
-if(TUXBLOX_LIBADWAITA_COMMIT)
-    target_compile_definitions(TuxBloxInstaller PRIVATE TUXBLOX_LIBADWAITA_COMMIT="${TUXBLOX_LIBADWAITA_COMMIT}")
-endif()
+add_dependencies(TuxBloxInstaller generate_logo_header)
 
 # The interface binary, which lives inside the appended payload rather than
 # beside the installer, so its libraries are found relative to itself.
@@ -209,8 +207,7 @@ if(TUXBLOX_UI_STACK_DEV)
         src/ui_adw.cpp
         src/console_ui.cpp
         src/desktop_shortcut.cpp
-        src/copyright_file.cpp
-        ${TUXBLOX_UI_SRC}/adw_env.cpp
+            ${TUXBLOX_UI_SRC}/adw_env.cpp
         ${TUXBLOX_UI_SRC}/adw_look.cpp
         ${TUXBLOX_UI_SRC}/host_icons.cpp
         ${TUXBLOX_UI_SRC}/svg_raster.cpp
@@ -225,11 +222,8 @@ if(TUXBLOX_UI_STACK_DEV)
     set_target_properties(TuxBloxInstaller-ui PROPERTIES
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "$ORIGIN/lib/x86_64-linux-gnu:$ORIGIN/lib")
-    add_dependencies(TuxBloxInstaller-ui generate_logo_header generate_font_header generate_thirdparty_license_headers)
-    if(TUXBLOX_LIBADWAITA_COMMIT)
-        target_compile_definitions(TuxBloxInstaller-ui PRIVATE TUXBLOX_LIBADWAITA_COMMIT="${TUXBLOX_LIBADWAITA_COMMIT}")
+    add_dependencies(TuxBloxInstaller-ui generate_logo_header)
     endif()
-endif()
 
 enable_testing()
 add_subdirectory(tests)

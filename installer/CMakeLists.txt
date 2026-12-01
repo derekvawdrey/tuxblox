@@ -149,8 +149,17 @@ target_link_options(installer_core PUBLIC
 target_link_options(installer_core PUBLIC -static-libstdc++ -static-libgcc)
 add_dependencies(installer_core generate_ca_bundle_header generate_i18n_header generate_default_flags_header)
 
-include(${CMAKE_SOURCE_DIR}/../shared/cmake/EmbedLicenses.cmake)
-tuxblox_embed_licenses(installer_core "${CMAKE_SOURCE_DIR}/../third_party_licenses")
+if(NOT TUXBLOX_SHARED_CMAKE)
+    set(TUXBLOX_SHARED_CMAKE "${CMAKE_SOURCE_DIR}/../shared/cmake")
+endif()
+if(NOT TUXBLOX_PACK_LICENSES)
+    set(TUXBLOX_PACK_LICENSES "${CMAKE_SOURCE_DIR}/../shared/tools/pack-licenses.py")
+endif()
+if(NOT TUXBLOX_LICENSES_DIR)
+    set(TUXBLOX_LICENSES_DIR "${CMAKE_SOURCE_DIR}/../third_party_licenses")
+endif()
+include(${TUXBLOX_SHARED_CMAKE}/EmbedLicenses.cmake)
+tuxblox_embed_licenses(installer_core "${TUXBLOX_LICENSES_DIR}")
 
 # Same version resolution as launcher/CMakeLists.txt: TUXBLOX_BUILD_VERSION wins, and
 # The Makefile sets it from installer/VERSION on the host, because cmake runs inside a

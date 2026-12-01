@@ -16,7 +16,7 @@
 
 #include "license_tree.h"
 
-#include "licenses_tar_zst.h"
+#include "licenses_tar_xz.h"
 #include "tar_extract.h"
 
 #include <filesystem>
@@ -30,17 +30,17 @@ bool ensureLicenseTree(const std::string& installDir) {
     try {
         const fs::path destination = fs::path(installDir) / "licenses";
         if (fs::exists(destination)) return true;
-        const fs::path staged = fs::path(installDir) / ".licenses.tar.zst";
+        const fs::path staged = fs::path(installDir) / ".licenses.tar.xz";
         fs::create_directories(fs::path(installDir));
         {
             std::ofstream file(staged, std::ios::binary);
             if (!file) return false;
-            file.write(reinterpret_cast<const char*>(kLicensesTarZst),
-                       static_cast<std::streamsize>(kLicensesTarZstLen));
+            file.write(reinterpret_cast<const char*>(kLicensesTarXz),
+                       static_cast<std::streamsize>(kLicensesTarXzLen));
             if (!file) return false;
         }
         std::error_code ec;
-        extractTarZst(staged.string(), destination.string());
+        extractTarXz(staged.string(), destination.string());
         fs::remove(staged, ec);
         return fs::exists(destination);
     } catch (...) {

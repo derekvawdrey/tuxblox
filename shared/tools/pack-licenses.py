@@ -19,10 +19,9 @@
 
 import argparse
 import os
-import subprocess
+import lzma
 import sys
 import tarfile
-import tempfile
 
 
 def normalise(entry):
@@ -61,12 +60,11 @@ def main():
         print("pack-licenses: no notices under " + args.source, file=sys.stderr)
         return 1
 
-    with tempfile.TemporaryDirectory() as work:
-        plain = os.path.join(work, "licenses.tar")
-        with tarfile.open(plain, "w", format=tarfile.GNU_FORMAT) as tar:
-            for name, full in entries:
-                tar.add(full, arcname=name, filter=normalise)
-        subprocess.run(["zstd", "-19", "-q", "-f", "-o", args.output, plain], check=True)
+    with open(args.output, "wb") as raw:
+        with lzma.LZMAFile(raw, "wb", preset=9) as stream:
+            with tarfile.open(fileobj=stream, mode="w", format=tarfile.GNU_FORMAT) as tar:
+                for name, full in entries:
+                    tar.add(full, arcname=name, filter=normalise)
     return 0
 
 

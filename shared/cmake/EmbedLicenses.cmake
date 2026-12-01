@@ -19,8 +19,8 @@
 
 function(tuxblox_embed_licenses target licensesDir)
     set(generated "${CMAKE_BINARY_DIR}/generated")
-    set(archive "${generated}/licenses.tar.zst")
-    set(header "${generated}/licenses_tar_zst.h")
+    set(archive "${generated}/licenses.tar.xz")
+    set(header "${generated}/licenses_tar_xz.h")
     file(MAKE_DIRECTORY ${generated})
 
     file(GLOB_RECURSE notices CONFIGURE_DEPENDS "${licensesDir}/*")
@@ -31,12 +31,12 @@ function(tuxblox_embed_licenses target licensesDir)
     add_custom_command(
         OUTPUT ${header}
         COMMAND ${CMAKE_COMMAND} -E env python3
-                "${CMAKE_SOURCE_DIR}/../shared/tools/pack-licenses.py"
+                "${TUXBLOX_PACK_LICENSES}"
                 --source "${licensesDir}" --output ${archive}
         COMMAND ${CMAKE_COMMAND} -DINPUT=${archive} -DOUTPUT=${header}
-                -DSYMBOL=kLicensesTarZst
+                -DSYMBOL=kLicensesTarXz
                 -P ${CMAKE_SOURCE_DIR}/cmake/BinToHeader.cmake
-        DEPENDS ${notices} "${CMAKE_SOURCE_DIR}/../shared/tools/pack-licenses.py"
+        DEPENDS ${notices} "${TUXBLOX_PACK_LICENSES}"
         COMMENT "Packing the third-party licence notices"
         VERBATIM
     )

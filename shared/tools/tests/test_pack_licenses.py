@@ -46,7 +46,7 @@ class PackLicenses(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source = os.path.join(d, "licences")
             tree(source)
-            out = os.path.join(d, "licences.tar.zst")
+            out = os.path.join(d, "licences.tar.xz")
             done = pack(source, out)
             self.assertEqual(done.returncode, 0, done.stderr)
             names = self.names(out)
@@ -57,8 +57,8 @@ class PackLicenses(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source = os.path.join(d, "licences")
             tree(source)
-            first = os.path.join(d, "one.tar.zst")
-            second = os.path.join(d, "two.tar.zst")
+            first = os.path.join(d, "one.tar.xz")
+            second = os.path.join(d, "two.tar.xz")
             self.assertEqual(pack(source, first).returncode, 0)
             os.utime(os.path.join(source, "alpha", "LICENSE"), (1, 1))
             self.assertEqual(pack(source, second).returncode, 0)
@@ -69,7 +69,7 @@ class PackLicenses(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source = os.path.join(d, "licences")
             tree(source)
-            out = os.path.join(d, "licences.tar.zst")
+            out = os.path.join(d, "licences.tar.xz")
             self.assertEqual(pack(source, out).returncode, 0)
             for entry in self.entries(out):
                 self.assertEqual(entry.mtime, 0, entry.name)
@@ -80,17 +80,12 @@ class PackLicenses(unittest.TestCase):
 
     def test_a_missing_source_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
-            done = pack(os.path.join(d, "absent"), os.path.join(d, "out.tar.zst"))
+            done = pack(os.path.join(d, "absent"), os.path.join(d, "out.tar.xz"))
             self.assertNotEqual(done.returncode, 0)
 
     def entries(self, archive):
-        raw = subprocess.run(["zstd", "-dc", archive], capture_output=True, check=True).stdout
-        with tempfile.TemporaryDirectory() as d:
-            plain = os.path.join(d, "plain.tar")
-            with open(plain, "wb") as handle:
-                handle.write(raw)
-            with tarfile.open(plain) as tar:
-                return tar.getmembers()
+        with tarfile.open(archive, "r:xz") as tar:
+            return tar.getmembers()
 
     def names(self, archive):
         return [entry.name for entry in self.entries(archive)]

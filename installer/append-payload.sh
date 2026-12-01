@@ -17,7 +17,7 @@
 set -euo pipefail
 
 if [[ $# -ne 4 ]]; then
-    printf 'usage: %s <installer> <ui-stack.tar.zst> <interface-binary> <output>\n' "$0" >&2
+    printf 'usage: %s <installer> <ui-stack.tar.zst> <interface-binary|-> <output>\n' "$0" >&2
     exit 2
 fi
 
@@ -30,9 +30,14 @@ Staging="$(mktemp -d)"
 trap 'rm -rf "$Staging"' EXIT
 
 tar -xf "$StackTar" -C "$Staging"
-install -m 0755 "$UiBin" "$Staging/TuxBloxInstaller-ui"
 
-for required in TuxBloxInstaller-ui lib fonts/fonts.conf share/glib-2.0/schemas; do
+Required=(lib fonts/fonts.conf share/glib-2.0/schemas)
+if [[ "$UiBin" != "-" ]]; then
+    install -m 0755 "$UiBin" "$Staging/TuxBloxInstaller-ui"
+    Required+=(TuxBloxInstaller-ui)
+fi
+
+for required in "${Required[@]}"; do
     if [[ ! -e "$Staging/$required" ]]; then
         printf '!! Payload is missing %s\n' "$required" >&2
         exit 1

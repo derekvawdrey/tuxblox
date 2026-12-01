@@ -67,9 +67,11 @@ CCACHE_DIR ?= $(HOME)/.ccache
 
 UI_MOUNTS := -v $(CURDIR)/shared/ui/src:/ui-src:ro -v $(CURDIR)/shared/ui/dist/dev:/ui-dev:ro
 UI_ARGS := -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_UI_SRC=/ui-src
+INSTALLER_UI_BIN := build/TuxBloxInstaller-ui
 ifdef TUXBLOX_HEADLESS_ONLY
 UI_MOUNTS :=
 UI_ARGS :=
+INSTALLER_UI_BIN := -
 endif
 WEBKITGTK_VERSION := $(shell sed -n 's/^WEBKITGTK_VERSION=//p' compat/webkitgtk/bundle/versions.env 2>/dev/null)
 WEBVIEW := $(ROOT)/compat/webkitgtk/prebuilt/webkitgtk-$(WEBKITGTK_VERSION)-x86_64.tar.xz
@@ -924,8 +926,8 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(TUXBLOX_ICONS) | $(
 	        -DTUXBLOX_SHARED_RELEASE=/shared-release/src -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_CMAKE=/shared-cmake -DTUXBLOX_PACK_LICENSES=/shared-tools/pack-licenses.py -DTUXBLOX_LICENSES_DIR=/licenses \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
 	        $${UI_STACK_ARG:-} $${APPIMAGE_ARG:-} && cmake --build build -j"$(JOBS)"'
+	cd installer && ./append-payload.sh build/TuxBloxInstaller $(UI) $(INSTALLER_UI_BIN) build/TuxBloxInstaller
 ifndef TUXBLOX_HEADLESS_ONLY
-	cd installer && ./append-payload.sh build/TuxBloxInstaller $(UI) build/TuxBloxInstaller-ui build/TuxBloxInstaller
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd installer && ./smoke-test.sh build/TuxBloxInstaller; \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi
 endif

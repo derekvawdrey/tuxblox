@@ -106,6 +106,32 @@ void test_a_counter_that_went_backwards_reports_no_share() {
     assert(!second[0].cpuPercent.has_value());
 }
 
+Session withMemory(int pid, std::time_t startedAt, unsigned long long bytes) {
+    Session session = running(LaunchTarget::Player, pid, startedAt);
+    session.residentBytes = bytes;
+    return session;
+}
+
+void test_memory_samples_accumulate_across_passes() {
+    const auto a = mergeSessions({}, {withMemory(42, 100, 1000)});
+    const auto b = mergeSessions(a, {withMemory(42, 100, 2000)});
+    assert((b[0].memorySamples == std::vector<unsigned long long>{1000, 2000}));
+}
+
+void test_the_peak_outlives_the_samples_that_made_it() {
+    auto s = mergeSessions({}, {withMemory(42, 100, 9000)});
+    for (size_t i = 0; i < kMemorySampleLimit + 50; i++) s = mergeSessions(s, {withMemory(42, 100, 10)});
+    assert(s[0].peakResidentBytes == 9000);
+    assert(s[0].memorySamples.size() == kMemorySampleLimit);
+}
+
+void test_a_new_session_starts_its_own_memory_history() {
+    const auto a = mergeSessions({}, {withMemory(42, 100, 5000)});
+    const auto b = mergeSessions(a, {withMemory(42, 400, 10)});
+    assert(b[0].memorySamples.size() == 1);
+    assert(b[0].peakResidentBytes == 10);
+}
+
 void test_lists_every_live_session_whatever_started_it(const fs::path& procRoot,
                                                         const std::string& prefix) {
     const std::vector<Session> live = liveSessionsIn(procRoot.string(), prefix);
@@ -282,6 +308,9 @@ int main() {
     test_a_reused_pid_does_not_carry_the_old_reading();
     test_the_same_instant_twice_reports_no_share();
     test_a_counter_that_went_backwards_reports_no_share();
+    test_memory_samples_accumulate_across_passes();
+    test_the_peak_outlives_the_samples_that_made_it();
+    test_a_new_session_starts_its_own_memory_history();
 
     fs::remove_all(tmp);
     std::printf("session_list: all tests passed\n");

@@ -132,8 +132,15 @@ std::vector<Session> mergeSessions(const std::vector<Session>& previous,
             carried.capturedLogPath = old.capturedLogPath;
             carried.robloxLogPath = old.robloxLogPath;
             carried.cpuPercent = cpuShare(old, fresh);
+            carried.memorySamples = old.memorySamples;
+            carried.peakResidentBytes = old.peakResidentBytes;
             break;
         }
+        carried.memorySamples.push_back(carried.residentBytes);
+        if (carried.memorySamples.size() > kMemorySampleLimit) {
+            carried.memorySamples.erase(carried.memorySamples.begin());
+        }
+        carried.peakResidentBytes = std::max(carried.peakResidentBytes, carried.residentBytes);
         running.push_back(carried);
     }
 

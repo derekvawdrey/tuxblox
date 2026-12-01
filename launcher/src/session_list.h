@@ -25,6 +25,8 @@
 namespace tuxblox {
 
 // One run of Roblox in the virtual drive. A session is identified by its process and when that process started, never by the process alone, because the system hands the same process number out again later.
+constexpr std::size_t kMemorySampleLimit = 120;
+
 struct Session {
     LaunchTarget target = LaunchTarget::Player;
     int pid = 0;
@@ -34,6 +36,9 @@ struct Session {
     std::time_t sampledAt = 0;
     // Absent until there are two readings to compare.
     std::optional<double> cpuPercent;
+    // Two minutes at the one-second census, which is what the chart shows.
+    std::vector<unsigned long long> memorySamples;
+    unsigned long long peakResidentBytes = 0;
     bool running = true;
     std::time_t endedAt = 0;
     std::string endedReason;

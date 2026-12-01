@@ -234,6 +234,8 @@ if(TUXBLOX_UI_STACK_DEV)
     add_dependencies(TuxBloxInstaller-ui generate_logo_header)
     endif()
 
+include(cmake/EmbedUiPayload.cmake)
+
 enable_testing()
 add_subdirectory(tests)
 

@@ -73,6 +73,8 @@ void extractTarZst(const std::string& archivePath, const std::string& destDir,
     archive_read_support_filter_zstd(a);
     // The licence archive is xz: the image has no zstd to pack it with.
     archive_read_support_filter_xz(a);
+    // gzip needs no helper program on the machine
+    archive_read_support_filter_gzip(a);
     archive_read_support_format_tar(a);
 
     struct archive* ext = archive_write_disk_new();

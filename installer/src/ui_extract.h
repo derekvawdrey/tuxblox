@@ -22,17 +22,15 @@ namespace tuxblox {
 struct UiStackResult {
     bool ok = false;
     std::string uiBinaryPath;
+    std::string stackArchivePath;
     std::string errorMessage;
     std::string errorDetail;
 };
 
-// Makes the interface stack appended to `selfExe` available on disk and returns the path of the interface binary inside it. A complete extraction of the same payload is reused rather than redone. On failure errorMessage names the cause and what to do about it, and errorDetail holds the underlying system error for the log.
-UiStackResult ensureUiStack(const std::string& selfExe, const std::string& version);
+UiStackResult ensureUiStack(const std::string& version);
 
-// The environment variable the installer names its own path in before starting the interface, which runs from the cache and carries no payload of its own.
 extern const char* const kPayloadSourceEnv;
 
-// Unpacks the interface stack this installer carries into `destDir`, replacing whatever is there. Returns the empty string on success, or a message naming the cause and what to do about it.
 std::string installUiStack(const std::string& destDir);
 
 } // namespace tuxblox

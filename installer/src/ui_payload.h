@@ -16,30 +16,30 @@
 
 #pragma once
 #include <cstddef>
-#include <cstdint>
-#include <optional>
 #include <string>
 
 namespace tuxblox {
 
-// Describes the UI stack appended after this binary's ELF image.
-struct UiPayloadTrailer {
-    uint64_t offset = 0;      // payload start, from the beginning of the file
-    uint64_t size = 0;        // payload length in bytes
-    std::string sha256;       // hex (uppercase or lowercase), 64 characters
-    uint32_t format = 1;      // bumped only if this record's own layout changes
+struct UiStackPayload {
+    const unsigned char* stack = nullptr;
+    size_t stackSize = 0;
+    std::string stackSha256;
+    const unsigned char* uiBinary = nullptr;
+    size_t uiBinarySize = 0;
+    std::string uiBinarySha256;
+
+    bool hasStack() const { return stack != nullptr && stackSize != 0 && stackSha256.size() == 64; }
+    bool hasUiBinary() const { return uiBinary != nullptr && uiBinarySize != 0 && uiBinarySha256.size() == 64; }
 };
 
-// magic(10) + format(4) + offset(8) + size(8) + digest(32 raw bytes)
-constexpr size_t kUiPayloadTrailerSize = 62;
+const UiStackPayload& uiStackPayload();
 
-// The only format this build understands.
-constexpr uint32_t kUiPayloadFormat = 1;
+void setUiStackPayload(const UiStackPayload& payload);
 
-// Encodes a trailer as exactly kUiPayloadTrailerSize bytes, little-endian. Returns nullopt if the digest is not exactly 64 hex characters.
-std::optional<std::string> encodeUiPayloadTrailer(const UiPayloadTrailer& trailer);
+UiStackPayload embeddedUiStackPayload();
 
-// Reads the trailer from the end of `binaryPath`. Absent means there is no usable payload -- too short, wrong magic, unknown format, or an extent that does not fit inside the file -- all of which are ordinary conditions rather than failures to report.
-std::optional<UiPayloadTrailer> readUiPayloadTrailer(const std::string& binaryPath);
+std::string uiPayloadDigest(const UiStackPayload& payload);
+
+bool uiStackPayloadMatches(const UiStackPayload& payload);
 
 } // namespace tuxblox

@@ -67,11 +67,9 @@ CCACHE_DIR ?= $(HOME)/.ccache
 
 UI_MOUNTS := -v $(CURDIR)/shared/ui/src:/ui-src:ro -v $(CURDIR)/shared/ui/dist/dev:/ui-dev:ro
 UI_ARGS := -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_UI_SRC=/ui-src
-INSTALLER_UI_BIN := build/TuxBloxInstaller-ui
 ifdef TUXBLOX_HEADLESS_ONLY
 UI_MOUNTS :=
 UI_ARGS :=
-INSTALLER_UI_BIN := -
 endif
 WEBKITGTK_VERSION := $(shell sed -n 's/^WEBKITGTK_VERSION=//p' compat/webkitgtk/bundle/versions.env 2>/dev/null)
 WEBVIEW := $(ROOT)/compat/webkitgtk/prebuilt/webkitgtk-$(WEBKITGTK_VERSION)-x86_64.tar.xz
@@ -80,8 +78,8 @@ FIND := find -L
 SHARED_SRC := $(shell $(FIND) shared -type f \
 	-not -path 'shared/ui/dist/*' -not -path 'shared/ui/sources/*' \
 	-not -path 'shared/ui/libadwaita/*' 2>/dev/null)
-LAUNCHER_SRC := $(shell $(FIND) launcher/src launcher/CMakeLists.txt -type f 2>/dev/null)
-INSTALLER_SRC := $(shell $(FIND) installer/src installer/CMakeLists.txt -type f 2>/dev/null)
+LAUNCHER_SRC := $(shell $(FIND) launcher/src launcher/cmake launcher/CMakeLists.txt -type f 2>/dev/null)
+INSTALLER_SRC := $(shell $(FIND) installer/src installer/cmake installer/CMakeLists.txt -type f 2>/dev/null)
 STUDIO_MCP_SRC := $(shell $(FIND) studio-mcp/src studio-mcp/CMakeLists.txt -type f 2>/dev/null)
 # third_party_licenses and LICENSE are staged into the layer below, so a licence that arrives or
 # leaves has to rebuild it: the layer ships its own copy and nothing else would notice.
@@ -919,14 +917,15 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(TUXBLOX_ICONS) | $(
 	    -v $(ROOT)/shared/crypto:/shared-crypto:ro,z -v $(ROOT)/shared/release:/shared-release:ro,z \
 	    -v $(ROOT)/shared/flags:/shared-flags:ro,z -v $(ROOT)/shared/i18n:/shared-i18n:ro,z \
 	    -v $(ROOT)/shared/translations:/shared-translations:ro,z -v $(ROOT)/shared/cmake:/shared-cmake:ro,z -v $(ROOT)/shared/tools:/shared-tools:ro,z -v $(ROOT)/third_party_licenses:/licenses:ro,z $(UI_MOUNTS) \
+	    -v $(UI):/ui-stack.tar.zst:ro,z \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G -w /src \
 	    tuxblox-builder bash -c 'cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	        -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+	        -DTUXBLOX_UI_STACK_TAR=/ui-stack.tar.zst \
 	        -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src \
 	        -DTUXBLOX_SHARED_RELEASE=/shared-release/src -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_CMAKE=/shared-cmake -DTUXBLOX_PACK_LICENSES=/shared-tools/pack-licenses.py -DTUXBLOX_LICENSES_DIR=/licenses \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
 	        $${UI_STACK_ARG:-} $${APPIMAGE_ARG:-} && cmake --build build -j"$(JOBS)"'
-	cd installer && ./append-payload.sh build/TuxBloxInstaller $(UI) $(INSTALLER_UI_BIN) build/TuxBloxInstaller
 ifndef TUXBLOX_HEADLESS_ONLY
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd installer && ./smoke-test.sh build/TuxBloxInstaller; \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi

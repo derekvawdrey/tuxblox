@@ -16,7 +16,6 @@
 
 #include "installer_steps.h"
 #include "ui_extract.h"
-#include "ui_payload.h"
 #include "checksum.h"
 #include <archive.h>
 #include <archive_entry.h>
@@ -85,21 +84,6 @@ static void makeFixtureBundleTarZst(const std::string& path,
 
     archive_write_close(a);
     archive_write_free(a);
-}
-
-// A stand-in for the installer binary: filler bytes, then a payload shaped like the real one, then its trailer.
-static void makePayloadInstaller(const fs::path& path, const fs::path& payload) {
-    const std::string body(1024, 'E');
-    tuxblox::UiPayloadTrailer trailer;
-    trailer.offset = body.size();
-    trailer.size = fs::file_size(payload);
-    trailer.format = 1;
-    trailer.sha256 = tuxblox::sha256File(payload.string());
-    const auto encoded = tuxblox::encodeUiPayloadTrailer(trailer);
-    assert(encoded.has_value());
-    std::ifstream in(payload, std::ios::binary);
-    std::ofstream out(path, std::ios::binary);
-    out << body << in.rdbuf() << *encoded;
 }
 
 int main() {
@@ -181,15 +165,12 @@ int main() {
 
     // The interface libraries come out of the installer's own payload now, so every runInstall below
     // reads them from this stand-in rather than from the release.
-    fs::path payloadSrc = work / "payload.tar.zst";
+    fs::path payloadSrc = work / "ui-stack.tar.zst";
     makeFixtureBundleTarZst(payloadSrc.string(), {
-        {"TuxBloxInstaller-ui", "#!/bin/sh\n"},
         {"lib/x86_64-linux-gnu/libgtk-4.so.1", "fake gtk"},
         {"fonts/fonts.conf", "<fontconfig/>\n"},
-    }, "TuxBloxInstaller-ui");
-    fs::path payloadInstaller = work / "TuxBloxInstallerPacked";
-    makePayloadInstaller(payloadInstaller, payloadSrc);
-    setenv(kPayloadSourceEnv, payloadInstaller.c_str(), 1);
+    }, "");
+    setenv(kPayloadSourceEnv, payloadSrc.c_str(), 1);
 
     // Publishes `src` as a NEW version of `name` and points `r` at it, leaving every other
     // release's bytes alone.

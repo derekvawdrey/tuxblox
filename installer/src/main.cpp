@@ -23,6 +23,7 @@
 #include "console_ui.h"
 #include "ui_cache.h"
 #include "ui_extract.h"
+#include "ui_payload.h"
 #include "uninstall.h"
 #include "release_stamp.h"
 #include "version.h"
@@ -150,6 +151,9 @@ void showUninstallResult(bool ok, const char* failureText, const std::string& ui
 int main(int argc, char** argv) {
     using namespace tuxblox;
 
+    // the bytes the linker put in this binary
+    setUiStackPayload(embeddedUiStackPayload());
+
     initializeLanguage(argc, argv);
 
     const CliOptions options = parseArgs(argc, argv);
@@ -202,7 +206,7 @@ int main(int argc, char** argv) {
         // Unpacked before the removal, because the installer this reads the interface from lives inside the folder about to be deleted.
         std::string uiBinaryPath;
         if (!options.headless && hasGraphicalSession()) {
-            const UiStackResult stack = ensureUiStack(selfExePath(), kTuxBloxVersion);
+            const UiStackResult stack = ensureUiStack(kTuxBloxVersion);
             if (stack.ok) {
                 uiBinaryPath = stack.uiBinaryPath;
             }
@@ -253,7 +257,7 @@ int main(int argc, char** argv) {
             app.cancel();
             return 1;
         }
-        const UiStackResult stack = ensureUiStack(selfExePath(), kTuxBloxVersion);
+        const UiStackResult stack = ensureUiStack(kTuxBloxVersion);
         if (!stack.ok) {
             app.cancel();
             reportError(stack.errorMessage);
@@ -276,8 +280,8 @@ int main(int argc, char** argv) {
             args.push_back(const_cast<char*>(resolvedDir.c_str()));
         }
         args.push_back(nullptr);
-        // The interface installs the libraries it is itself running from, and they are attached to this binary rather than to it.
-        setenv(kPayloadSourceEnv, selfExePath().c_str(), 1);
+        // the interface installs the libraries it runs from
+        if (!stack.stackArchivePath.empty()) setenv(kPayloadSourceEnv, stack.stackArchivePath.c_str(), 1);
         execv(stack.uiBinaryPath.c_str(), args.data());
         const int execError = errno;
         reportError(i18n::tr("TuxBlox unpacked its interface but could not start it. This usually means the folder it was unpacked into does not allow programs to run. Try running this installer with --headless."));

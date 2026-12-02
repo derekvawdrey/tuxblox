@@ -49,7 +49,7 @@
 #include <utility>
 #include <vector>
 
-// Third Parties
+// third Parties
 #include <adwaita.h>
 
 namespace tuxblox {
@@ -79,16 +79,13 @@ struct WindowUi {
     ActionNotification updateNotice;
     std::string appliedTheme;
     GtkWidget *pSnow = nullptr;
-    // How many sessions are open, shown on the Sessions row so it is answerable without going there.
     GtkLabel *pSessionCount = nullptr;
     int shownSessionCount = -1;
     bool containerWarningShown = false;
     bool backgroundWorkStarted = false;
     guint tickId = 0;
     bool activated = false;
-    // True while the tour's own window is up, which holds back the dialogs that would stack on it.
     bool welcomeOpen = false;
-    // In the header rather than on a page, so it is there on every tab for as long as an update is.
     GtkWidget *pUpdateButton = nullptr;
 };
 
@@ -118,21 +115,31 @@ void onRowActivated(GtkListBox *, GtkListBoxRow *pRow, gpointer data) {
 
 void addPage(WindowUi &ui, Tab tab, const char *pTitle, const unsigned char *pIcon, size_t iconLength, bool footer,
              std::unique_ptr<Page> page) {
-    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_box_append(GTK_BOX(pBox), iconImage(pIcon, iconLength, 18));
-    GtkWidget *pLabel = gtk_label_new(pTitle);
-    gtk_label_set_xalign(GTK_LABEL(pLabel), 0.0f);
-    gtk_box_append(GTK_BOX(pBox), pLabel);
+    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_add_css_class(pBox, "tbx-rail-item");
+    gtk_widget_set_halign(pBox, GTK_ALIGN_CENTER);
 
+    GtkWidget *pIconImage = iconImage(pIcon, iconLength, 18);
+    gtk_widget_set_halign(pIconImage, GTK_ALIGN_CENTER);
+
+    GtkWidget *pIconArea = gtk_overlay_new();
+    gtk_overlay_set_child(GTK_OVERLAY(pIconArea), pIconImage);
     if (tab == Tab::Sessions) {
         GtkWidget *pCount = gtk_label_new("");
         gtk_widget_add_css_class(pCount, "session-count");
         gtk_widget_set_halign(pCount, GTK_ALIGN_END);
-        gtk_widget_set_valign(pCount, GTK_ALIGN_CENTER);
-        gtk_widget_set_hexpand(pCount, TRUE);
+        gtk_widget_set_valign(pCount, GTK_ALIGN_START);
         gtk_widget_set_visible(pCount, FALSE);
-        gtk_box_append(GTK_BOX(pBox), pCount);
+        gtk_overlay_add_overlay(GTK_OVERLAY(pIconArea), pCount);
         ui.pSessionCount = GTK_LABEL(pCount);
+    }
+    gtk_box_append(GTK_BOX(pBox), pIconArea);
+
+    if (!footer) {
+        GtkWidget *pLabel = gtk_label_new(pTitle);
+        gtk_widget_add_css_class(pLabel, "tbx-rail-label");
+        gtk_label_set_justify(GTK_LABEL(pLabel), GTK_JUSTIFY_CENTER);
+        gtk_box_append(GTK_BOX(pBox), pLabel);
     }
 
     GtkWidget *pRow = gtk_list_box_row_new();
@@ -153,11 +160,8 @@ gboolean onTick(gpointer data) {
     if (pUi->pUpdateButton != nullptr) {
         gtk_widget_set_visible(pUi->pUpdateButton, snap.updateAvailableVersion.has_value());
     }
-    // Said in the title because it is true of the whole window, and because a build you made is
-    // easy to mistake for the install when both are open.
     const char *pTitle = snap.internalBuild ? "TuxBlox (Internal)" : "TuxBlox";
     gtk_window_set_title(pUi->pWindow, pTitle);
-    // The sidebar label is what the user actually reads: a CSD window's title only reaches the taskbar.
     if (pUi->pBrandName) gtk_label_set_text(pUi->pBrandName, pTitle);
     if (pUi->appliedTheme != launcherThemeFor(snap.settings.theme)) {
         pUi->appliedTheme = launcherThemeFor(snap.settings.theme);
@@ -178,13 +182,11 @@ gboolean onTick(gpointer data) {
     for (PageEntry &entry : pUi->pages) entry.page->update(snap);
 
 
-    // Held back like the update dialog, or it stacks on the tour and is marked shown without being read.
     if (!pUi->welcomeOpen && !snap.containerWarning.empty() && !pUi->containerWarningShown) {
         pUi->containerWarningShown = true;
         showNotice(GTK_WIDGET(pUi->pWindow), i18n::tr("Distrobox GPU Passthrough"), snap.containerWarning);
     }
 
-    // A launch hands over to the watcher process, and both handoffs exec the installer once this window is gone
     if (app.shouldQuit() || app.needsInstallerHandoff() || app.needsUninstallHandoff()) {
         pUi->tickId = 0;
         gtk_window_close(pUi->pWindow);
@@ -193,8 +195,6 @@ gboolean onTick(gpointer data) {
     return G_SOURCE_CONTINUE;
 }
 
-// The launcher window when the tour was abandoned: it was built but never shown, so it goes
-// quietly. The poll stops first, since no close-request is raised for it to stop on.
 gboolean closeUnopenedWindow(gpointer data) {
     auto *pUi = static_cast<WindowUi *>(data);
     if (pUi->tickId != 0) {
@@ -214,9 +214,6 @@ gboolean onCloseRequest(GtkWindow *, gpointer data) {
     return FALSE;
 }
 
-// Desktop integration can block for seconds on xdg-mime, so it waits until the window has been drawn
-// once. The update check is deliberately not here: it starts as the window is built, so it is never
-// held up behind this.
 gboolean startBackgroundWork(gpointer data) {
     auto *pUi = static_cast<WindowUi *>(data);
     if (pUi->backgroundWorkStarted) return G_SOURCE_REMOVE;
@@ -238,7 +235,6 @@ void onRealize(GtkWidget *pWindow, gpointer data) {
 GtkWidget *listBox(WindowUi &ui) {
     GtkWidget *pList = gtk_list_box_new();
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(pList), GTK_SELECTION_SINGLE);
-    gtk_widget_add_css_class(pList, "navigation-sidebar");
     g_signal_connect(pList, "row-activated", G_CALLBACK(onRowActivated), &ui);
     return pList;
 }
@@ -278,6 +274,7 @@ GtkWidget *buildChrome(WindowUi &ui) {
     GtkWidget *pHeader = adw_header_bar_new();
     gtk_widget_add_css_class(pHeader, "tbx-titlebar");
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(pHeader), pTitle);
+    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(pHeader), ":minimize,close");
     adw_header_bar_pack_start(ADW_HEADER_BAR(pHeader), pBrand);
     if (ui.pUpdateButton != nullptr) adw_header_bar_pack_end(ADW_HEADER_BAR(pHeader), ui.pUpdateButton);
 
@@ -292,7 +289,6 @@ GtkWidget *buildChrome(WindowUi &ui) {
     return pView;
 }
 
-// The release being offered and the parts of it that move, under the body of the dialog.
 GtkWidget *updateDetails(const std::string &release, const std::vector<ComponentChange> &changes) {
     GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_margin_top(pBox, 8);
@@ -318,14 +314,11 @@ GtkWidget *updateDetails(const std::string &release, const std::vector<Component
     return pBox;
 }
 
-// Nothing is offered until the check has found something, so the button is the whole prompt: it
-// appears in the header on every tab and opens this when it is clicked.
 void onUpdateClicked(GtkButton *, gpointer data) {
     auto *pUi = static_cast<WindowUi *>(data);
     const AppSnapshot snap = pUi->pApp->snapshot();
     if (!snap.updateAvailableVersion) return;
     App *pApp = pUi->pApp;
-    // Only the launcher itself is beyond reach: its components install like any other install's.
     if (snap.flatpakBundleBehindRelease) {
         AdwDialog *pDialog = buildDialog(i18n::tr("Update available"),
                                          i18n::tr("Run \"flatpak update\" to install it."),
@@ -345,11 +338,6 @@ void prepareContent(WindowUi &ui) {
     GtkWidget *pStack = gtk_stack_new();
     ui.pStack = GTK_STACK(pStack);
 
-    // Packed at the end, so it sits just inside the window's own buttons rather than beyond them,
-    // and it is in the header rather than on one page because an update is waiting whatever tab
-    // you are looking at.
-    // Not in a Flatpak: flatpak installs its own updates, and the only thing a button could do
-    // there is fetch an installer that cannot write to a read-only /app.
     if constexpr (!kFlatpakBuild) {
         GtkWidget *pUpdate = gtk_button_new();
         gtk_button_set_child(GTK_BUTTON(pUpdate), iconImage(kAssetDownload, kAssetDownloadLen, 14));
@@ -367,7 +355,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     auto *pUi = static_cast<WindowUi *>(data);
     pUi->activated = true;
     applyLook();
-    // Before the first applyLauncherTheme, which is the last moment the scheme is still the desktop's.
     captureSystemColourScheme();
     pUi->appliedTheme = launcherThemeFor(pUi->pApp->snapshot().settings.theme);
     applyLauncherTheme(pUi->appliedTheme);
@@ -375,7 +362,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     GtkWidget *pWindow = adw_application_window_new(pGtkApp);
     pUi->pWindow = GTK_WINDOW(pWindow);
     gtk_window_set_title(pUi->pWindow, "TuxBlox");
-    // The size it opens at is also the smallest it goes: the Sessions tab's list and its log pane sit side by side, and narrower than this one of them stops being readable rather than merely getting tight.
     gtk_window_set_default_size(pUi->pWindow, 988, 549);
     gtk_widget_set_size_request(pWindow, 988, 549);
     g_signal_connect(pWindow, "close-request", G_CALLBACK(onCloseRequest), pUi);
@@ -385,8 +371,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     GtkWidget *pSplit = buildChrome(*pUi);
 
     App &app = *pUi->pApp;
-    // First thing, so the check is already running while the pages are built and is never waiting behind
-    // desktop integration. A no-op when main() already started it, which it does with Auto-Update on.
     app.startUpdateCheck();
 
     addPage(*pUi, Tab::Start, i18n::tr("Home"), kAssetHome, kAssetHomeLen, false, std::make_unique<HomePage>(app, pUi->installDir));
@@ -396,7 +380,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, false, std::make_unique<SettingsPage>(app));
     addPage(*pUi, Tab::About, i18n::tr("About"), kAssetInfo, kAssetInfoLen, true, std::make_unique<AboutPage>(pUi->installDir));
 
-    // The snow sits under the whole window rather than inside one page, so it keeps falling behind the sidebar too. The split view is what the overlay measures itself from, since the snow asks for no size of its own.
     GtkWidget *pOverlay = gtk_overlay_new();
     pUi->pSnow = createSnowLayer();
     gtk_overlay_set_child(GTK_OVERLAY(pOverlay), pUi->pSnow);
@@ -407,18 +390,13 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
 
     onTick(pUi);
     pUi->tickId = g_timeout_add(100, onTick, pUi);
-    // A window that never gets a frame, such as one opened on a hidden workspace, must still register itself with the desktop
     g_timeout_add_seconds(2, startBackgroundWork, pUi);
 
-    // On a first run the tour comes up instead, and this window waits behind it for Get started.
     if (shouldShowWelcome(pUi->pApp->snapshot().settings)) {
         pUi->welcomeOpen = true;
         presentWelcomeTour(*pUi->pApp, pGtkApp, [pUi](bool finished) {
             pUi->welcomeOpen = false;
             if (!finished) {
-                // Closed without finishing, so nothing was set up and the launcher does not open.
-                // Deferred: this runs inside the tour window's own teardown, and tearing a second
-                // window down from in there leaves GTK asking X about a drawable that has gone.
                 g_idle_add(closeUnopenedWindow, pUi);
                 return;
             }
@@ -435,7 +413,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
 } // namespace
 
 int runLauncherWindow(App &app, const std::string &exePath, const std::string &installDir) {
-    // GTK names the window after the program on both X11 and Wayland, and this is the name the .desktop entry declares
     g_set_prgname("tuxblox-launcher");
     if (!gtk_init_check()) {
         fprintf(stderr, "TuxBlox: there is no display to open the launcher window on\n");
@@ -448,7 +425,6 @@ int runLauncherWindow(App &app, const std::string &exePath, const std::string &i
     ui.exePath = exePath;
     ui.installDir = installDir;
 
-    // No application id, so GTK uses the program name above as the Wayland app id; the launcher has its own single-instance lock
     AdwApplication *pGtkApp = adw_application_new(nullptr, G_APPLICATION_NON_UNIQUE);
     g_signal_connect(pGtkApp, "activate", G_CALLBACK(onActivate), &ui);
     const int status = g_application_run(G_APPLICATION(pGtkApp), 0, nullptr);

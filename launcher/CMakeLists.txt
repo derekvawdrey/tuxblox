@@ -208,6 +208,7 @@ add_library(launcher_core STATIC
     src/license_file.cpp
     src/settings.cpp
     src/fastflag_file.cpp
+    src/engine_settings.cpp
     src/fastflag_import.cpp
     src/versions_manifest.cpp
     src/crash_report.cpp
@@ -333,13 +334,12 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         src/ui_adw/page_home.cpp
         src/ui_adw/page_settings.cpp
         src/ui_adw/page_client.cpp
-        src/ui_adw/page_fastflags.cpp
+        src/ui_adw/page_engine.cpp
         src/ui_adw/page_about.cpp
         src/ui_adw/home_card_state.cpp
         src/ui_adw/sessions_page_state.cpp
         src/ui_adw/welcome_tour_state.cpp
         src/ui_adw/welcome_tour.cpp
-        src/ui_adw/fastflags_page_state.cpp
         src/ui_adw/page_sessions.cpp
         src/ui_adw/snow.cpp
         src/bootstrap/ui_adw.cpp

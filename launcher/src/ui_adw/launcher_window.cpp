@@ -32,7 +32,7 @@
 #include "page.h"
 #include "update_changes.h"
 #include "page_about.h"
-#include "page_fastflags.h"
+#include "page_engine.h"
 #include "page_home.h"
 #include "page_sessions.h"
 #include "page_settings.h"
@@ -392,7 +392,7 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     addPage(*pUi, Tab::Start, i18n::tr("Home"), kAssetHome, kAssetHomeLen, false, std::make_unique<HomePage>(app, pUi->installDir));
     addPage(*pUi, Tab::Sessions, i18n::tr("Sessions"), kAssetSessions, kAssetSessionsLen, false, std::make_unique<SessionsPage>(app));
     addPage(*pUi, Tab::Client, i18n::tr("Client"), kAssetDownload, kAssetDownloadLen, false, std::make_unique<ClientPage>(app));
-    addPage(*pUi, Tab::Engine, i18n::tr("FastFlags"), kAssetFastflags, kAssetFastflagsLen, false, std::make_unique<FastFlagsPage>(app));
+    addPage(*pUi, Tab::Engine, i18n::tr("Engine"), kAssetFastflags, kAssetFastflagsLen, false, std::make_unique<EnginePage>(app));
     addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, false, std::make_unique<SettingsPage>(app));
     addPage(*pUi, Tab::About, i18n::tr("About"), kAssetInfo, kAssetInfoLen, true, std::make_unique<AboutPage>(pUi->installDir));
 

@@ -78,6 +78,14 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-text { color: @tbx_text; }
 .tbx-text-muted { color: @tbx_text_muted; }
 .tbx-setting-row { min-height: 56px; padding: 10px 18px; }
+entry.search, .tbx-page entry.search { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 10px; min-height: 40px; box-shadow: none; }
+.tbx-slider-value { font-size: 13px; font-weight: 600; color: @tbx_text; }
+.tbx-slider trough { background-color: @tbx_control; min-height: 4px; }
+.tbx-slider highlight { background-color: @tbx_green; }
+.tbx-slider slider { background-color: @tbx_text_muted; min-width: 16px; min-height: 16px; }
+.tbx-unsaved-text { color: @tbx_unsaved_text; }
+switch { background-color: @tbx_btn_border; }
+switch:checked { background-color: @tbx_green_solid; }
 .tbx-btn-uninstall { background: none; border: none; box-shadow: none; color: @tbx_uninstall; font-weight: 500; min-height: 32px; padding: 0 10px; }
 .tbx-wash-session { background-color: @tbx_session_wash; border-radius: 10px; }
 .tbx-wash-session .tbx-row-subtitle { color: @tbx_text_on_green; }

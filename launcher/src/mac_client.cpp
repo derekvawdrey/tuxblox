@@ -136,6 +136,16 @@ bool servesTarget(LaunchTarget target) {
     return target == LaunchTarget::Player;
 }
 
+bool removeBuild(const std::string& installDir, const std::string& upload, LaunchTarget target) {
+    if (!validUpload(upload)) return false;
+    const fs::path root(clientRoot(installDir, target));
+    std::error_code ec;
+    fs::remove_all(root / upload, ec);
+    if (ec) return false;
+    fs::remove(root / (upload + ".integrity"), ec);
+    return true;
+}
+
 std::string clientRoot(const std::string& installDir, LaunchTarget target) {
     return (fs::path(installDir) / "runtime" / kindFor(target).dir).string();
 }
@@ -224,16 +234,17 @@ bool fetchVersion(const std::string& channel, std::string& upload, std::string& 
 
 bool downloadZip(const fs::path& root, const std::string& channel, const std::string& upload,
                  const std::function<void(uint64_t, uint64_t)>& onProgress, std::string& error,
-                 LaunchTarget target) {
+                 LaunchTarget target, const std::atomic<bool>* cancel) {
     const fs::path zip = root / (upload + ".zip");
     for (const char* host : kSetupHosts) {
         const DownloadOutcome outcome = downloadFile(
             setupUrl(host, normalizeChannel(channel), upload, target), zip.string(), onProgress,
-            nullptr);
+            cancel);
         std::error_code ec;
         if (outcome.result == DownloadResult::Ok && fs::is_regular_file(zip, ec) &&
             fs::file_size(zip, ec) > 0)
             return true;
+        if (cancel && cancel->load()) break;
     }
     error = "cannot download the Roblox client";
     return false;
@@ -304,7 +315,7 @@ void removeStaleBuilds(const fs::path& root, const std::string& upload) {
 
 EnsureResult ensureCurrent(const std::string& installDir, const std::string& channel,
                            const std::function<void(uint64_t, uint64_t)>& onProgress,
-                           LaunchTarget target) {
+                           LaunchTarget target, bool force, const std::atomic<bool>* cancel) {
     EnsureResult result;
     const Kind& kind = kindFor(target);
     const fs::path root(clientRoot(installDir, target));
@@ -317,7 +328,7 @@ EnsureResult ensureCurrent(const std::string& installDir, const std::string& cha
     }
 
     Build current;
-    if (installedBuild(installDir, current, target) && current.upload == upload &&
+    if (!force && installedBuild(installDir, current, target) && current.upload == upload &&
         current.version == version && integrityIntact(installDir, target)) {
         // only after the manifest matched.
         if (stripUpdater(current.app)) {
@@ -339,7 +350,7 @@ EnsureResult ensureCurrent(const std::string& installDir, const std::string& cha
         return result;
     }
 
-    if (!downloadZip(root, channel, upload, onProgress, error, target)) {
+    if (!downloadZip(root, channel, upload, onProgress, error, target, cancel)) {
         result.error = error;
         return result;
     }

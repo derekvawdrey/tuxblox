@@ -19,6 +19,7 @@
 #include "prefix_user.h"
 
 #include "desktop_notify.h"
+#include "mac_client.h"
 #include "roblox_registry.h"
 #include "versions_manifest.h"
 
@@ -33,8 +34,6 @@ namespace tuxblox {
 
 namespace {
 
-// Roblox runs from inside its own version directory, so removing one still in use would pull the
-// exe out from under a window the user has open -- a second Studio, most often.
 bool versionInUse(const std::string& versionDir) {
     std::error_code error;
     const std::string prefix = versionDir + "/";
@@ -80,9 +79,10 @@ std::vector<std::string> updateEnvironment(const std::string& installDir, Launch
 
 void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
                            const Settings& settings) {
+    if (macclient::servesTarget(target)) return;
+
     const std::optional<std::string> exe = ownExePath();
     if (!canRunUpdateCheck(settings, exe)) {
-        // Only worth a word when the setting asked for a check that cannot be run at all.
         if (shouldRunUpdateCheck(settings)) {
             fprintf(stderr, "TuxBlox: could not find this launcher's own path, skipping the "
                              "Roblox update check\n");
@@ -90,7 +90,6 @@ void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
         return;
     }
 
-    // Taken before the update so the version it installs can be told apart from the ones already there.
     const std::vector<std::string> versionsBefore = scanPrefixVersions(installDir, target);
 
     pid_t pid = fork();
@@ -103,7 +102,6 @@ void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
             const auto split = pair.find('=');
             setenv(pair.substr(0, split).c_str(), pair.substr(split + 1).c_str(), 1);
         }
-        // No --allow-root: main() hands these flags over above the root guard, so the child never asks.
         const char* argv[] = {exe->c_str(), "--update-roblox", nullptr};
         execv(exe->c_str(), const_cast<char* const*>(argv));
         _exit(127); // only reached if execv failed
@@ -113,10 +111,6 @@ void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
     if (waitpid(pid, &status, 0) < 0) return;
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
         fprintf(stderr, "TuxBlox: the Roblox update check did not finish, launching anyway\n");
-        // The check runs without a window of its own, so there is nothing on
-        // screen for this to have appeared on. It says the update was skipped
-        // rather than that Roblox failed to start: the launch goes ahead on
-        // the version already installed either way.
         showDesktopNotification(
             i18n::tr("Failed to Update Roblox"),
             i18n::tr("Something went wrong while attempting to update Roblox, so the update "
@@ -124,7 +118,6 @@ void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
         return;
     }
 
-    // Whatever the update installed is the one to keep; empty means it installed nothing.
     const std::string installed =
         newestAddedVersion(installDir, versionsBefore, scanPrefixVersions(installDir, target));
     removeSupersededVersions(installDir, target, installed);
@@ -132,13 +125,10 @@ void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
 
 void removeSupersededVersions(const std::string& installDir, LaunchTarget target,
                                const std::string& keepHash) {
-    // Nothing was installed, so nothing here is superseded and the user's own choice stands.
     if (keepHash.empty()) return;
 
     const std::string versionsDir = robloxVersionsDir(installDir);
 
-    // Roblox's own record, not the derived active hash: that falls back to the newest directory,
-    // which after an update is the one just installed, so it would protect nothing and never collect.
     const std::string recorded = robloxRecordedVersion(installDir, target);
 
     for (const std::string& hash : scanPrefixVersions(installDir, target)) {
@@ -151,7 +141,6 @@ void removeSupersededVersions(const std::string& installDir, LaunchTarget target
         std::error_code error;
         std::filesystem::remove_all(dir, error);
         if (error) continue;
-        // The download is extracted in place and its archive is left behind, so it goes too.
         std::filesystem::remove(dir + ".zip", error);
     }
 

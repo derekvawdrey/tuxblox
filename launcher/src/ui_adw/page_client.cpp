@@ -264,7 +264,6 @@ void ClientPage::update(const AppSnapshot &snap) {
         settingChannel_ = false;
     }
 
-    // The size is measured on its own thread, so it is asked for once rather than on every poll.
     if (!askedCacheSize_) {
         askedCacheSize_ = true;
         app_.requestClientCacheSize();
@@ -292,7 +291,7 @@ void ClientPage::onUninstall(GtkButton *pButton, gpointer data) {
     const std::string name = target == LaunchTarget::Player ? "Roblox Player" : "Roblox Studio";
     confirmDestructive(
         GTK_WIDGET(pButton), i18n::trf("Remove {0}?", {name}),
-        i18n::tr("The client is deleted from the virtual drive. Launching installs it again."),
+        i18n::tr("The client's files are deleted. Launching installs it again."),
         i18n::tr("Uninstall"), [pSelf, target]() {
             const AppSnapshot snap = pSelf->app_.snapshot();
             const AppVersions &versions =

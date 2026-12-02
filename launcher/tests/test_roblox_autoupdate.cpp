@@ -194,6 +194,24 @@ int main() {
     }
 
 
+    // The collector only ever touches the drive, so a macOS-client app has nothing here to collect
+    // and a build it left in the drive from the Windows days is not the updater's to remove.
+    {
+        const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_macplayer";
+        fs::remove_all(base);
+        const fs::path versions = fs::path(robloxVersionsDir(base.string()));
+        fs::create_directories(versions / "version-leftover");
+        FILE* f = fopen((versions / "version-leftover" / "RobloxPlayerBeta.exe").string().c_str(), "w");
+        assert(f);
+        fclose(f);
+
+        Settings settings;
+        settings.autoUpdateRoblox = true;
+        runRobloxUpdateCheck(base.string(), LaunchTarget::Player, settings);
+        assert(fs::exists(versions / "version-leftover"));
+        fs::remove_all(base);
+    }
+
     printf("roblox_autoupdate: all tests passed\n");
     return 0;
 }

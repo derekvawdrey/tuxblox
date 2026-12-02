@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include "lnk_resolver.h"
 #include <functional>
@@ -52,7 +53,11 @@ bool integrityIntact(const std::string& installDir,
 
 EnsureResult ensureCurrent(const std::string& installDir, const std::string& channel,
                            const std::function<void(uint64_t, uint64_t)>& onProgress = {},
-                           LaunchTarget target = LaunchTarget::Player);
+                           LaunchTarget target = LaunchTarget::Player, bool force = false,
+                           const std::atomic<bool>* cancel = nullptr);
+
+bool removeBuild(const std::string& installDir, const std::string& upload,
+                 LaunchTarget target = LaunchTarget::Player);
 
 std::string writeAppSettings(const Build& build, const std::string& settingsJson);
 

@@ -433,8 +433,19 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
     std::string exePath;
     bool wasBootstrapInstall = false;
     if (macClient) {
-        const macclient::EnsureResult prepared =
-            macclient::ensureCurrent(installDir_, "", {}, target);
+        const Settings settings = loadSettings(installDir_);
+        macclient::Build keep;
+        // Install when there is nothing to run, but only update when the user asked to be updated.
+        const bool keepInstalled = !settings.autoUpdateRoblox &&
+                                   macclient::installedBuild(installDir_, keep, target) &&
+                                   macclient::integrityIntact(installDir_, target);
+        macclient::EnsureResult prepared;
+        if (keepInstalled) {
+            prepared.ok = true;
+            prepared.build = keep;
+        } else {
+            prepared = macclient::ensureCurrent(installDir_, "", {}, target);
+        }
         if (!prepared.ok) {
             return {false,
                     std::string(i18n::tr("could not prepare the Roblox client")) + ": " +
@@ -447,7 +458,6 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
         exportPrefixShortcuts(installDir_, selfExePath());
 
         // The graphics choice is Windows renderer flags; this client renders through Metal.
-        const Settings settings = loadSettings(installDir_);
         const std::string flagError = macclient::writeAppSettings(
             prepared.build, renderClientAppSettings(settings.fastFlags.player));
         if (!flagError.empty()) {

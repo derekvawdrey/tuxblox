@@ -83,6 +83,32 @@ int main() {
     // no client directory at all is not an error either.
     assert(!hasInstalledClient((tmp / "empty").string()));
 
+    // removeBuild takes the build away, and refuses anything that is not a build identifier: the
+    // caller hands it a hash that becomes a path.
+    {
+        const fs::path install = tmp / "removable";
+        const fs::path root = install / "runtime" / "player";
+        const fs::path built = root / "version-0123456789abcdef" / "RobloxPlayer.app" / "Contents";
+        touch(built / "MacOS" / "RobloxPlayer");
+        std::ofstream(built / "Info.plist")
+            << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
+            << "\t<string>0.748.0.7481526</string>\n</dict></plist>\n";
+        touch(root / "version-0123456789abcdef.integrity");
+
+        assert(!removeBuild(install.string(), ".."));
+        assert(!removeBuild(install.string(), "/etc"));
+        assert(!removeBuild(install.string(), "version-not-hex"));
+        assert(hasInstalledClient(install.string()));
+
+        assert(removeBuild(install.string(), "version-0123456789abcdef"));
+        assert(!hasInstalledClient(install.string()));
+        assert(!fs::exists(root / "version-0123456789abcdef"));
+        assert(!fs::exists(root / "version-0123456789abcdef.integrity"));
+
+        // Removing what is already gone is not a failure.
+        assert(removeBuild(install.string(), "version-0123456789abcdef"));
+    }
+
     fs::remove_all(tmp);
     std::printf("mac_client ok\n");
     return 0;

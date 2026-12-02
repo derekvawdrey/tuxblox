@@ -103,6 +103,28 @@ int main() {
         printf("  the launcher followed Roblox's own record over the newer directory\n");
     }
 
+    // Removing the Player takes the macOS client away, which is where the Player that launches
+    // lives. Deleting out of the drive would leave it installed and claim it was gone.
+    {
+        const fs::path macInstall = work / "mac";
+        const fs::path root = macInstall / "runtime" / "player";
+        const fs::path contents = root / "version-aabbccdd11223344" / "RobloxPlayer.app" / "Contents";
+        fs::create_directories(contents / "MacOS");
+        std::ofstream(contents / "MacOS" / "RobloxPlayer") << "not a mach-o";
+        std::ofstream(contents / "Info.plist")
+            << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
+            << "\t<string>0.749.0.7491426</string>\n</dict></plist>\n";
+
+        tuxblox::App macApp(macInstall.string(), (work / "launcher").string());
+        assert(macApp.snapshot().versions.player.installed.size() == 1);
+        assert(macApp.snapshot().versions.player.activeHash == "version-aabbccdd11223344");
+
+        macApp.requestDeleteVersion(tuxblox::LaunchTarget::Player, "version-aabbccdd11223344");
+        assert(macApp.snapshot().versions.player.installed.empty());
+        assert(!fs::exists(root / "version-aabbccdd11223344"));
+        printf("  removing the Player reached the macOS client\n");
+    }
+
     fs::remove_all(work);
     printf("versions_refresh: all tests passed\n");
     return 0;

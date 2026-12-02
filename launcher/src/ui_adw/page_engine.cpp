@@ -111,7 +111,7 @@ GtkWidget *EnginePage::buildRow(Row &row) {
     gtk_box_append(GTK_BOX(pTitleRow), pTitle);
     gtk_box_append(GTK_BOX(pTitleRow), row.pDot);
 
-    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
     gtk_widget_set_hexpand(pText, TRUE);
     gtk_widget_set_valign(pText, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(pText), pTitleRow);
@@ -281,7 +281,6 @@ void EnginePage::applyFilter() {
         const bool matches = term.empty() || lowered(setting.title).find(term) != std::string::npos ||
                              lowered(setting.subtitle).find(term) != std::string::npos;
         gtk_widget_set_visible(row.pBox, matches);
-        // The separator belongs to the row below it, so hiding both avoids a rule with nothing under it.
         if (row.pSeparator != nullptr) {
             gtk_widget_set_visible(row.pSeparator, matches && setting.section == lastVisibleSection);
         }

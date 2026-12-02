@@ -77,7 +77,7 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-client-version { font-size: 16px; font-weight: 600; }
 .tbx-text { color: @tbx_text; }
 .tbx-text-muted { color: @tbx_text_muted; }
-.tbx-setting-row { min-height: 56px; padding: 10px 18px; }
+.tbx-setting-row { min-height: 35px; padding: 10px 18px; }
 entry.search, .tbx-page entry.search { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 10px; min-height: 40px; box-shadow: none; }
 .tbx-slider-value { font-size: 13px; font-weight: 600; color: @tbx_text; }
 .tbx-slider trough { background-color: @tbx_control; min-height: 4px; }
@@ -146,3 +146,12 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-link-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; box-shadow: none; min-height: 36px; padding: 0 12px; }
 .tbx-link-card label { font-size: 13px; color: @tbx_text; }
 .tbx-product-tile { background-color: @tbx_green_solid; border-radius: 14px; min-width: 56px; min-height: 56px; }
+.tbx-entry { background-color: @tbx_page; border: 1px solid @tbx_card_border; border-radius: 8px; box-shadow: none; min-height: 32px; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+.tbx-chevron { background: none; border: none; box-shadow: none; min-width: 24px; min-height: 24px; padding: 0; color: @tbx_text_muted; }
+.tbx-danger-card { background-color: @tbx_danger_card; border-color: @tbx_danger_border; }
+.tbx-danger-card .tbx-row-sep { background-color: @tbx_danger_sep; }
+.tbx-danger-card .tbx-row-subtitle { color: @tbx_danger_text; }
+.tbx-btn-uninstall-solid { background-color: @tbx_uninstall; border: 1px solid @tbx_uninstall; border-radius: 8px; box-shadow: none; color: @tbx_text; font-weight: 600; min-height: 32px; padding: 0 12px; }
+.tbx-dropdown > button { min-height: 32px; padding: 0 10px; }
+.tbx-setting-row .tbx-row-title { font-size: 13px; }
+.tbx-caption-danger { color: @tbx_red; }

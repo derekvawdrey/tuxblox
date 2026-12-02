@@ -56,10 +56,20 @@ bool isChannelToken(const std::string& token) {
 
 } // namespace
 
-std::string channelInLaunchUri(const std::string& uri) {
+std::vector<std::string> channelsInLaunchUri(const std::string& uri) {
+    std::vector<std::string> out;
     for (const std::string& token : tokens(uri)) {
         if (token.size() < kTokenLength || !isChannelToken(token)) continue;
-        return lowered(token.substr(kTokenLength));
+        const std::string value = lowered(token.substr(kTokenLength));
+        if (!value.empty()) out.push_back(value);
+    }
+    return out;
+}
+
+std::string requestedChannelChange(const std::string& uri, const std::string& currentChannel) {
+    const std::string current = lowered(currentChannel);
+    for (const std::string& channel : channelsInLaunchUri(uri)) {
+        if (channel != current) return channel;
     }
     return std::string();
 }

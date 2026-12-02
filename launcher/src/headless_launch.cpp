@@ -51,20 +51,20 @@ std::string activeChannel(const std::string& installDir, LaunchTarget target) {
     return std::string();
 }
 
-// Roblox puts the channel it wants in the launch URI, so the answer is given by rewriting that token rather than by watching for the client to move itself.
 std::string resolveChannelChange(const std::string& installDir, LaunchTarget target,
                                  const Settings& settings, const std::string& uri) {
-    const std::string asked = channelInLaunchUri(uri);
     const std::string current = activeChannel(installDir, target);
+    const std::string asked = requestedChannelChange(uri, current);
     const ChannelChange decision = channelChangeDecision(settings.robloxChannelChange, asked, current);
     if (decision == ChannelChange::Allow) return uri;
 
-    if (decision == ChannelChange::Prompt) {
-        const bool switched = showErrorMessageBoxWithAction(
-            i18n::tr("Roblox wants to change your channel"),
-            i18n::trf("Roblox is asking to move from {0} to {1}.", {current, asked}),
-            i18n::trf("Switch to {0}", {asked}));
-        if (switched) return uri;
+    // settled either way, leaving no token that still says otherwise
+    if (decision == ChannelChange::Prompt &&
+        showErrorMessageBoxWithAction(i18n::tr("Roblox wants to change your channel"),
+                                      i18n::trf("Roblox is asking to move from {0} to {1}.",
+                                                {current, asked}),
+                                      i18n::trf("Switch to {0}", {asked}))) {
+        return withLaunchUriChannel(uri, asked);
     }
 
     fprintf(stderr, "TuxBlox: kept the channel, the launch asked for another\n");
@@ -74,8 +74,6 @@ std::string resolveChannelChange(const std::string& installDir, LaunchTarget tar
 } // namespace
 
 int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, const std::string& rawUri) {
-    // Same reason as runWatchAndLaunch(): this path never reaches the window, so the flags
-    // it consults have to be loaded here or they answer from an empty table.
     initLauncherFlags(installDir);
 
     const Settings settings = loadSettings(installDir);
@@ -83,28 +81,13 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
 
     const std::string uri = resolveChannelChange(installDir, target, settings, rawUri);
 
-    // Before the exe is resolved, so a version installed by this check is the
-    // one that starts.
     runRobloxUpdateCheck(installDir, target, settings);
-    // Needed here as much as on the watched path: a link in a web browser, a menu entry and a desktop icon all come through here, and without it the file keeps whatever the last launch from the TuxBlox window put in it, so a flag deleted since then goes on applying.
     applyFastFlags(installDir, target, settings);
-    // This process execs into the game below, so the menu entry has to be
-    // written here rather than after the session, as the watched path does.
     exportPrefixShortcuts(installDir, selfExePath());
 
-    // launchEnvPairs(), the same set the watched path builds: a desktop icon, a
-    // menu entry, a roblox: link and a place file all arrive here, and without
-    // it none of them carried the graphics-card selection, the Environment
-    // Variables box or the three switches the compatibility layer reads -- so
-    // every one of those settings applied only to a launch started from the
-    // launcher's own window.
     const std::vector<std::string> extraEnv = launchEnvPairs(settings);
 
-    // Both features are driven by reading the session log as it is written, which needs a process that outlives the launch, so when either is on the launch is tracked here rather than handed this process by the exec below -- exactly as the launcher's own window does it.
-    // With both off nothing has to be watched and the exec is reached as before, which is what a default install does.
-    // The Player's backend is only prepared on this path.
     if (target == LaunchTarget::Player || presenceWatchWanted(settings)) {
-        // Same reason the watched launch does it: this process now lives for the whole session, and without a name of its own anything looking for the launcher would find a running Roblox session instead.
         setProcessName("tuxbloxWatcher");
 
         ProcessLauncher launcher(installDir);
@@ -121,9 +104,6 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
         return 0;
     }
 
-    // The version picked in the Versions tab, not whatever the prefix scan
-    // reaches first: a menu entry or a roblox: link has to start the same
-    // version the launcher itself would, which is what the watched path does.
     std::string exePath = resolveActiveVersionExePath(target, installDir);
     if (exePath.empty()) exePath = resolveOrBootstrapExePath(target, installDir);
     if (exePath.empty()) {
@@ -133,7 +113,6 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
 
     std::vector<std::string> launchEnv = launchEnvVars(installDir, target);
     for (const std::string& kv : flagEnvVars(installDir)) launchEnv.push_back(kv);
-    // Last, so a variable the user typed in wins over one TuxBlox chose for them -- the order ProcessLauncher::launch() applies the same three in.
     for (const std::string& kv : extraEnv) launchEnv.push_back(kv);
     for (const auto& kv : launchEnv) {
         auto pos = kv.find('=');
@@ -153,7 +132,6 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
 
     execv(proton.c_str(), argv.data());
 
-    // Only reached if execv() itself failed (e.g. proton missing/not executable).
     fprintf(stderr, "TuxBlox: failed to exec %s\n", proton.c_str());
     return 1;
 }

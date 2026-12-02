@@ -17,13 +17,17 @@
 
 #pragma once
 #include <string>
+#include <vector>
 
 namespace tuxblox {
 
 enum class ChannelChange { Allow, Prompt, Block };
 
-// The channel a launch URI asks for, lowercased. Empty when it carries no channel token or an empty one, which is how a URI names the default.
-std::string channelInLaunchUri(const std::string& uri);
+// Every channel a launch URI names, lowercased, dropping the empty ones that stand for the default. A URI may carry more than one and they need not agree, so a caller must weigh all of them: reading only the first is what lets a second slip past.
+std::vector<std::string> channelsInLaunchUri(const std::string& uri);
+
+// The channel a URI asks to move to, or empty when nothing it names differs from currentChannel.
+std::string requestedChannelChange(const std::string& uri, const std::string& currentChannel);
 
 // The same URI with its channel token set to `channel`. A URI carrying no channel token comes back unchanged.
 std::string withLaunchUriChannel(const std::string& uri, const std::string& channel);

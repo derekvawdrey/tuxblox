@@ -20,6 +20,7 @@
 #include <cassert>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 using namespace tuxblox;
 
@@ -35,20 +36,51 @@ std::string withChannel(const std::string &channel) {
 }
 
 void anEmptyTokenNamesTheDefault() {
-    assert(channelInLaunchUri(kPlay).empty());
-    assert(channelInLaunchUri("").empty());
-    assert(channelInLaunchUri("roblox-player:1+launchmode:play").empty());
+    assert(channelsInLaunchUri(kPlay).empty());
+    assert(channelsInLaunchUri("").empty());
+    assert(channelsInLaunchUri("roblox-player:1+launchmode:play").empty());
 }
 
 void aNamedChannelIsRead() {
-    assert(channelInLaunchUri(withChannel("zcanary")) == "zcanary");
-    assert(channelInLaunchUri("roblox-player:1+channel:ZLive+launchmode:play") == "zlive");
+    assert(channelsInLaunchUri(withChannel("zcanary")) == std::vector<std::string>{"zcanary"});
+    assert(channelsInLaunchUri("roblox-player:1+channel:ZLive+launchmode:play") ==
+           std::vector<std::string>{"zlive"});
 }
 
 // placelauncherurl carries a whole URL, so a token is matched by where it starts, never by searching the text.
 void aChannelInsideAnotherTokenIsNotRead() {
     const std::string uri = "roblox-player:1+placelauncherurl:https%3A%2F%2Fx.test%2Fchannel%3Azcanary+channel:";
-    assert(channelInLaunchUri(uri).empty());
+    assert(channelsInLaunchUri(uri).empty());
+}
+
+// The reader took the first token while the rewrite replaced every one, so a URI carrying two read as harmless and launched unchanged.
+void everyChannelTokenIsRead() {
+    const std::string uri = "roblox-player:1+channel:+launchmode:play+channel:zcanary";
+    assert(channelsInLaunchUri(uri) == std::vector<std::string>{"zcanary"});
+    assert(channelsInLaunchUri("roblox-player:1+channel:zlive+channel:zcanary") ==
+           (std::vector<std::string>{"zlive", "zcanary"}));
+}
+
+void aSecondTokenCannotHideBehindAnEmptyFirst() {
+    const std::string uri = "roblox-player:1+channel:+launchmode:play+channel:zcanary";
+    assert(requestedChannelChange(uri, "zlive") == "zcanary");
+    assert(channelChangeDecision("block", requestedChannelChange(uri, "zlive"), "zlive") ==
+           ChannelChange::Block);
+    assert(channelChangeDecision("prompt", requestedChannelChange(uri, "zlive"), "zlive") ==
+           ChannelChange::Prompt);
+}
+
+void tokensThatAllNameTheChannelInUseAskForNothing() {
+    const std::string uri = "roblox-player:1+channel:zlive+channel:ZLIVE";
+    assert(requestedChannelChange(uri, "zlive").empty());
+    assert(requestedChannelChange(kPlay, "zlive").empty());
+}
+
+// Blocking has to leave no token saying otherwise, whichever one the client reads.
+void rewritingNormalisesEveryToken() {
+    const std::string uri = "roblox-player:1+channel:+launchmode:play+channel:zcanary";
+    assert(withLaunchUriChannel(uri, "zlive") ==
+           "roblox-player:1+channel:zlive+launchmode:play+channel:zlive");
 }
 
 void rewritingReplacesTheValue() {
@@ -101,6 +133,10 @@ int main() {
     anEmptyTokenNamesTheDefault();
     aNamedChannelIsRead();
     aChannelInsideAnotherTokenIsNotRead();
+    everyChannelTokenIsRead();
+    aSecondTokenCannotHideBehindAnEmptyFirst();
+    tokensThatAllNameTheChannelInUseAskForNothing();
+    rewritingNormalisesEveryToken();
     rewritingReplacesTheValue();
     rewritingKeepsEveryOtherToken();
     aUriWithNoChannelTokenIsLeftAlone();

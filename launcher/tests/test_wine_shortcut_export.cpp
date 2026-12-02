@@ -265,7 +265,6 @@ int main() {
         const fs::path macIcons = macTmp / "icons" / "hicolor";
         const fs::path macRoot = macInstall / "runtime" / "player";
 
-        writeAll(macRoot / "current", "version-abc123\n0.748.0.7481526\n");
         const fs::path app = macRoot / "version-abc123" / "RobloxPlayer.app";
         writeAll(app / "Contents" / "MacOS" / "RobloxPlayer", "MZ");
 

@@ -429,7 +429,7 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
     if (target == LaunchTarget::Player) stopPrefixSessions(installDir_, LaunchTarget::Player);
 
     // A refusal here is never a reason to fall back to an unverified bundle.
-    const bool macClient = target == LaunchTarget::Player;
+    const bool macClient = macclient::servesTarget(target);
     std::string exePath;
     bool wasBootstrapInstall = false;
     if (macClient) {

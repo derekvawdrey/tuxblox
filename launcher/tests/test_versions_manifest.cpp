@@ -16,6 +16,8 @@
 
 #include "versions_manifest.h"
 
+#include "mac_client.h"
+
 #include <algorithm>
 #include <cassert>
 #include <chrono>
@@ -30,6 +32,8 @@ using namespace tuxblox;
 
 namespace {
 
+constexpr LaunchTarget kDrive = LaunchTarget::Studio;
+
 fs::path scratch(const char *name) {
     const fs::path root = fs::temp_directory_path() / name;
     fs::remove_all(root);
@@ -37,21 +41,30 @@ fs::path scratch(const char *name) {
     return root;
 }
 
-void installVersion(const fs::path &root, const std::string &hash, LaunchTarget target) {
+void installVersion(const fs::path &root, const std::string &hash) {
     const fs::path dir = fs::path(prefixVersionsDir(root.string())) / hash;
     fs::create_directories(dir);
-    std::ofstream(dir / targetExeName(target)) << "stub";
+    std::ofstream(dir / targetExeName(kDrive)) << "stub";
 }
 
-void recordInRegistry(const fs::path &root, const std::string &hash, const char *env) {
+void recordInRegistry(const fs::path &root, const std::string &hash) {
     fs::create_directories(root / "runtime" / "pfx");
     std::ofstream file(root / "runtime" / "pfx" / "user.reg", std::ios::app);
-    file << "\n[Software\\\\ROBLOX Corporation\\\\Environments\\\\" << env << "] 1794745963\n"
+    file << "\n[Software\\\\ROBLOX Corporation\\\\Environments\\\\roblox-studio] 1794745963\n"
          << "\"baseHost\"=\"www.roblox.com\"\n"
          << "\"version\"=\"" << hash << "\"\n";
 }
 
-const AppVersions &player(const VersionsManifest &m) { return m.player; }
+void installMacPlayer(const fs::path &root, const std::string &upload, const std::string &version) {
+    const fs::path app = root / "runtime" / "player" / upload / "RobloxPlayer.app";
+    fs::create_directories(app / "Contents" / "MacOS");
+    std::ofstream(app / "Contents" / "MacOS" / "RobloxPlayer") << "stub";
+    std::ofstream plist(app / "Contents" / "Info.plist");
+    plist << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n\t<string>" << version
+          << "</string>\n</dict></plist>\n";
+}
+
+const AppVersions &drive(const VersionsManifest &m) { return m.studio; }
 
 bool lists(const AppVersions &av, const std::string &hash) {
     return std::any_of(av.installed.begin(), av.installed.end(),
@@ -61,117 +74,131 @@ bool lists(const AppVersions &av, const std::string &hash) {
 void a_prefix_with_no_roblox_reports_nothing() {
     const fs::path root = scratch("tbx-ver-empty");
     const VersionsManifest m = loadInstalledVersions(root.string());
-    assert(player(m).installed.empty());
-    assert(player(m).activeHash.empty());
-    assert(!player(m).bootstrapped);
+    assert(drive(m).installed.empty());
+    assert(drive(m).activeHash.empty());
+    assert(!drive(m).bootstrapped);
+    assert(m.player.installed.empty());
     fs::remove_all(root);
 }
 
 void every_version_directory_is_listed() {
     const fs::path root = scratch("tbx-ver-list");
-    installVersion(root, "version-one", LaunchTarget::Player);
-    installVersion(root, "version-two", LaunchTarget::Player);
+    installVersion(root, "version-one");
+    installVersion(root, "version-two");
     const VersionsManifest m = loadInstalledVersions(root.string());
-    assert(player(m).installed.size() == 2);
-    assert(lists(player(m), "version-one") && lists(player(m), "version-two"));
-    assert(player(m).bootstrapped);
+    assert(drive(m).installed.size() == 2);
+    assert(lists(drive(m), "version-one") && lists(drive(m), "version-two"));
+    assert(drive(m).bootstrapped);
     fs::remove_all(root);
 }
 
 void a_version_installed_behind_our_back_appears_on_the_next_read() {
     const fs::path root = scratch("tbx-ver-manual");
-    installVersion(root, "version-one", LaunchTarget::Player);
-    assert(loadInstalledVersions(root.string()).player.installed.size() == 1);
+    installVersion(root, "version-one");
+    assert(drive(loadInstalledVersions(root.string())).installed.size() == 1);
 
-    installVersion(root, "version-two", LaunchTarget::Player);
+    installVersion(root, "version-two");
     const VersionsManifest after = loadInstalledVersions(root.string());
-    assert(after.player.installed.size() == 2);
-    assert(lists(after.player, "version-two"));
+    assert(drive(after).installed.size() == 2);
+    assert(lists(drive(after), "version-two"));
     fs::remove_all(root);
 }
 
 void a_version_deleted_behind_our_back_disappears() {
     const fs::path root = scratch("tbx-ver-deleted");
-    installVersion(root, "version-one", LaunchTarget::Player);
-    installVersion(root, "version-two", LaunchTarget::Player);
+    installVersion(root, "version-one");
+    installVersion(root, "version-two");
     fs::remove_all(fs::path(prefixVersionsDir(root.string())) / "version-two");
 
     const VersionsManifest m = loadInstalledVersions(root.string());
-    assert(m.player.installed.size() == 1);
-    assert(!lists(m.player, "version-two"));
+    assert(drive(m).installed.size() == 1);
+    assert(!lists(drive(m), "version-two"));
     fs::remove_all(root);
 }
 
 void the_version_roblox_records_is_the_active_one() {
     const fs::path root = scratch("tbx-ver-active");
-    installVersion(root, "version-old", LaunchTarget::Player);
+    installVersion(root, "version-old");
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    installVersion(root, "version-new", LaunchTarget::Player);
-    recordInRegistry(root, "version-old", "roblox-player");
+    installVersion(root, "version-new");
+    recordInRegistry(root, "version-old");
 
-    assert(loadInstalledVersions(root.string()).player.activeHash == "version-old");
+    assert(drive(loadInstalledVersions(root.string())).activeHash == "version-old");
     fs::remove_all(root);
 }
 
 void the_newest_directory_is_active_when_roblox_records_nothing() {
     const fs::path root = scratch("tbx-ver-newest");
-    installVersion(root, "version-old", LaunchTarget::Player);
+    installVersion(root, "version-old");
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    installVersion(root, "version-new", LaunchTarget::Player);
-    assert(loadInstalledVersions(root.string()).player.activeHash == "version-new");
+    installVersion(root, "version-new");
+    assert(drive(loadInstalledVersions(root.string())).activeHash == "version-new");
     fs::remove_all(root);
 }
 
 void a_recorded_version_that_is_gone_falls_back_to_the_newest() {
     const fs::path root = scratch("tbx-ver-stale");
-    installVersion(root, "version-here", LaunchTarget::Player);
-    recordInRegistry(root, "version-deleted", "roblox-player");
-    assert(loadInstalledVersions(root.string()).player.activeHash == "version-here");
-    fs::remove_all(root);
-}
-
-void the_two_apps_do_not_see_each_others_versions() {
-    const fs::path root = scratch("tbx-ver-split");
-    installVersion(root, "version-player", LaunchTarget::Player);
-    installVersion(root, "version-studio", LaunchTarget::Studio);
-
-    const VersionsManifest m = loadInstalledVersions(root.string());
-    assert(m.player.installed.size() == 1 && m.player.installed.front().hash == "version-player");
-    assert(m.studio.installed.size() == 1 && m.studio.installed.front().hash == "version-studio");
+    installVersion(root, "version-here");
+    recordInRegistry(root, "version-deleted");
+    assert(drive(loadInstalledVersions(root.string())).activeHash == "version-here");
     fs::remove_all(root);
 }
 
 void the_channel_comes_off_the_prefix() {
     const fs::path root = scratch("tbx-ver-channel");
-    installVersion(root, "version-one", LaunchTarget::Player);
+    installVersion(root, "version-one");
     fs::create_directories(root / "runtime" / "pfx");
     {
         std::ofstream file(root / "runtime" / "pfx" / "user.reg");
         file << "WINE REGISTRY Version 2\n\n"
-             << "[Software\\\\ROBLOX Corporation\\\\Environments\\\\roblox-player] 1794745963\n"
+             << "[Software\\\\ROBLOX Corporation\\\\Environments\\\\roblox-studio] 1794745963\n"
              << "\"baseHost\"=\"www.roblox.com\"\n"
              << "\"version\"=\"version-one\"\n\n"
-             << "[Software\\\\ROBLOX Corporation\\\\Environments\\\\RobloxPlayer\\\\Channel] 1794836230\n"
+             << "[Software\\\\ROBLOX Corporation\\\\Environments\\\\RobloxStudio\\\\Channel] 1794836230\n"
              << "\"www.roblox.com\"=\"zcanary\"\n";
     }
-    assert(loadInstalledVersions(root.string()).player.installed.front().channel == "zcanary");
+    assert(drive(loadInstalledVersions(root.string())).installed.front().channel == "zcanary");
     fs::remove_all(root);
 }
 
 void an_unreadable_versions_directory_still_reports_what_roblox_recorded() {
     const fs::path root = scratch("tbx-ver-unreadable");
-    installVersion(root, "version-one", LaunchTarget::Player);
-    recordInRegistry(root, "version-one", "roblox-player");
+    installVersion(root, "version-one");
+    recordInRegistry(root, "version-one");
     const fs::path dir = fs::path(prefixVersionsDir(root.string()));
     fs::permissions(dir, fs::perms::none);
 
     const VersionsManifest m = loadInstalledVersions(root.string());
     fs::permissions(dir, fs::perms::owner_all);
 
-    // Offering to install over a Roblox that is sitting right there is the worse failure.
+    assert(drive(m).installed.size() == 1);
+    assert(drive(m).activeHash == "version-one");
+    assert(drive(m).bootstrapped);
+    fs::remove_all(root);
+}
+
+void the_player_comes_from_the_mac_client_not_the_drive() {
+    const fs::path root = scratch("tbx-ver-macplayer");
+    installMacPlayer(root, "version-b1d67a8b6a484cff", "0.749.0.7491426");
+
+    const fs::path stray = fs::path(prefixVersionsDir(root.string())) / "version-leftoverwindows";
+    fs::create_directories(stray);
+    std::ofstream(stray / targetExeName(LaunchTarget::Player)) << "stub";
+
+    const VersionsManifest m = loadInstalledVersions(root.string());
     assert(m.player.installed.size() == 1);
-    assert(m.player.activeHash == "version-one");
-    assert(m.player.bootstrapped);
+    assert(m.player.activeHash == "version-b1d67a8b6a484cff");
+    assert(m.player.installed.front().versionString == "0.749.0.7491426");
+    assert(!lists(m.player, "version-leftoverwindows"));
+    fs::remove_all(root);
+}
+
+void a_player_with_no_mac_client_reports_nothing() {
+    const fs::path root = scratch("tbx-ver-nomac");
+    const VersionsManifest m = loadInstalledVersions(root.string());
+    assert(m.player.installed.empty());
+    assert(m.player.activeHash.empty());
+    assert(!m.player.bootstrapped);
     fs::remove_all(root);
 }
 
@@ -185,11 +212,11 @@ void appVersionsFor_picks_the_right_half() {
 
 void newestAddedVersion_names_what_an_update_put_there() {
     const fs::path root = scratch("tbx-ver-added");
-    installVersion(root, "version-before", LaunchTarget::Player);
-    const std::vector<std::string> before = scanPrefixVersions(root.string(), LaunchTarget::Player);
+    installVersion(root, "version-before");
+    const std::vector<std::string> before = scanPrefixVersions(root.string(), kDrive);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    installVersion(root, "version-after", LaunchTarget::Player);
-    const std::vector<std::string> after = scanPrefixVersions(root.string(), LaunchTarget::Player);
+    installVersion(root, "version-after");
+    const std::vector<std::string> after = scanPrefixVersions(root.string(), kDrive);
 
     assert(newestAddedVersion(root.string(), before, after) == "version-after");
     assert(newestAddedVersion(root.string(), after, after).empty());
@@ -206,9 +233,10 @@ int main() {
     the_version_roblox_records_is_the_active_one();
     the_newest_directory_is_active_when_roblox_records_nothing();
     a_recorded_version_that_is_gone_falls_back_to_the_newest();
-    the_two_apps_do_not_see_each_others_versions();
     the_channel_comes_off_the_prefix();
     an_unreadable_versions_directory_still_reports_what_roblox_recorded();
+    the_player_comes_from_the_mac_client_not_the_drive();
+    a_player_with_no_mac_client_reports_nothing();
     appVersionsFor_picks_the_right_half();
     newestAddedVersion_names_what_an_update_put_there();
     std::printf("test_versions_manifest: all passed\n");

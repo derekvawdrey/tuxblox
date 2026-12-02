@@ -310,19 +310,20 @@ int main() {
         fs::remove_all(dir);
     }
 
-    // One version in the prefix is the active one, with no record anywhere saying so.
+    // One version in the drive is the active one, with no record anywhere saying so. Studio,
+    // because the Player runs the macOS client and never resolves against the drive.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin3";
         fs::remove_all(dir);
         fs::path versionDir = dir / "runtime/pfx/drive_c/users/user/AppData/Local/Roblox/Versions/version-abc123";
         fs::create_directories(versionDir);
-        std::ofstream exeStub(versionDir / "RobloxPlayerBeta.exe");
+        std::ofstream exeStub(versionDir / "RobloxStudioBeta.exe");
         exeStub << "stub";
         exeStub.close();
 
-        std::string resolved = resolveActiveVersionExePath(LaunchTarget::Player, dir.string());
-        assert(resolved == (versionDir / "RobloxPlayerBeta.exe").string());
+        std::string resolved = resolveActiveVersionExePath(LaunchTarget::Studio, dir.string());
+        assert(resolved == (versionDir / "RobloxStudioBeta.exe").string());
         fs::remove_all(dir);
     }
 

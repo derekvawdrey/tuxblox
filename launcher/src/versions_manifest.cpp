@@ -16,6 +16,7 @@
 
 #include "versions_manifest.h"
 #include "pe_version.h"
+#include "mac_client.h"
 #include "roblox_registry.h"
 #include "prefix_user.h"
 #include <algorithm>
@@ -58,7 +59,20 @@ std::string newestVersion(const std::string& installDir, const std::vector<std::
     return best.empty() ? hashes.front() : best;
 }
 
+void scanMacClient(const std::string& installDir, AppVersions& av, LaunchTarget target) {
+    macclient::Build build;
+    if (!macclient::installedBuild(installDir, build, target)) return;
+    av.installed.push_back({build.upload, build.version, robloxRecordedChannel(installDir, target)});
+    av.activeHash = build.upload;
+    av.bootstrapped = true;
+}
+
 void scanTarget(const std::string& installDir, VersionsManifest& manifest, LaunchTarget target) {
+    if (macclient::servesTarget(target)) {
+        scanMacClient(installDir, appVersionsFor(manifest, target), target);
+        return;
+    }
+
     std::vector<std::string> hashes;
     const std::string recorded = robloxRecordedVersion(installDir, target);
     if (!scanPrefixVersionsInto(installDir, target, hashes) && hashes.empty() && !recorded.empty()) {

@@ -30,7 +30,7 @@
 
 namespace tuxblox {
 
-enum class Tab { Start, About, Settings, Versions, FastFlags, Sessions };
+enum class Tab { Start, About, Settings, Client, Engine, Sessions };
 
 // What the window does once a launch is on its way.
 enum class LaunchFollowUp { CloseWindow, ShowSessions };
@@ -270,9 +270,9 @@ public:
     // Switches which installed version is "active" for `target` -- a no-op
     // if `hash` isn't in that app's installed list.
     void requestSetActiveVersion(LaunchTarget target, const std::string& hash);
-    // Deletes an installed, non-active version's directory and its
-    // versions.json entry. A no-op if `hash` is the currently active
-    // version (must pin a different one first) or isn't installed.
+    // Deletes an installed version's directory and its versions.json entry. A
+    // no-op if `hash` isn't installed. Deleting the active one drops the pin,
+    // and the reconcile picks the newest of whatever is left.
     void requestDeleteVersion(LaunchTarget target, const std::string& hash);
 
 private:

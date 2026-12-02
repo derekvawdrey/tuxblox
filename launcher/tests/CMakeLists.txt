@@ -145,9 +145,6 @@ add_executable(test_roblox_deploy test_roblox_deploy.cpp)
 target_link_libraries(test_roblox_deploy PRIVATE launcher_core)
 add_test(NAME roblox_deploy COMMAND test_roblox_deploy)
 
-add_executable(test_versions_tab_state test_versions_tab_state.cpp ../src/ui_adw/versions_tab_state.cpp)
-target_link_libraries(test_versions_tab_state PRIVATE launcher_core)
-add_test(NAME versions_tab_state COMMAND test_versions_tab_state)
 
 add_executable(test_home_card_state test_home_card_state.cpp ../src/ui_adw/home_card_state.cpp)
 target_link_libraries(test_home_card_state PRIVATE launcher_core)

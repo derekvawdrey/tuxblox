@@ -74,6 +74,11 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-history-row { min-height: 31px; padding: 0 12px; }
 .tbx-history-name { color: @tbx_text_bright; }
 .tbx-detail-name { font-size: 17px; font-weight: 600; }
+.tbx-client-version { font-size: 16px; font-weight: 600; }
+.tbx-text { color: @tbx_text; }
+.tbx-text-muted { color: @tbx_text_muted; }
+.tbx-setting-row { min-height: 56px; padding: 10px 18px; }
+.tbx-btn-uninstall { background: none; border: none; box-shadow: none; color: @tbx_uninstall; font-weight: 500; min-height: 32px; padding: 0 10px; }
 .tbx-wash-session { background-color: @tbx_session_wash; border-radius: 10px; }
 .tbx-wash-session .tbx-row-subtitle { color: @tbx_text_on_green; }
 .tbx-wash-unsaved { background-color: @tbx_unsaved_wash; }

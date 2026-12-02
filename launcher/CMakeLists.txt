@@ -332,10 +332,9 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         src/ui_adw/launcher_window.cpp
         src/ui_adw/page_home.cpp
         src/ui_adw/page_settings.cpp
-        src/ui_adw/page_versions.cpp
+        src/ui_adw/page_client.cpp
         src/ui_adw/page_fastflags.cpp
         src/ui_adw/page_about.cpp
-        src/ui_adw/versions_tab_state.cpp
         src/ui_adw/home_card_state.cpp
         src/ui_adw/sessions_page_state.cpp
         src/ui_adw/welcome_tour_state.cpp

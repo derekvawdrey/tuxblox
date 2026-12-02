@@ -53,12 +53,12 @@ int main() {
     assert(!idlePlayer.launchStops);
 
     CardState idleStudio = cardState(LaunchTarget::Studio, true, 0, false, false);
-    assert(idleStudio.launchLabel == "Launch Studio");
+    assert(idleStudio.launchLabel == "New instance");
     assert(!idleStudio.launchStops);
 
     // The Player's one button flips: one session at a time, so starting another is not on offer.
     CardState livePlayer = cardState(LaunchTarget::Player, true, 1, false, false);
-    assert(livePlayer.launchLabel == "Stop Player");
+    assert(livePlayer.launchLabel == "Stop");
     assert(livePlayer.launchStops);
 
     CardState stoppingPlayer = cardState(LaunchTarget::Player, true, 1, true, false);
@@ -69,13 +69,13 @@ int main() {
     // stopping one of them, is the list below the cards rather than the card.
     for (int sessions : {1, 2, 12}) {
         CardState studio = cardState(LaunchTarget::Studio, true, sessions, false, false);
-        assert(studio.launchLabel == "Launch Studio");
+        assert(studio.launchLabel == "New instance");
         assert(!studio.launchStops);
         assert(!studio.launchDisabled);
     }
 
     CardState stoppingStudio = cardState(LaunchTarget::Studio, true, 3, true, false);
-    assert(stoppingStudio.launchLabel == "Launch Studio");
+    assert(stoppingStudio.launchLabel == "New instance");
     assert(!stoppingStudio.launchStops);
 
     // A session running against a card that is somehow not installed still offers
@@ -89,7 +89,7 @@ int main() {
         CardState running = cardState(LaunchTarget::Player, true, 1, false, false);
         assert(running.launchStops);
         assert(!running.launchDisabled);
-        assert(running.launchLabel == "Stop Player");
+        assert(running.launchLabel == "Stop");
     }
     // An idle Player offers a launch.
     {

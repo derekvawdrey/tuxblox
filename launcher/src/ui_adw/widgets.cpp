@@ -249,6 +249,36 @@ void applyLauncherTheme(const std::string &wanted) {
     gtk_css_provider_load_from_string(pSeasonal, theme == "christmas" ? ChristmasStyles : "");
 }
 
+GtkWidget *tbxCard() {
+    GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pCard, "tbx-card");
+    gtk_widget_set_vexpand(pCard, FALSE);
+    return pCard;
+}
+
+GtkWidget *tbxRowSeparator() {
+    GtkWidget *pLine = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_add_css_class(pLine, "tbx-row-sep");
+    return pLine;
+}
+
+GtkWidget *tbxDot(int size, const char *pColourClass) {
+    GtkWidget *pDot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_add_css_class(pDot, "tbx-dot");
+    gtk_widget_add_css_class(pDot, pColourClass);
+    gtk_widget_set_size_request(pDot, size, size);
+    gtk_widget_set_halign(pDot, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(pDot, GTK_ALIGN_CENTER);
+    return pDot;
+}
+
+GtkWidget *tbxLabel(const std::string &text, const char *pStyleClass) {
+    GtkWidget *pLabel = gtk_label_new(text.c_str());
+    gtk_label_set_xalign(GTK_LABEL(pLabel), 0.0f);
+    if (pStyleClass != nullptr) gtk_widget_add_css_class(pLabel, pStyleClass);
+    return pLabel;
+}
+
 void showNotice(GtkWidget *pParent, const std::string &heading, const std::string &body) {
     adw_dialog_present(buildDialog(heading, body, {{i18n::tr("OK"), nullptr, nullptr}}), pParent);
 }

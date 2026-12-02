@@ -32,11 +32,10 @@ public:
 private:
     struct Card {
         LaunchTarget target;
-        GtkLabel *pMeta = nullptr;
+        GtkLabel *pState = nullptr;
         GtkButton *pButton = nullptr;
         GtkLabel *pButtonLabel = nullptr;
         GtkWidget *pButtonIcon = nullptr;
-        // What was last applied, so the icon and the style classes are only touched when they change.
         std::string appliedLaunchLabel;
         bool appliedStops = false;
         bool appliedInstalled = false;
@@ -44,16 +43,22 @@ private:
         bool applied = false;
     };
 
-    GtkWidget *buildCard(Card &card, const char *pTitle, const unsigned char *pIcon, size_t iconLength);
-    void setCard(Card &card, bool installed, const std::string &versionLabel, int sessions, bool stopping,
-                 bool launchPending);
-    GtkWidget *buildSessions();
-    void setSessions(const std::vector<Session> &sessions);
+    struct PanelRow {
+        GtkLabel *pPresence = nullptr;
+        GtkLabel *pUptime = nullptr;
+        GtkLabel *pMemory = nullptr;
+        GtkLabel *pCpu = nullptr;
+    };
+
+    GtkWidget *buildCard(Card &card, const char *pTitle);
+    void setCard(Card &card, bool installed, int sessions, bool stopping, bool launchPending);
+    GtkWidget *buildPanel();
+    void setPanel(const AppSnapshot &snap);
     void setUpdateState(const std::string &text, const std::string &styleClass);
     static void onLaunchClicked(GtkButton *pButton, gpointer data);
-    static void onOpenSessionClicked(GtkButton *pButton, gpointer data);
-    // Both buttons go quiet for a moment after a launch. With "Minimize to background" off the window
-    // stays open, so without this a double click would start Roblox twice.
+    static void onShowClicked(GtkButton *pButton, gpointer data);
+    static void onStopRowClicked(GtkButton *pButton, gpointer data);
+    static void onOpenSessionsClicked(GtkButton *pButton, gpointer data);
     static gboolean onLaunchCooldownOver(gpointer data);
     void beginLaunchCooldown();
 
@@ -61,16 +66,15 @@ private:
     GtkWidget *pRoot_ = nullptr;
     GtkLabel *pTitle_ = nullptr;
     GtkWidget *pCards_ = nullptr;
-    GtkWidget *pSessions_ = nullptr;
-    GtkWidget *pSessionRows_ = nullptr;
-    GtkWidget *pSessionEmpty_ = nullptr;
-    // One per row shown, in the order they are shown. Only the ages and sizes change on a poll, so the rows themselves are built again only when a session starts or ends.
-    std::vector<GtkLabel *> pSessionMetas_;
+    GtkWidget *pPanel_ = nullptr;
+    GtkWidget *pPanelRows_ = nullptr;
+    GtkLabel *pPanelTitle_ = nullptr;
+    GtkSizeGroup *pStatWidths_ = nullptr;
+    std::vector<PanelRow> panelRows_;
     std::vector<int> sessionShape_;
     GtkWidget *pUpdateStatus_ = nullptr;
     GtkWidget *pUpdateBar_ = nullptr;
     GtkWidget *pError_ = nullptr;
-    // Only a Flatpak fetches its own compatibility layer, so only a Flatpak can be left without one.
     GtkWidget *pRuntimeRetry_ = nullptr;
     static void onRuntimeRetry(GtkButton *pButton, gpointer data);
     GtkLabel *pUpdateState_ = nullptr;

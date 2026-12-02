@@ -29,6 +29,11 @@ GdkPaintable *symbolicIcon(const unsigned char *pPng, size_t length, int pixelSi
 
 GtkWidget *iconImage(const unsigned char *pPng, size_t length, int pixelSize);
 
+GtkWidget *tbxCard();
+GtkWidget *tbxRowSeparator();
+GtkWidget *tbxDot(int size, const char *pColourClass);
+GtkWidget *tbxLabel(const std::string &text, const char *pStyleClass);
+
 // libadwaita reads row titles as markup, so an ampersand in a channel name or a message would otherwise blank the row
 GtkWidget *plainActionRow(const std::string &title, const std::string &subtitle);
 GtkWidget *plainSwitchRow(const std::string &title, const std::string &subtitle);

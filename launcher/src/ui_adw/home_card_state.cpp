@@ -24,7 +24,7 @@ CardState cardState(LaunchTarget target, bool installed, int sessions, bool stop
     CardState state;
     const bool playerRunning = target == LaunchTarget::Player && sessions > 0;
     if (playerRunning) {
-        state.launchLabel = stopping ? i18n::tr("Stopping…") : i18n::tr("Stop Player");
+        state.launchLabel = stopping ? i18n::tr("Stopping…") : i18n::tr("Stop");
         state.launchStops = true;
         return state;
     }
@@ -32,7 +32,7 @@ CardState cardState(LaunchTarget target, bool installed, int sessions, bool stop
     if (!installed) {
         state.launchLabel = i18n::tr("Install & Launch");
     } else {
-        state.launchLabel = target == LaunchTarget::Player ? i18n::tr("Launch Player") : i18n::tr("Launch Studio");
+        state.launchLabel = target == LaunchTarget::Player ? i18n::tr("Launch Player") : i18n::tr("New instance");
     }
 
     // Nothing has started yet, so there is nothing to stop and no point offering another go.

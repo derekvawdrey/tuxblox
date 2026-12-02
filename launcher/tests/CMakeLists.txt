@@ -341,6 +341,10 @@ add_executable(test_session_log_reader test_session_log_reader.cpp)
 target_link_libraries(test_session_log_reader PRIVATE launcher_core)
 add_test(NAME session_log_reader COMMAND test_session_log_reader)
 
+add_executable(test_launch_uri test_launch_uri.cpp ../src/launch_uri.cpp)
+target_link_libraries(test_launch_uri PRIVATE launcher_core)
+add_test(NAME launch_uri COMMAND test_launch_uri)
+
 add_executable(test_engine_settings test_engine_settings.cpp ../src/engine_settings.cpp)
 target_link_libraries(test_engine_settings PRIVATE launcher_core)
 add_test(NAME engine_settings COMMAND test_engine_settings)

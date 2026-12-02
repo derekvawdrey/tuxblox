@@ -155,7 +155,7 @@ GtkWidget *ClientPage::buildChannel() {
 
     const char *pChoices[] = {nullptr, nullptr, nullptr, nullptr};
     pChoices[0] = i18n::tr("Allow");
-    pChoices[1] = i18n::tr("Ask");
+    pChoices[1] = i18n::tr("Prompt");
     pChoices[2] = i18n::tr("Block");
     pChannelChoice_ = dropDown(pChoices);
     g_signal_connect(pChannelChoice_, "notify::selected", G_CALLBACK(onChannelChanged), this);
@@ -166,7 +166,7 @@ GtkWidget *ClientPage::buildChannel() {
     gtk_box_append(GTK_BOX(pCard), tbxRowSeparator());
     gtk_box_append(GTK_BOX(pCard),
                    settingRow(i18n::tr("When Roblox changes your channel"),
-                              i18n::tr("Ask shows a prompt each time. Allow or Block skips it."),
+                              i18n::tr("Prompt asks each time. Allow or Block skips it."),
                               pChannelChoice_));
     return pCard;
 }
@@ -254,7 +254,7 @@ void ClientPage::update(const AppSnapshot &snap) {
     }
     setLabelText(pChannelPill_, channel.empty() ? i18n::tr("unknown") : channel);
 
-    unsigned selected = 1;
+    unsigned selected = 0;
     for (unsigned i = 0; i < 3; ++i) {
         if (snap.settings.robloxChannelChange == kChannelChangeChoices[i]) selected = i;
     }

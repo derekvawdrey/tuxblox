@@ -20,12 +20,15 @@
 #include "i18n.h"
 #include "root_guard.h"
 #include "install_paths.h"
+#include "launch_uri.h"
 #include "prefix_session.h"
 #include "presence_loop.h"
 #include "process_launcher.h"
 #include "process_name.h"
 #include "roblox_autoupdate.h"
 #include "server_region.h"
+#include "ui_adw/message_box.h"
+#include "versions_manifest.h"
 #include "wine_shortcut_export.h"
 #include <cstdio>
 #include "settings.h"
@@ -37,13 +40,48 @@
 
 namespace tuxblox {
 
-int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, const std::string& uri) {
+namespace {
+
+std::string activeChannel(const std::string& installDir, LaunchTarget target) {
+    const VersionsManifest manifest = loadInstalledVersions(installDir);
+    const AppVersions& versions = target == LaunchTarget::Player ? manifest.player : manifest.studio;
+    for (const InstalledVersion& installed : versions.installed) {
+        if (installed.hash == versions.activeHash) return installed.channel;
+    }
+    return std::string();
+}
+
+// Roblox puts the channel it wants in the launch URI, so the answer is given by rewriting that token rather than by watching for the client to move itself.
+std::string resolveChannelChange(const std::string& installDir, LaunchTarget target,
+                                 const Settings& settings, const std::string& uri) {
+    const std::string asked = channelInLaunchUri(uri);
+    const std::string current = activeChannel(installDir, target);
+    const ChannelChange decision = channelChangeDecision(settings.robloxChannelChange, asked, current);
+    if (decision == ChannelChange::Allow) return uri;
+
+    if (decision == ChannelChange::Prompt) {
+        const bool switched = showErrorMessageBoxWithAction(
+            i18n::tr("Roblox wants to change your channel"),
+            i18n::trf("Roblox is asking to move from {0} to {1}.", {current, asked}),
+            i18n::trf("Switch to {0}", {asked}));
+        if (switched) return uri;
+    }
+
+    fprintf(stderr, "TuxBlox: kept the channel, the launch asked for another\n");
+    return withLaunchUriChannel(uri, current);
+}
+
+} // namespace
+
+int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, const std::string& rawUri) {
     // Same reason as runWatchAndLaunch(): this path never reaches the window, so the flags
     // it consults have to be loaded here or they answer from an empty table.
     initLauncherFlags(installDir);
 
     const Settings settings = loadSettings(installDir);
     i18n::initializeFromSetting(settings.language);
+
+    const std::string uri = resolveChannelChange(installDir, target, settings, rawUri);
 
     // Before the exe is resolved, so a version installed by this check is the
     // one that starts.

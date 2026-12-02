@@ -159,8 +159,8 @@ Settings loadSettings(const std::string& installDir) {
             j.value("language", std::string("system")));
         const std::string graphics = j.value("graphics", std::string("automatic"));
         settings.graphics = isKnownGraphics(graphics) ? graphics : "automatic";
-        const std::string channelChange = j.value("roblox_channel_change", std::string("ask"));
-        settings.robloxChannelChange = isKnownChannelChange(channelChange) ? channelChange : "ask";
+        const std::string channelChange = j.value("roblox_channel_change", std::string("allow"));
+        settings.robloxChannelChange = isKnownChannelChange(channelChange) ? channelChange : "allow";
         // Type-checked, not just lenient: this file can be edited by hand, so "true"
         // instead of true must not throw the whole thing away.
         const auto welcome = j.find("welcome_seen");

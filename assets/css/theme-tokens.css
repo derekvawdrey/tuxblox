@@ -142,3 +142,7 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-running { color: @tbx_green_running; }
 .tbx-amber-text { color: @tbx_amber; }
 .tbx-crashed { color: @tbx_red; }
+.tbx-about-name { font-size: 20px; font-weight: 600; }
+.tbx-link-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; box-shadow: none; min-height: 36px; padding: 0 12px; }
+.tbx-link-card label { font-size: 13px; color: @tbx_text; }
+.tbx-product-tile { background-color: @tbx_green_solid; border-radius: 14px; min-width: 56px; min-height: 56px; }

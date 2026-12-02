@@ -70,7 +70,7 @@ struct WindowUi {
     std::string installDir;
     GtkWindow *pWindow = nullptr;
     GtkLabel *pBrandName = nullptr;
-    AdwNavigationPage *pContentPage = nullptr;
+    GtkLabel *pPageTitle = nullptr;
     GtkStack *pStack = nullptr;
     GtkListBox *pMainList = nullptr;
     GtkListBox *pFooterList = nullptr;
@@ -101,7 +101,7 @@ void showTab(WindowUi &ui, Tab tab) {
     for (const PageEntry &entry : ui.pages) {
         if (entry.tab != tab) continue;
         gtk_stack_set_visible_child_name(ui.pStack, tabName(tab).c_str());
-        adw_navigation_page_set_title(ui.pContentPage, entry.pTitle);
+        gtk_label_set_text(ui.pPageTitle, entry.pTitle);
         gtk_list_box_unselect_all(entry.footer ? ui.pMainList : ui.pFooterList);
         gtk_list_box_select_row(entry.footer ? ui.pFooterList : ui.pMainList, entry.pRow);
         ui.shownTab = tab;
@@ -243,7 +243,7 @@ GtkWidget *listBox(WindowUi &ui) {
     return pList;
 }
 
-GtkWidget *buildSidebar(WindowUi &ui) {
+GtkWidget *buildRail(WindowUi &ui) {
     GtkWidget *pMain = listBox(ui);
     ui.pMainList = GTK_LIST_BOX(pMain);
     GtkWidget *pFooter = listBox(ui);
@@ -251,32 +251,45 @@ GtkWidget *buildSidebar(WindowUi &ui) {
     gtk_widget_set_valign(pFooter, GTK_ALIGN_END);
     gtk_widget_set_vexpand(pFooter, TRUE);
 
-    GtkWidget *pLists = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_box_append(GTK_BOX(pLists), pMain);
-    gtk_box_append(GTK_BOX(pLists), pFooter);
+    GtkWidget *pRail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pRail, "tbx-rail");
+    gtk_box_append(GTK_BOX(pRail), pMain);
+    gtk_box_append(GTK_BOX(pRail), pFooter);
+    return pRail;
+}
 
+GtkWidget *buildChrome(WindowUi &ui) {
     GtkWidget *pName = gtk_label_new("TuxBlox");
     ui.pBrandName = GTK_LABEL(pName);
     gtk_widget_add_css_class(pName, "heading");
-    // The desktop's window buttons would draw the app icon here, scaled from a much larger file; this copy is made for the size it is shown at
-    GdkPaintable *pLogo = logoPaintable(kAssetTuxbloxIcon, kAssetTuxbloxIconLen, 24);
+    GdkPaintable *pLogo = logoPaintable(kAssetTuxbloxIcon, kAssetTuxbloxIconLen, 20);
     GtkWidget *pLogoImage = gtk_image_new_from_paintable(pLogo);
     g_object_unref(pLogo);
-    gtk_image_set_pixel_size(GTK_IMAGE(pLogoImage), 24);
+    gtk_image_set_pixel_size(GTK_IMAGE(pLogoImage), 20);
     GtkWidget *pBrand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(pBrand, 5);
     gtk_box_append(GTK_BOX(pBrand), pLogoImage);
     gtk_box_append(GTK_BOX(pBrand), pName);
 
+    GtkWidget *pTitle = gtk_label_new(i18n::tr("Home"));
+    ui.pPageTitle = GTK_LABEL(pTitle);
+    gtk_widget_add_css_class(pTitle, "tbx-titlebar-title");
+
     GtkWidget *pHeader = adw_header_bar_new();
-    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(pHeader), ":");
-    adw_header_bar_set_show_title(ADW_HEADER_BAR(pHeader), FALSE);
+    gtk_widget_add_css_class(pHeader, "tbx-titlebar");
+    adw_header_bar_set_title_widget(ADW_HEADER_BAR(pHeader), pTitle);
     adw_header_bar_pack_start(ADW_HEADER_BAR(pHeader), pBrand);
+    if (ui.pUpdateButton != nullptr) adw_header_bar_pack_end(ADW_HEADER_BAR(pHeader), ui.pUpdateButton);
+
+    GtkWidget *pBody = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_box_append(GTK_BOX(pBody), buildRail(ui));
+    gtk_box_append(GTK_BOX(pBody), GTK_WIDGET(ui.pStack));
+    gtk_widget_set_hexpand(GTK_WIDGET(ui.pStack), TRUE);
 
     GtkWidget *pView = adw_toolbar_view_new();
     adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(pView), pHeader);
-    adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(pView), pLists);
-    return GTK_WIDGET(adw_navigation_page_new(pView, "TuxBlox"));
+    adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(pView), pBody);
+    return pView;
 }
 
 // The release being offered and the parts of it that move, under the body of the dialog.
@@ -328,7 +341,7 @@ void onUpdateClicked(GtkButton *, gpointer data) {
     adw_dialog_present(pDialog, GTK_WIDGET(pUi->pStack));
 }
 
-GtkWidget *buildContent(WindowUi &ui) {
+void prepareContent(WindowUi &ui) {
     GtkWidget *pStack = gtk_stack_new();
     ui.pStack = GTK_STACK(pStack);
 
@@ -348,16 +361,6 @@ GtkWidget *buildContent(WindowUi &ui) {
         ui.pUpdateButton = pUpdate;
     }
 
-    GtkWidget *pHeader = adw_header_bar_new();
-    if (ui.pUpdateButton != nullptr) adw_header_bar_pack_end(ADW_HEADER_BAR(pHeader), ui.pUpdateButton);
-
-    GtkWidget *pView = adw_toolbar_view_new();
-    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(pView), pHeader);
-    adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(pView), pStack);
-
-    AdwNavigationPage *pPage = adw_navigation_page_new(pView, i18n::tr("Home"));
-    ui.pContentPage = pPage;
-    return GTK_WIDGET(pPage);
 }
 
 void onActivate(GtkApplication *pGtkApp, gpointer data) {
@@ -378,11 +381,8 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     g_signal_connect(pWindow, "close-request", G_CALLBACK(onCloseRequest), pUi);
     g_signal_connect(pWindow, "realize", G_CALLBACK(onRealize), pUi);
 
-    GtkWidget *pSplit = adw_navigation_split_view_new();
-    adw_navigation_split_view_set_min_sidebar_width(ADW_NAVIGATION_SPLIT_VIEW(pSplit), 180);
-    adw_navigation_split_view_set_max_sidebar_width(ADW_NAVIGATION_SPLIT_VIEW(pSplit), 220);
-    adw_navigation_split_view_set_sidebar(ADW_NAVIGATION_SPLIT_VIEW(pSplit), ADW_NAVIGATION_PAGE(buildSidebar(*pUi)));
-    adw_navigation_split_view_set_content(ADW_NAVIGATION_SPLIT_VIEW(pSplit), ADW_NAVIGATION_PAGE(buildContent(*pUi)));
+    prepareContent(*pUi);
+    GtkWidget *pSplit = buildChrome(*pUi);
 
     App &app = *pUi->pApp;
     // First thing, so the check is already running while the pages are built and is never waiting behind

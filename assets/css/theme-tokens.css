@@ -131,6 +131,9 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-log-url { color: @tbx_amber; }
 
 .tbx-dialog { background-color: @tbx_card; border-radius: 14px; }
+.tbx-dialog-title { font-size: 15px; font-weight: 600; }
+.tbx-dialog-body { font-size: 13px; color: @tbx_text_bright; }
+.tbx-dialog-note { font-size: 12px; color: @tbx_text_muted; }
 .tbx-dialog-chrome { background-color: @tbx_titlebar; }
 .tbx-dialog-icon { background-color: @tbx_dialog_icon; border-radius: 99px; min-width: 40px; min-height: 40px; }
 

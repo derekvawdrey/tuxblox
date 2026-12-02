@@ -17,7 +17,10 @@
 
 #include "dialog.h"
 #include "adw_look.h"
+#include "asset_sliders.h"
+#include "i18n.h"
 #include "tuxblox_logo_png.h"
+#include "widgets.h"
 
 #include <utility>
 
@@ -32,9 +35,7 @@ struct Press {
 
 void onPressed(GtkButton *, gpointer data) {
     auto *pPress = static_cast<Press *>(data);
-    // Closing the dialog can take the button, and this closure with it, so the callback is held onto first.
     const std::function<void()> callback = pPress->onPress;
-    // Forced, because a dialog that may not be waved away still has to go when one of its own buttons is the answer.
     adw_dialog_force_close(pPress->pDialog);
     if (callback) callback();
 }
@@ -47,16 +48,100 @@ GtkWidget *bodyLabel(const std::string &text) {
     GtkWidget *pLabel = gtk_label_new(text.c_str());
     gtk_label_set_xalign(GTK_LABEL(pLabel), 0.0);
     gtk_label_set_wrap(GTK_LABEL(pLabel), TRUE);
-    // Arbitrary text from a failure, so it breaks inside a long path and can be selected into a bug report.
     gtk_label_set_wrap_mode(GTK_LABEL(pLabel), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_selectable(GTK_LABEL(pLabel), TRUE);
-    // Out of the focus chain, because a selectable label selects all of its text the moment it is
-    // focused -- the dialog would open with its own message highlighted. The mouse still selects it.
     gtk_widget_set_focusable(pLabel, FALSE);
     return pLabel;
 }
 
+GtkWidget *centredLabel(const std::string &markup, const char *pStyleClass) {
+    GtkWidget *pLabel = gtk_label_new(nullptr);
+    gtk_label_set_markup(GTK_LABEL(pLabel), markup.c_str());
+    gtk_label_set_justify(GTK_LABEL(pLabel), GTK_JUSTIFY_CENTER);
+    gtk_label_set_wrap(GTK_LABEL(pLabel), TRUE);
+    gtk_label_set_max_width_chars(GTK_LABEL(pLabel), 44);
+    if (pStyleClass != nullptr) gtk_widget_add_css_class(pLabel, pStyleClass);
+    return pLabel;
+}
+
+GtkWidget *answerButton(AdwDialog *pDialog, DialogButton &button) {
+    GtkWidget *pButton = gtk_button_new_with_label(button.label.c_str());
+    if (button.pStyleClass != nullptr) gtk_widget_add_css_class(pButton, button.pStyleClass);
+    gtk_widget_add_css_class(pButton, "tbx-btn-lg");
+    gtk_widget_set_hexpand(pButton, TRUE);
+    g_signal_connect_data(pButton, "clicked", G_CALLBACK(onPressed),
+                          new Press{pDialog, std::move(button.onPress)}, freePress,
+                          static_cast<GConnectFlags>(0));
+    return pButton;
+}
+
 } // namespace
+
+AdwDialog *buildChannelDialog(const std::string &current, const std::string &asked,
+                              std::vector<DialogButton> buttons) {
+    AdwDialog *pDialog = adw_dialog_new();
+
+    GtkWidget *pIcon = iconImage(kAssetSliders, kAssetSlidersLen, 18);
+    GtkWidget *pTile = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pTile, "tbx-dialog-icon");
+    gtk_widget_set_halign(pTile, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(pIcon, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand(pIcon, TRUE);
+    gtk_widget_set_vexpand(pIcon, TRUE);
+    gtk_box_append(GTK_BOX(pTile), pIcon);
+
+    char *pEscapedCurrent = g_markup_escape_text(current.c_str(), -1);
+    char *pEscapedAsked = g_markup_escape_text(asked.c_str(), -1);
+    const std::string body =
+        i18n::trf("Roblox is trying to change your channel from <b>{0}</b> to <b>{1}</b>.",
+                  {pEscapedCurrent, pEscapedAsked});
+    g_free(pEscapedCurrent);
+    g_free(pEscapedAsked);
+
+    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 9);
+    gtk_widget_set_margin_start(pText, 26);
+    gtk_widget_set_margin_end(pText, 26);
+    gtk_widget_set_margin_top(pText, 26);
+    gtk_box_append(GTK_BOX(pText), pTile);
+    gtk_widget_set_margin_bottom(pTile, 7);
+    gtk_box_append(GTK_BOX(pText), centredLabel(i18n::tr("Change Roblox channel?"), "tbx-dialog-title"));
+    gtk_box_append(GTK_BOX(pText), centredLabel(body, "tbx-dialog-body"));
+    gtk_box_append(GTK_BOX(pText),
+                   centredLabel(i18n::trf("To always allow or block channel changes, set it in <u>{0}</u>.",
+                                          {i18n::tr("Client")}),
+                                "tbx-dialog-note"));
+
+    GtkWidget *pActions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_set_homogeneous(GTK_BOX(pActions), TRUE);
+    gtk_widget_set_margin_start(pActions, 26);
+    gtk_widget_set_margin_end(pActions, 26);
+    gtk_widget_set_margin_top(pActions, 20);
+    gtk_widget_set_margin_bottom(pActions, 22);
+
+    GtkWidget *pDefault = nullptr;
+    for (DialogButton &button : buttons) {
+        GtkWidget *pButton = answerButton(pDialog, button);
+        gtk_box_append(GTK_BOX(pActions), pButton);
+        if (button.isDefault) pDefault = pButton;
+    }
+
+    GtkWidget *pOuter = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pOuter, "tbx-dialog");
+    gtk_box_append(GTK_BOX(pOuter), pText);
+    gtk_box_append(GTK_BOX(pOuter), pActions);
+
+    GtkWidget *pHandle = gtk_window_handle_new();
+    gtk_window_handle_set_child(GTK_WINDOW_HANDLE(pHandle), pOuter);
+
+    adw_dialog_set_title(pDialog, i18n::tr("Change Roblox channel?"));
+    adw_dialog_set_content_width(pDialog, 430);
+    adw_dialog_set_child(pDialog, pHandle);
+    if (pDefault != nullptr) {
+        adw_dialog_set_default_widget(pDialog, pDefault);
+        adw_dialog_set_focus(pDialog, pDefault);
+    }
+    return pDialog;
+}
 
 AdwDialog *buildDialog(const std::string &heading, const std::string &body, std::vector<DialogButton> buttons,
                         GtkWidget *pExtra) {
@@ -68,7 +153,6 @@ AdwDialog *buildDialog(const std::string &heading, const std::string &body, std:
         pImage = gtk_image_new_from_paintable(pLogo);
         g_object_unref(pLogo);
     } else {
-        // The desktop's own copy of the icon, so that a logo this machine cannot decode leaves the dialog looking like itself rather than with a hole beside the message.
         pImage = gtk_image_new_from_icon_name("tuxblox");
     }
     gtk_image_set_pixel_size(GTK_IMAGE(pImage), 72);
@@ -117,12 +201,10 @@ AdwDialog *buildDialog(const std::string &heading, const std::string &body, std:
     gtk_box_append(GTK_BOX(pOuter), pRow);
     gtk_box_append(GTK_BOX(pOuter), pActions);
 
-    // Presented without a parent this is a window with no title bar, so the whole surface becomes the drag handle; the buttons inside it still receive their clicks.
     GtkWidget *pHandle = gtk_window_handle_new();
     gtk_window_handle_set_child(GTK_WINDOW_HANDLE(pHandle), pOuter);
 
     adw_dialog_set_title(pDialog, heading.c_str());
-    // The installer's window width. Height is left at its natural size, so a long message grows the dialog instead of being cut off.
     adw_dialog_set_content_width(pDialog, 520);
     adw_dialog_set_child(pDialog, pHandle);
     GtkWidget *pDefault = pMarked != nullptr ? pMarked : pLast;

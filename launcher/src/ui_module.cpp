@@ -42,12 +42,12 @@ struct Module {
     void (*showError)(const char*, const char*) = nullptr;
     int (*showErrorAction)(const char*, const char*, const char*) = nullptr;
     void (*showErrorCopy)(const char*, const char*, const char*) = nullptr;
+    int (*showChannelChange)(const char*, const char*) = nullptr;
     int (*showRequested)(const char*, const char*, const char*, int, int, int, int*) = nullptr;
     char* (*scaleIcon)(const char*, unsigned long, int, unsigned long*) = nullptr;
     char* (*trimIcon)(const char*, unsigned long, unsigned long*) = nullptr;
 };
 
-// Beside its libraries, so the module's own RPATH finds them.
 std::string modulePath() {
     char self[4096];
     const ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
@@ -101,6 +101,7 @@ Module& moduleOnce() {
             bind(module.handle, "tuxblox_show_error_box", module.showError, error) &&
             bind(module.handle, "tuxblox_show_error_box_with_action", module.showErrorAction, error) &&
             bind(module.handle, "tuxblox_show_error_box_with_copy", module.showErrorCopy, error) &&
+            bind(module.handle, "tuxblox_show_channel_change_box", module.showChannelChange, error) &&
             bind(module.handle, "tuxblox_show_requested_box", module.showRequested, error) &&
             bind(module.handle, "tuxblox_scale_png_icon", module.scaleIcon, error) &&
             bind(module.handle, "tuxblox_trim_png_icon", module.trimIcon, error);
@@ -136,6 +137,12 @@ bool showErrorMessageBoxWithAction(const std::string& title, const std::string& 
     Module& m = moduleOnce();
     if (m.handle == nullptr) { complainOnce(m); return false; }
     return m.showErrorAction(title.c_str(), message.c_str(), actionLabel.c_str()) != 0;
+}
+
+bool showChannelChangeBox(const std::string& current, const std::string& asked) {
+    Module& m = moduleOnce();
+    if (m.handle == nullptr) { complainOnce(m); return false; }
+    return m.showChannelChange(current.c_str(), asked.c_str()) != 0;
 }
 
 void showErrorMessageBoxWithCopy(const std::string& title, const std::string& message,

@@ -46,6 +46,10 @@ extern "C" int tuxblox_show_error_box_with_action(const char* title, const char*
     return showErrorMessageBoxWithAction(title, message, actionLabel) ? 1 : 0;
 }
 
+extern "C" int tuxblox_show_channel_change_box(const char* current, const char* asked) {
+    return showChannelChangeBox(current, asked) ? 1 : 0;
+}
+
 extern "C" void tuxblox_show_error_box_with_copy(const char* title, const char* message,
                                                  const char* copyText) {
     showErrorMessageBoxWithCopy(title, message, copyText);
@@ -59,7 +63,7 @@ extern "C" int tuxblox_show_requested_box(const char* title, const char* message
     return static_cast<int>(outcome.how);
 }
 
-// The caller frees it: malloc is the only shared contract.
+// the caller frees it: malloc is the only shared contract.
 extern "C" char* tuxblox_scale_png_icon(const char* png, unsigned long length, int side,
                                         unsigned long* outLength) {
     const std::string scaled = scalePngTo(std::string(png, length), side);

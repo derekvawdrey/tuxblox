@@ -59,11 +59,7 @@ std::string resolveChannelChange(const std::string& installDir, LaunchTarget tar
     if (decision == ChannelChange::Allow) return uri;
 
     // settled either way, leaving no token that still says otherwise
-    if (decision == ChannelChange::Prompt &&
-        showErrorMessageBoxWithAction(i18n::tr("Roblox wants to change your channel"),
-                                      i18n::trf("Roblox is asking to move from {0} to {1}.",
-                                                {current, asked}),
-                                      i18n::trf("Switch to {0}", {asked}))) {
+    if (decision == ChannelChange::Prompt && showChannelChangeBox(current, asked)) {
         return withLaunchUriChannel(uri, asked);
     }
 

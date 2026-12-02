@@ -99,6 +99,7 @@ embedAsset(filter asset_filter.h kAssetFilter svg)
 embedAsset(close asset_close.h kAssetClose svg)
 embedAsset(chevron-up asset_chevron_up.h kAssetChevronUp svg)
 embedAsset(chevron-down asset_chevron_down.h kAssetChevronDown svg)
+embedAsset(sliders asset_sliders.h kAssetSliders svg)
 
 get_property(LAUNCHER_ASSET_HEADERS GLOBAL PROPERTY LAUNCHER_ASSET_HEADERS)
 

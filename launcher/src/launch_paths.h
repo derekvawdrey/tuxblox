@@ -24,7 +24,7 @@ namespace tuxblox {
 // Where the compatibility layer's entry point lives inside an install.
 std::string compatBinaryPath(const std::string& installDir);
 
-// If versions.json has an active pin for `target` AND that version's exe
+// If the prefix holds an active version for `target` AND that version's exe
 // still exists on disk, returns its full path. Otherwise returns an empty
 // string -- callers fall back to resolveOrBootstrapExePath's existing
 // lnk-resolution/official-installer-bootstrap path.

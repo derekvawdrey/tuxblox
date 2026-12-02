@@ -56,16 +56,6 @@
 
 namespace tuxblox {
 
-std::string sourceForMode(VersionSelectMode mode) {
-    switch (mode) {
-        case VersionSelectMode::Previous:   return "previous";
-        case VersionSelectMode::Next:       return "next";
-        case VersionSelectMode::ManualHash: return "manual";
-        case VersionSelectMode::Latest:     break;
-    }
-    return "latest";
-}
-
 namespace fs = std::filesystem;
 
 namespace {
@@ -84,18 +74,6 @@ const char* setupBaseUrl() {
 const char* setupBaseUrl() { return releasesBaseUrl().c_str(); }
 #endif
 
-// "%Y-%m-%dT%H:%M:%SZ" -- same strftime/gmtime_r pattern as
-// process_launcher.cpp's logTimestamp(), but UTC and ISO-8601 for
-// versions.json's InstalledVersion::installedAt.
-std::string isoNowUtc() {
-    std::time_t t = std::time(nullptr);
-    std::tm tmBuf{};
-    gmtime_r(&t, &tmBuf);
-    char buf[32];
-    std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tmBuf);
-    return buf;
-}
-
 } // namespace
 
 App::App(std::string installDir, std::string launcherExePath)
@@ -108,7 +86,7 @@ App::App(std::string installDir, std::string launcherExePath)
     // window exists before that potential stall. See Finding 5, 2026-07-28
     // final review.
     snapshot_.settings = loadSettings(installDir_);
-    // Prefix-first, not versions.json-first: a deleted or stale manifest
+    // Prefix-first: nothing but the prefix records what is installed
     // must not make an already-installed Roblox look uninstalled (the
     // Start tab would offer "Install & Launch" for something that's
     // sitting right there in the prefix).
@@ -468,18 +446,15 @@ void App::wipePrefixThreadMain() {
     }
 
     // Wiping runtime/ deletes every Roblox version directory it contained --
-    // reset versions.json (and the in-memory snapshot below) to match,
+    // reset the in-memory snapshot below to match,
     // otherwise the Versions tab / Start tab keep showing entries for
     // versions that no longer exist on disk (Finding 4a, 2026-08-16 final
     // review). Disk I/O outside the lock -- same convention as
     // updateSettings().
-    VersionsManifest emptyVersions{};
-    saveVersionsManifest(installDir_, emptyVersions);
-
     std::lock_guard<std::mutex> lock(mutex_);
     snapshot_.wipePrefix.inProgress = false;
     snapshot_.wipePrefix.errorMessage = error;
-    snapshot_.versions = emptyVersions;
+    snapshot_.versions = loadInstalledVersions(installDir_);
 }
 
 // Once per session: ended entries persist all run.
@@ -1119,8 +1094,6 @@ void App::versionInstallThreadMain(LaunchTarget target, VersionSelectMode mode, 
     channel = normalizeChannel(channel);
 
     std::string hash;
-    // How this build was picked, so the update check knows later whether it may replace it.
-    std::string source = sourceForMode(mode);
     // Where to look for its files. Only an unreleased build is served from more than one place.
     std::vector<std::string> channelsToTry{channel};
     try {
@@ -1153,7 +1126,6 @@ void App::versionInstallThreadMain(LaunchTarget target, VersionSelectMode mode, 
             if (standing == PendingBuild::SameAsLive) {
                 // Nothing is pending, so the newest there is, is the released one. Installing
                 // it is the honest outcome; refusing would be refusing a version that exists.
-                source = sourceForMode(VersionSelectMode::Latest);
                 channel = released;
             }
             if (standing == PendingBuild::OlderThanLive) {
@@ -1473,81 +1445,23 @@ void App::versionInstallThreadMain(LaunchTarget target, VersionSelectMode mode, 
         }
     }
 
-    // Re-loaded from disk immediately before mutating/saving, rather than
-    // mutating the in-memory snapshot_.versions copy directly (Finding 5,
-    // 2026-08-16 final review): a detached --watch-launch process can run
-    // registerBootstrappedVersion() concurrently and write versions.json
-    // independently (it deliberately doesn't take this process's lock --
-    // see main.cpp), so saving a possibly-stale in-memory copy can silently
-    // clobber what that process just wrote. This narrows the race window to
-    // "load-then-save" instead of "constructor-load-then-save-anytime-later".
-    VersionsManifest fresh = loadInstalledVersions(installDir_);
-    {
-        AppVersions& av = appVersionsFor(fresh, target);
-        // loadInstalledVersions() already picked this version up off the
-        // prefix (it was extracted above), so record the metadata on that
-        // entry instead of appending a duplicate.
-        auto it = std::find_if(av.installed.begin(), av.installed.end(),
-                                [&](const InstalledVersion& v) { return v.hash == hash; });
-        if (it == av.installed.end()) {
-            av.installed.push_back({hash, channel, isoNowUtc(), "", source});
-        } else {
-            it->channel = channel;
-            it->installedAt = isoNowUtc();
-            it->source = source;
-        }
-        // Choosing Latest is how somebody stops following a build they picked earlier, so it
-        // takes the pin. Without this the only way back is three steps through Settings, and
-        // two of them are disabled while the update check is on.
-        if (av.activeHash.empty() || mode == VersionSelectMode::Latest) av.activeHash = hash;
-    }
-    saveVersionsManifest(installDir_, fresh);
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        snapshot_.versions = fresh; // so the UI reflects the merged-on-disk result
+        snapshot_.versions = loadInstalledVersions(installDir_);
     }
     report({VersionInstallPhase::Done, 1.0, "", target});
-}
-
-void App::requestSetActiveVersion(LaunchTarget target, const std::string& hash) {
-    // Re-loaded from disk rather than mutated from the in-memory snapshot_
-    // copy -- see versionInstallThreadMain's matching comment (Finding 5,
-    // 2026-08-16 final review).
-    VersionsManifest fresh = loadInstalledVersions(installDir_);
-    AppVersions& av = appVersionsFor(fresh, target);
-    bool installed = std::any_of(av.installed.begin(), av.installed.end(),
-                                  [&](const InstalledVersion& v) { return v.hash == hash; });
-    if (!installed) return;
-    av.activeHash = hash;
-    saveVersionsManifest(installDir_, fresh);
-    std::lock_guard<std::mutex> lock(mutex_);
-    snapshot_.versions = fresh;
 }
 
 void App::requestDeleteVersion(LaunchTarget target, const std::string& hash) {
     // Re-loaded from disk rather than mutated from the in-memory snapshot_
     // copy -- see versionInstallThreadMain's matching comment (Finding 5,
     // 2026-08-16 final review).
-    VersionsManifest fresh = loadInstalledVersions(installDir_);
-    AppVersions& av = appVersionsFor(fresh, target);
-    auto it = std::find_if(av.installed.begin(), av.installed.end(),
-                            [&](const InstalledVersion& v) { return v.hash == hash; });
-    if (it == av.installed.end()) return;
-    av.installed.erase(it);
-    // The version in use can be deleted like any other. Dropping the pin
-    // lets the reconcile below choose the newest of whatever is left, or
-    // leave nothing pinned when this was the last one -- in which case the
-    // next launch installs Roblox again.
-    if (hash == av.activeHash) av.activeHash.clear();
-
     const std::string versionDir = prefixVersionsDir(installDir_) + "/" + hash;
     std::error_code ec;
     fs::remove_all(versionDir, ec); // best-effort
 
-    reconcileWithPrefix(installDir_, fresh);
-    saveVersionsManifest(installDir_, fresh);
     std::lock_guard<std::mutex> lock(mutex_);
-    snapshot_.versions = fresh;
+    snapshot_.versions = loadInstalledVersions(installDir_);
 }
 
 } // namespace tuxblox

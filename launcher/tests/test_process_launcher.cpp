@@ -290,7 +290,7 @@ int main() {
         fs::remove(logPath);
     }
 
-    // resolveActiveVersionExePath(): no versions.json -> empty (nothing pinned).
+    // Nothing installed at all means no path.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin";
@@ -300,24 +300,17 @@ int main() {
         fs::remove_all(dir);
     }
 
-    // resolveActiveVersionExePath(): active hash set but the exe file
-    // doesn't actually exist on disk -> empty (never point at a
-    // nonexistent path; the caller falls back to the existing
-    // lnk/bootstrap path instead of failing outright).
+    // Nothing installed means no path at all, and the caller falls back to the bootstrap.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin2";
         fs::remove_all(dir);
         fs::create_directories(dir);
-        VersionsManifest m;
-        m.player.activeHash = "version-doesnotexist";
-        saveVersionsManifest(dir.string(), m);
         assert(resolveActiveVersionExePath(LaunchTarget::Player, dir.string()).empty());
         fs::remove_all(dir);
     }
 
-    // resolveActiveVersionExePath(): active hash set AND the exe exists ->
-    // returns that exact path.
+    // One version in the prefix is the active one, with no record anywhere saying so.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin3";
@@ -327,10 +320,6 @@ int main() {
         std::ofstream exeStub(versionDir / "RobloxPlayerBeta.exe");
         exeStub << "stub";
         exeStub.close();
-
-        VersionsManifest m;
-        m.player.activeHash = "version-abc123";
-        saveVersionsManifest(dir.string(), m);
 
         std::string resolved = resolveActiveVersionExePath(LaunchTarget::Player, dir.string());
         assert(resolved == (versionDir / "RobloxPlayerBeta.exe").string());

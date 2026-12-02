@@ -28,7 +28,7 @@
 #include "roblox_autoupdate.h"
 #include "server_region.h"
 #include "ui_adw/message_box.h"
-#include "versions_manifest.h"
+#include "roblox_registry.h"
 #include "wine_shortcut_export.h"
 #include <cstdio>
 #include "settings.h"
@@ -42,18 +42,9 @@ namespace tuxblox {
 
 namespace {
 
-std::string activeChannel(const std::string& installDir, LaunchTarget target) {
-    const VersionsManifest manifest = loadInstalledVersions(installDir);
-    const AppVersions& versions = target == LaunchTarget::Player ? manifest.player : manifest.studio;
-    for (const InstalledVersion& installed : versions.installed) {
-        if (installed.hash == versions.activeHash) return installed.channel;
-    }
-    return std::string();
-}
-
 std::string resolveChannelChange(const std::string& installDir, LaunchTarget target,
                                  const Settings& settings, const std::string& uri) {
-    const std::string current = activeChannel(installDir, target);
+    const std::string current = robloxRecordedChannel(installDir, target);
     const std::string asked = requestedChannelChange(uri, current);
     const ChannelChange decision = channelChangeDecision(settings.robloxChannelChange, asked, current);
     if (decision == ChannelChange::Allow) return uri;

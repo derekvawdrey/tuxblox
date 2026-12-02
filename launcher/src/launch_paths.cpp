@@ -50,9 +50,6 @@ std::vector<std::string> launchEnvVars(const std::string& installDir, LaunchTarg
 }
 
 std::string resolveActiveVersionExePath(LaunchTarget target, const std::string& installDir) {
-    // loadInstalledVersions, not loadVersionsManifest: with the manifest
-    // missing this still finds what's installed in the prefix instead of
-    // falling through to a pointless official-installer download.
     VersionsManifest manifest = loadInstalledVersions(installDir);
     const AppVersions& av = appVersionsFor(manifest, target);
     if (av.activeHash.empty()) return "";

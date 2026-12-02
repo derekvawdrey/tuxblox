@@ -45,6 +45,10 @@ add_executable(test_lnk_resolver test_lnk_resolver.cpp)
 target_link_libraries(test_lnk_resolver PRIVATE launcher_core)
 add_test(NAME lnk_resolver COMMAND test_lnk_resolver)
 
+add_executable(test_roblox_registry test_roblox_registry.cpp)
+target_link_libraries(test_roblox_registry PRIVATE launcher_core)
+add_test(NAME roblox_registry COMMAND test_roblox_registry)
+
 add_executable(test_process_launcher test_process_launcher.cpp)
 target_link_libraries(test_process_launcher PRIVATE launcher_core)
 add_test(NAME process_launcher COMMAND test_process_launcher)

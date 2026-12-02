@@ -86,17 +86,21 @@ int main() {
     assert(waitForVersionCount(app, 1));
     printf("  after an outside removal: 1 version\n");
 
-    // Once a version is recorded as chosen, a third install must not move it.
+    // Roblox's own record outranks the newest directory, and the launcher follows it without
+    // being told: the file is written from outside this process, exactly as its installer does.
     {
-        tuxblox::VersionsManifest chosen = tuxblox::loadInstalledVersions(installDir.string());
-        chosen.studio.activeHash = "version-first";
-        tuxblox::saveVersionsManifest(installDir.string(), chosen);
+        fs::create_directories(installDir / "runtime" / "pfx");
+        std::ofstream reg(installDir / "runtime" / "pfx" / "user.reg");
+        reg << "WINE REGISTRY Version 2\n\n"
+            << "[Software\\\\ROBLOX Corporation\\\\Environments\\\\roblox-studio] 1794745963\n"
+            << "\"version\"=\"version-first\"\n";
+        reg.close();
 
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         installVersion(installDir, "version-third");
         assert(waitForVersionCount(app, 2));
         assert(app.snapshot().versions.studio.activeHash == "version-first");
-        printf("  a recorded choice survives a later outside install\n");
+        printf("  the launcher followed Roblox's own record over the newer directory\n");
     }
 
     fs::remove_all(work);

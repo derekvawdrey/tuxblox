@@ -477,7 +477,7 @@ void ensureDesktopIntegration(const std::string& launcherExePath, const std::str
         exportPrefixShortcuts(installDir, launcherExePath);
 
         if (!std::getenv("TUXBLOX_SKIP_XDG_MIME")) { // escape hatch for sandboxed test/CI runs
-            // Read off the virtual drive rather than versions.json, so a stale file cannot make an installed Roblox look missing.
+            // Read off the virtual drive, the only record of what is installed.
             const VersionsManifest versions = loadInstalledVersions(installDir);
             const std::vector<std::string> wanted =
                 schemesToClaim(!versions.player.installed.empty(), !versions.studio.installed.empty());

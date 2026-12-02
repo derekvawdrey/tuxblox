@@ -86,3 +86,6 @@
 	path = shared/fs/zlib
 	url = https://github.com/madler/zlib.git
 	shallow = true
+[submodule "compat/submodules/nv-codec-headers"]
+	path = compat/submodules/nv-codec-headers
+	url = https://github.com/FFmpeg/nv-codec-headers

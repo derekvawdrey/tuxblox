@@ -44,13 +44,29 @@ function(embedAssetFile input headerName symbol name extension)
     set_property(GLOBAL APPEND PROPERTY LAUNCHER_ASSET_TABLE "${name}|${headerName}|${symbol}|${extension}")
 endfunction()
 
+# A file embedded for its bytes rather than as an icon, so it stays out of the table the icon guard walks.
+function(embedPlainFile input headerName symbol name)
+    set(output "${GENERATED_DIR}/${headerName}")
+    add_custom_command(
+        OUTPUT ${output}
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${input} -DOUTPUT=${output} -DSYMBOL=${symbol}
+                -P ${CMAKE_SOURCE_DIR}/cmake/BinToHeader.cmake
+        DEPENDS ${input}
+        COMMENT "Embedding ${name}"
+        VERBATIM
+    )
+    set_property(GLOBAL APPEND PROPERTY LAUNCHER_ASSET_HEADERS ${output})
+endfunction()
+
+embedPlainFile("${CMAKE_SOURCE_DIR}/../assets/css/theme-tokens.css" asset_theme_tokens.h kAssetThemeTokens theme-tokens)
+
 function(embedAsset name headerName symbol)
     # Defaults to png so anything that must stay a bitmap needs nothing said about it
     set(extension "png")
     if(ARGC GREATER 3)
         set(extension "${ARGV3}")
     endif()
-    embedAssetFile("${TUXBLOX_ASSETS}/${name}.${extension}" "${headerName}" "${symbol}" "${name}" "${extension}")
+    embedAssetFile("${TUXBLOX_ASSETS}/images/${name}.${extension}" "${headerName}" "${symbol}" "${name}" "${extension}")
 endfunction()
 
 embedAsset(home asset_home.h kAssetHome svg)
@@ -65,7 +81,7 @@ embedAsset(scale asset_scale.h kAssetScale svg)
 embedAsset(download asset_download.h kAssetDownload svg)
 embedAsset(play asset_play.h kAssetPlay svg)
 embedAsset(stop asset_stop.h kAssetStop svg)
-# Rendered from assets/tuxblox.svg by `make assets` rather than checked in, so the one SVG is the
+# Rendered from assets/images/tuxblox.svg by `make assets` rather than checked in, so the one SVG is the
 # only copy of the artwork. GTK is handed this as a pixbuf, so it has to be a raster.
 embedAssetFile("${TUXBLOX_ASSETS_BUILD}/tuxblox/256x256.png" asset_tuxblox_icon.h kAssetTuxbloxIcon tuxblox-icon png)
 embedAsset(fastflags asset_fastflags.h kAssetFastflags svg)

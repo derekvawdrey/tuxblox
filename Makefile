@@ -130,7 +130,7 @@ TUXBLOX_ICONS := $(foreach s,$(ASSET_SIZES),$(ASSETS_DIR)/tuxblox/$(s)x$(s).png)
 
 assets: $(TUXBLOX_ICONS)
 
-$(TUXBLOX_ICONS): $(ASSETS_DIR)/tuxblox/%.png: assets/tuxblox.svg
+$(TUXBLOX_ICONS): $(ASSETS_DIR)/tuxblox/%.png: assets/images/tuxblox.svg
 	@command -v rsvg-convert >/dev/null 2>&1 || { \
 	    printf '!! rsvg-convert not found, so the icons cannot be rendered. Install librsvg.\n' >&2; exit 1; }
 	@mkdir -p $(@D)
@@ -558,7 +558,7 @@ buildFonts() {
     mkdir -p "$$Prefix/fonts"
     find "$$Prefix/fonts" -maxdepth 1 -name '*.ttf' -delete
     cp -f /src/ui/fonts/*.ttf "$$Prefix/fonts/"
-    for face in Inter-Regular AdwaitaMono-Regular; do
+    for face in Inter-Regular AdwaitaMono-Regular JetBrainsMono-Regular; do
         if [ ! -f "$$Prefix/fonts/$$face.ttf" ]; then
             printf 'ERROR: %s.ttf is missing from ui/fonts\n' "$$face" >&2
             exit 1
@@ -1308,7 +1308,7 @@ help:
 	@echo "make studio-mcp      the Studio MCP gateway only"
 	@echo "make appimage        the installer as an AppImage"
 	@echo "make flatpak         the whole of TuxBlox as a Flatpak"
-	@echo "make assets          render assets/tuxblox.svg into build/assets/ (needs librsvg)"
+	@echo "make assets          render assets/images/tuxblox.svg into build/assets/ (needs librsvg)"
 	@echo "make compat          the compatibility layer only"
 	@echo "make webkitgtk       build the webview bundle (hours on a first run)"
 	@echo "make webkitgtk-host  just the webview host helper, into an existing layer"

@@ -36,6 +36,8 @@ CARGO_DIR ?= $(HOME)/.cargo-tuxblox
 BUILD := $(ROOT)/build
 ART := $(BUILD)/.artifacts
 PROTON := $(ART)/proton
+UI_SUBMODULES := $(shell ls -d $(ROOT)/shared/ui/submodules/*/ 2>/dev/null | head -1)
+UI_REVS := $(shell git -C $(ROOT) ls-files --stage shared/ui/submodules 2>/dev/null | awk '{n=split($$4,p,"/"); print p[n]"="substr($$2,1,12)}' | tr '\n' ' ')
 UI_DIST := $(ROOT)/shared/ui/dist
 
 NATIVE := $(BUILD)/native
@@ -318,13 +320,12 @@ $(LIBS): $(wildcard shared/tools/libs-*.sh) | $(PODMAN)
 define UI_BUILD
 set -euo pipefail
 
-source /src/ui/versions.env
 
 Prefix=/opt/tuxblox-ui
 LibDir="$$Prefix/lib/x86_64-linux-gnu"
 Markers="$$Prefix/.done"
 JOBS="$${JOBS:-$$(nproc)}"
-SourcesDir="$${TUXBLOX_SOURCES_DIR:-/sources}"
+SourcesDir="$${TUXBLOX_SOURCES_DIR:-/submodules}"
 mkdir -p "$$Prefix" "$$Markers" /build
 
 export PKG_CONFIG_PATH="$$LibDir/pkgconfig:$$Prefix/lib/pkgconfig:$$Prefix/share/pkgconfig"
@@ -352,17 +353,31 @@ applyPatches() {
     fi
 }
 
-extractSource() {
-    local archive="$$1" destDir="$$2"
-    local path="$$SourcesDir/$$archive"
-    if [ ! -f "$$path" ]; then
-        printf 'ERROR: missing source archive: %s\n' "$$archive" >&2
-        printf '       run shared/ui/fetch-sources.sh to fill %s\n' "$$SourcesDir" >&2
+copySource() {
+    local name="$$1" destDir="$$2" sub="$${3:-}"
+    local path="$$SourcesDir/$$name"
+    [ -n "$$sub" ] && path="$$path/$$sub"
+    if [ -z "$$(ls -A "$$path" 2>/dev/null)" ]; then
+        printf 'ERROR: submodule %s is empty\n' "$$name" >&2
+        printf '       run: git submodule update --init shared/ui/submodules/%s\n' "$$name" >&2
         return 1
     fi
     rm -rf "$$destDir"
     mkdir -p "$$destDir"
-    tar -xf "$$path" -C "$$destDir" --strip-components=1
+    cp -a "$$path/." "$$destDir/"
+}
+
+bootstrapAutotools() {
+    local dir="$$1"
+    cd "$$dir"
+    [ -f configure ] && return 0
+    if [ -x ./autogen.sh ]; then NOCONFIGURE=1 ./autogen.sh
+    elif [ -x ./buildconf.sh ]; then ./buildconf.sh
+    elif [ -f configure.ac ] || [ -f configure.in ]; then autoreconf -fi
+    else
+        printf 'ERROR: %s carries no way to generate configure\n' "$$dir" >&2
+        return 1
+    fi
 }
 
 mesonBuild() {
@@ -370,6 +385,14 @@ mesonBuild() {
     shift
     meson setup "/build/$$name/_b" "/build/$$name" --prefix="$$Prefix" "$$@"
     ninja -C "/build/$$name/_b" -j"$$JOBS" install
+}
+
+revOf() {
+    local want="$$1" pair=""
+    for pair in $$UI_REVS; do
+        case "$$pair" in "$$want="*) printf '%s' "$${pair#*=}"; return 0 ;; esac
+    done
+    printf 'unpinned'
 }
 
 runStep() {
@@ -384,7 +407,7 @@ runStep() {
 }
 
 buildZlib() {
-    extractSource "zlib-$${ZLIB_VERSION}.tar.gz" /build/zlib
+    copySource zlib /build/zlib
     cd /build/zlib
     ./configure --prefix="$$Prefix" --libdir="$$LibDir"
     make -j"$$JOBS"
@@ -394,7 +417,7 @@ buildZlib() {
 }
 
 buildPcre2() {
-    extractSource "pcre2-$${PCRE2_VERSION}.tar.bz2" /build/pcre2
+    copySource pcre2 /build/pcre2
     cd /build/pcre2
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static \
         --enable-pcre2-8 --disable-pcre2-16 --disable-pcre2-32 --enable-unicode
@@ -404,7 +427,8 @@ buildPcre2() {
 }
 
 buildExpat() {
-    extractSource "expat-$${EXPAT_VERSION}.tar.xz" /build/expat
+    copySource expat /build/expat expat
+    bootstrapAutotools /build/expat
     cd /build/expat
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static --without-docbook --without-examples --without-tests
     make -j"$$JOBS"
@@ -413,7 +437,7 @@ buildExpat() {
 }
 
 buildLibpng() {
-    extractSource "libpng-$${LIBPNG_VERSION}.tar.xz" /build/libpng
+    copySource libpng /build/libpng
     cd /build/libpng
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static
     make -j"$$JOBS"
@@ -423,7 +447,8 @@ buildLibpng() {
 }
 
 buildLibffi() {
-    extractSource "libffi-$${LIBFFI_VERSION}.tar.gz" /build/libffi
+    copySource libffi /build/libffi
+    bootstrapAutotools /build/libffi
     cd /build/libffi
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static --disable-docs
     make -j"$$JOBS"
@@ -435,18 +460,19 @@ buildLibffi() {
 }
 
 buildGlib() {
-    extractSource "glib-$${GLIB_VERSION}.tar.xz" /build/glib
+    copySource glib /build/glib
     mesonBuild glib -Dtests=false -Dselinux=disabled -Dlibmount=disabled
 }
 
 buildZstd() {
-    extractSource "zstd-$${ZSTD_VERSION}.tar.gz" /build/zstd
+    copySource zstd /build/zstd
     make -C /build/zstd/lib -j"$$JOBS" install PREFIX="$$Prefix" libdir="$$LibDir"
     make -C /build/zstd/programs -j"$$JOBS" install PREFIX="$$Prefix"
 }
 
 buildLibtiff() {
-    extractSource "tiff-$${TIFF_VERSION}.tar.gz" /build/libtiff
+    copySource libtiff /build/libtiff
+    bootstrapAutotools /build/libtiff
     cd /build/libtiff
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static --disable-jpeg --disable-old-jpeg --disable-jbig \
         --disable-lerc --disable-lzma --disable-zstd --disable-webp --disable-libdeflate --disable-cxx \
@@ -457,19 +483,19 @@ buildLibtiff() {
 }
 
 buildLibjpeg() {
-    extractSource "libjpeg-turbo-$${JPEG_TURBO_VERSION}.tar.gz" /build/libjpeg
+    copySource libjpeg-turbo /build/libjpeg
     cmake -S /build/libjpeg -B /build/libjpeg/_b -G Ninja -DCMAKE_INSTALL_PREFIX="$$Prefix" -DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu \
         -DCMAKE_BUILD_TYPE=Release -DENABLE_STATIC=OFF -DWITH_TURBOJPEG=OFF -DWITH_JAVA=OFF
     ninja -C /build/libjpeg/_b -j"$$JOBS" install
 }
 
 buildPixman() {
-    extractSource "pixman-$${PIXMAN_VERSION}.tar.gz" /build/pixman
+    copySource pixman /build/pixman
     mesonBuild pixman -Dtests=disabled -Ddemos=disabled -Dgtk=disabled -Dlibpng=disabled
 }
 
 buildFribidi() {
-    extractSource "fribidi-$${FRIBIDI_VERSION}.tar.xz" /build/fribidi
+    copySource fribidi /build/fribidi
     mesonBuild fribidi -Ddocs=false -Dbin=false -Dtests=false
 }
 
@@ -477,60 +503,61 @@ buildFreetype() {
     local harfbuzz="disabled"
     [ "$$1" = "freetype-pass2" ] && harfbuzz="enabled"
     if [ ! -e /build/freetype/meson.build ]; then
-        extractSource "freetype-$${FREETYPE_VERSION}.tar.xz" /build/freetype
+        copySource freetype /build/freetype
     fi
     rm -rf /build/freetype/_b
     mesonBuild freetype -Dharfbuzz="$$harfbuzz" -Dbrotli=disabled -Dpng=enabled -Dzlib=system -Dbzip2=disabled
 }
 
 buildCairo() {
-    extractSource "cairo-$${CAIRO_VERSION}.tar.xz" /build/cairo
+    copySource cairo /build/cairo
     mesonBuild cairo -Dtests=disabled
 }
 
 buildHarfbuzz() {
-    extractSource "harfbuzz-$${HARFBUZZ_VERSION}.tar.xz" /build/harfbuzz
+    copySource harfbuzz /build/harfbuzz
     mesonBuild harfbuzz -Dicu=disabled -Dutilities=disabled -Dtests=disabled -Ddocs=disabled -Dintrospection=disabled
 }
 
 buildPango() {
-    extractSource "pango-$${PANGO_VERSION}.tar.xz" /build/pango
+    copySource pango /build/pango
     mesonBuild pango -Dintrospection=disabled -Dbuild-testsuite=false -Dbuild-examples=false -Dlibthai=disabled -Dxft=disabled
 }
 
 buildGdkPixbuf() {
-    extractSource "gdk-pixbuf-$${GDK_PIXBUF_VERSION}.tar.xz" /build/gdkpixbuf
+    copySource gdk-pixbuf /build/gdkpixbuf
     mesonBuild gdkpixbuf -Dbuiltin_loaders=png,jpeg -Dtiff=disabled -Dgif=disabled \
         -Dtests=false -Dman=false -Dintrospection=disabled -Dinstalled_tests=false
 }
 
 buildGraphene() {
-    extractSource "graphene-$${GRAPHENE_VERSION}.tar.gz" /build/graphene
+    copySource graphene /build/graphene
     mesonBuild graphene -Dtests=false -Dinstalled_tests=false -Dintrospection=disabled -Dgtk_doc=false
 }
 
 buildLibepoxy() {
-    extractSource "libepoxy-$${EPOXY_VERSION}.tar.gz" /build/libepoxy
+    copySource libepoxy /build/libepoxy
     mesonBuild libepoxy -Dtests=false -Ddocs=false
 }
 
 buildLibxkbcommon() {
-    extractSource "libxkbcommon-$${XKBCOMMON_VERSION}.tar.xz" /build/libxkbcommon
+    copySource libxkbcommon /build/libxkbcommon
     mesonBuild libxkbcommon -Denable-docs=false -Denable-tools=false -Denable-x11=false -Denable-wayland=false
 }
 
 buildWayland() {
-    extractSource "wayland-$${WAYLAND_VERSION}.tar.xz" /build/wayland
+    copySource wayland /build/wayland
     mesonBuild wayland -Ddocumentation=false -Dtests=false -Ddtd_validation=false
 }
 
 buildWaylandprotocols() {
-    extractSource "wayland-protocols-$${WAYLAND_PROTOCOLS_VERSION}.tar.xz" /build/wayland-protocols
+    copySource wayland-protocols /build/wayland-protocols
     mesonBuild wayland-protocols -Dtests=false
 }
 
 buildLibxml2() {
-    extractSource "libxml2-$${LIBXML2_VERSION}.tar.xz" /build/libxml2
+    copySource libxml2 /build/libxml2
+    bootstrapAutotools /build/libxml2
     cd /build/libxml2
     ./configure --prefix="$$Prefix" --libdir="$$LibDir" --disable-static --without-python --without-lzma --without-zlib --without-http --without-modules --without-readline
     make -j"$$JOBS"
@@ -538,7 +565,7 @@ buildLibxml2() {
     cd /build
 }
 buildGtk4() {
-    extractSource "gtk-$${GTK4_VERSION}.tar.xz" /build/gtk4
+    copySource gtk /build/gtk4
     applyPatches gtk4 /build/gtk4
     mesonBuild gtk4 -Dx11-backend=true -Dwayland-backend=true -Dvulkan=disabled \
         -Dmedia-gstreamer=disabled -Dbuild-tests=false -Dbuild-demos=false \
@@ -567,30 +594,30 @@ buildFonts() {
 }
 
 
-runStep zlib "$$ZLIB_VERSION" buildZlib
-runStep pcre2 "$$PCRE2_VERSION" buildPcre2
-runStep expat "$$EXPAT_VERSION" buildExpat
-runStep libpng "$$LIBPNG_VERSION" buildLibpng
-runStep libffi "$$LIBFFI_VERSION" buildLibffi
-runStep glib "$$GLIB_VERSION" buildGlib
-runStep zstd "$$ZSTD_VERSION" buildZstd
-runStep libtiff "$$TIFF_VERSION" buildLibtiff
-runStep libjpeg "$$JPEG_TURBO_VERSION" buildLibjpeg
-runStep pixman "$$PIXMAN_VERSION" buildPixman
-runStep fribidi "$$FRIBIDI_VERSION" buildFribidi
-runStep freetype-pass1 "$$FREETYPE_VERSION" buildFreetype
-runStep harfbuzz "$$HARFBUZZ_VERSION" buildHarfbuzz
-runStep freetype-pass2 "$$FREETYPE_VERSION" buildFreetype
-runStep cairo "$$CAIRO_VERSION" buildCairo
-runStep pango "$$PANGO_VERSION" buildPango
-runStep gdk-pixbuf "$$GDK_PIXBUF_VERSION" buildGdkPixbuf
-runStep graphene "$$GRAPHENE_VERSION" buildGraphene
-runStep libepoxy "$$EPOXY_VERSION" buildLibepoxy
-runStep libxkbcommon "$$XKBCOMMON_VERSION" buildLibxkbcommon
-runStep wayland "$$WAYLAND_VERSION" buildWayland
-runStep wayland-protocols "$$WAYLAND_PROTOCOLS_VERSION" buildWaylandprotocols
-runStep libxml2 "$$LIBXML2_VERSION" buildLibxml2
-runStep gtk4 "$$GTK4_VERSION" buildGtk4
+runStep zlib "$$(revOf zlib)" buildZlib
+runStep pcre2 "$$(revOf pcre2)" buildPcre2
+runStep expat "$$(revOf expat)" buildExpat
+runStep libpng "$$(revOf libpng)" buildLibpng
+runStep libffi "$$(revOf libffi)" buildLibffi
+runStep glib "$$(revOf glib)" buildGlib
+runStep zstd "$$(revOf zstd)" buildZstd
+runStep libtiff "$$(revOf libtiff)" buildLibtiff
+runStep libjpeg "$$(revOf libjpeg-turbo)" buildLibjpeg
+runStep pixman "$$(revOf pixman)" buildPixman
+runStep fribidi "$$(revOf fribidi)" buildFribidi
+runStep freetype-pass1 "$$(revOf freetype)" buildFreetype
+runStep harfbuzz "$$(revOf harfbuzz)" buildHarfbuzz
+runStep freetype-pass2 "$$(revOf freetype)" buildFreetype
+runStep cairo "$$(revOf cairo)" buildCairo
+runStep pango "$$(revOf pango)" buildPango
+runStep gdk-pixbuf "$$(revOf gdk-pixbuf)" buildGdkPixbuf
+runStep graphene "$$(revOf graphene)" buildGraphene
+runStep libepoxy "$$(revOf libepoxy)" buildLibepoxy
+runStep libxkbcommon "$$(revOf libxkbcommon)" buildLibxkbcommon
+runStep wayland "$$(revOf wayland)" buildWayland
+runStep wayland-protocols "$$(revOf wayland-protocols)" buildWaylandprotocols
+runStep libxml2 "$$(revOf libxml2)" buildLibxml2
+runStep gtk4 "$$(revOf gtk)" buildGtk4
 case "$${LIBADWAITA_SOURCE:?the Makefile passes the submodule commit}" in
     *-dirty) rm -f "$$Markers"/libadwaita-* ;;
     *) [ -e "$$Markers/libadwaita-$$LIBADWAITA_SOURCE" ] || rm -f "$$Markers"/libadwaita-* ;;
@@ -693,7 +720,6 @@ export UI_BUILD
 define UI_PACKAGE
 set -euo pipefail
 
-source /src/ui/versions.env
 
 Prefix=/opt/tuxblox-ui
 LibRel=lib/x86_64-linux-gnu
@@ -878,15 +904,14 @@ writeDevTree
 endef
 export UI_PACKAGE
 
-$(UI): shared/ui/versions.env shared/ui/sources.list Makefile | $(PODMAN)
+$(UI): $(UI_SUBMODULES) Makefile | $(PODMAN)
 	@if [ ! -e $(LIBADWAITA_DIR)/meson.build ]; then \
 	    echo "shared/ui/libadwaita is empty. Run: git submodule update --init shared/ui/libadwaita" >&2; \
 	    exit 1; \
 	fi
-	$(ROOT)/shared/ui/fetch-sources.sh
 	@mkdir -p $(UI_DIST)/prefix $(UI_DIST)/work $(UI_DIST)/out $(CCACHE_DIR)
 	printf '%s' "$$UI_BUILD" | podman run -i --rm --userns=keep-id --network=none \
-	    -v $(ROOT)/shared:/src:ro -v $(ROOT)/shared/ui/sources:/sources:ro \
+	    -v $(ROOT)/shared:/src:ro -v $(ROOT)/shared/ui/submodules:/submodules:ro \
 	    -v $(UI_DIST)/prefix:/opt/tuxblox-ui -v $(UI_DIST)/work:/build \
 	    -e JOBS="$(JOBS)" -e LIBADWAITA_SOURCE="$(LIBADWAITA_SHORT)" \
 	    -e FONTS_SOURCE="$(FONTS_SOURCE)" \

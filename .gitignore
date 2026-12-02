@@ -42,7 +42,6 @@ AGENTS.local.md
 compat/webkitgtk/bundle/out/
 logs/
 shared/ui/dist/
-shared/ui/sources/
 compat/webkitgtk/bundle/sources/
 compat/webkitgtk/prebuilt/
 compat/webkitgtk/wpe/sources/

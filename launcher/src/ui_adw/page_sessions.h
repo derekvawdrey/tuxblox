@@ -44,7 +44,10 @@ private:
 
     GtkWidget *buildList();
     GtkWidget *buildLogPane();
-    GtkWidget *buildControls();
+    GtkWidget *buildDetailHeader();
+    GtkWidget *buildStatCards();
+    GtkWidget *buildMemoryCard();
+    GtkWidget *buildActions();
     GtkWidget *buildFindBar();
     GtkWidget *toggleButton(Toggle &toggle, const char *pLabel, bool on);
     GtkWidget *buildFilterButton();
@@ -74,7 +77,6 @@ private:
     void scrollToTail();
     void refreshHeader(const AppSnapshot &snap);
 
-    static void onSearchChanged(GtkEditable *pEditable, gpointer data);
     static void onRowActivated(GtkListBox *pList, GtkListBoxRow *pRow, gpointer data);
     static void onToggle(GtkButton *pButton, gpointer data);
     static void onFilterToggled(GtkCheckButton *pCheck, gpointer data);
@@ -93,7 +95,6 @@ private:
     App &app_;
     GtkWidget *pRoot_ = nullptr;
 
-    GtkWidget *pSearch_ = nullptr;
     GtkWidget *pListBox_ = nullptr;
     GtkWidget *pEmpty_ = nullptr;
     std::vector<GtkWidget *> rows_;
@@ -102,6 +103,13 @@ private:
     std::string renderedEmpty_;
 
     GtkLabel *pName_ = nullptr;
+    GtkLabel *pStatUptime_ = nullptr;
+    GtkLabel *pStatMemory_ = nullptr;
+    GtkLabel *pStatCpu_ = nullptr;
+    GtkLabel *pPeak_ = nullptr;
+    GtkWidget *pChart_ = nullptr;
+    std::vector<double> chartSamples_;
+    static void drawChart(GtkDrawingArea *pArea, cairo_t *pCairo, int width, int height, gpointer data);
     GtkLabel *pState_ = nullptr;
     GtkLabel *pMeta_ = nullptr;
     GtkLabel *pSources_ = nullptr;

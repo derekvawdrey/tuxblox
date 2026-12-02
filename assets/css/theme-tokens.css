@@ -53,8 +53,8 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-rail-divider { background-color: @tbx_rail_divider; min-height: 1px; }
 .tbx-badge { background-color: @tbx_green_solid; color: @tbx_text; border-radius: 99px; font-size: 10px; font-weight: 600; padding: 0 5px; }
 
-.tbx-caption { font-size: 11px; font-weight: 600; letter-spacing: 0.66px; color: @tbx_text_dim; }
-.tbx-section-heading { font-size: 11px; font-weight: 600; letter-spacing: 0.72px; color: @tbx_text_dim; }
+.tbx-caption { font-size: 11px; font-weight: 600; letter-spacing: 0.66px; color: @tbx_text_dim; text-transform: uppercase; }
+.tbx-section-heading { font-size: 11px; font-weight: 600; letter-spacing: 0.72px; color: @tbx_text_dim; text-transform: uppercase; }
 
 .tbx-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 12px; }
 .tbx-panel-head { background-color: @tbx_session_wash; border-radius: 11px 11px 0 0; }
@@ -66,7 +66,14 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-row-title { font-weight: 500; }
 .tbx-row-subtitle { font-size: 12px; color: @tbx_text_muted; }
 
-.tbx-session-row { border-radius: 10px; }
+.tbx-session-list, .tbx-session-list > row { background: none; background-color: transparent; }
+.tbx-session-list > row { padding: 0; }
+.tbx-session-card { border-radius: 10px; padding: 9px 12px; }
+.tbx-session-list > row:selected .tbx-session-card { background-color: @tbx_session_wash; }
+.tbx-session-list > row:selected .tbx-row-subtitle { color: @tbx_text_on_green; }
+.tbx-history-row { min-height: 31px; padding: 0 12px; }
+.tbx-history-name { color: @tbx_text_bright; }
+.tbx-detail-name { font-size: 17px; font-weight: 600; }
 .tbx-wash-session { background-color: @tbx_session_wash; border-radius: 10px; }
 .tbx-wash-session .tbx-row-subtitle { color: @tbx_text_on_green; }
 .tbx-wash-unsaved { background-color: @tbx_unsaved_wash; }

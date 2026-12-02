@@ -29,6 +29,7 @@
 #include "asset_search.h"
 #include "asset_stop.h"
 #include "open_url.h"
+#include "session_facts.h"
 #include "widgets.h"
 
 #include <algorithm>
@@ -47,40 +48,35 @@ void installPageStyles() {
     done = true;
     GtkCssProvider *pProvider = gtk_css_provider_new();
     gtk_css_provider_load_from_string(pProvider,
-        "textview.sessionlog, textview.sessionlog text { font-family: \"Adwaita Mono\", monospace; font-size: 12.5px; }\n"
-        ".session-meta { font-size: 12px; opacity: 0.95; }\n"".log-count { font-size: 12px; opacity: 0.95; }\n"".session-stop { color: #f08b8b; }\n"".session-stop:hover { background: alpha(#dc2626, 0.22); color: #ffd7d7; }\n"
-        ".session-tile { background: alpha(currentColor, 0.1); border-radius: 9px; min-width: 34px; min-height: 34px; }\n"
-        ".session-dot { border-radius: 6px; min-width: 10px; min-height: 10px; border: 2px solid @sidebar_bg_color; }\n"
-        ".session-dot.running { background: #34d399; }\n"
-        ".session-dot.ended { background: #4b5563; }\n"
-        ".session-dot.crashed { background: #b45252; }\n"
-        ".session-chip { border-radius: 6px; padding: 2px 9px; font-size: 11px; font-weight: 700; }\n"
-        ".session-chip.running { background: alpha(#34d399, 0.16); color: #34d399; }\n"
-        ".session-chip.ended { background: alpha(currentColor, 0.1); }\n"
-        ".log-toggle { font-size: 12px; padding: 3px 12px; min-height: 26px; box-shadow: inset 0 0 0 1px alpha(currentColor, 0.22); }\n"
-        ".log-toggle:checked { background: alpha(#4aa8db, 0.28); color: #bfe3f7; font-weight: 700; box-shadow: inset 0 0 0 1px alpha(#4aa8db, 0.55); }\n"
-        );
+        "textview.tbx-log-view, textview.tbx-log-view text {"
+        " font-family: \"JetBrains Mono\", monospace; font-size: 11px;"
+        " background: none; background-color: transparent; color: @tbx_text; }\n"
+        ".tbx-log-view text selection { background-color: @tbx_green_solid; }\n");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pProvider),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(pProvider);
 }
 
-GtkWidget *sectionLabel(const char *pText) {
-    GtkWidget *pLabel = gtk_label_new(pText);
-    gtk_label_set_xalign(GTK_LABEL(pLabel), 0.0f);
-    gtk_widget_add_css_class(pLabel, "caption-heading");
-    gtk_widget_add_css_class(pLabel, "dim-label");
-    gtk_widget_set_margin_start(pLabel, 10);
-    gtk_widget_set_margin_top(pLabel, 10);
-    gtk_widget_set_margin_bottom(pLabel, 2);
-    return pLabel;
-}
-
 GtkWidget *iconButton(const unsigned char *pIcon, size_t length, const char *pTooltip) {
     GtkWidget *pButton = gtk_button_new();
-    gtk_button_set_child(GTK_BUTTON(pButton), iconImage(pIcon, length, 18));
+    gtk_button_set_child(GTK_BUTTON(pButton), iconImage(pIcon, length, 16));
     gtk_widget_add_css_class(pButton, "flat");
     gtk_widget_set_tooltip_text(pButton, pTooltip);
+    return pButton;
+}
+
+bool carriesUrl(const std::string &line) {
+    return line.find("http://") != std::string::npos || line.find("https://") != std::string::npos;
+}
+
+GtkWidget *labelledIconButton(const unsigned char *pIcon, size_t length, const std::string &label) {
+    GtkWidget *pContent = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 9);
+    gtk_box_append(GTK_BOX(pContent), iconImage(pIcon, length, 15));
+    gtk_box_append(GTK_BOX(pContent), gtk_label_new(label.c_str()));
+    GtkWidget *pButton = gtk_button_new();
+    gtk_button_set_child(GTK_BUTTON(pButton), pContent);
+    gtk_widget_add_css_class(pButton, "tbx-btn-outline");
+    gtk_widget_add_css_class(pButton, "tbx-btn-sm");
     return pButton;
 }
 
@@ -110,17 +106,8 @@ GtkWidget *SessionsPage::buildList() {
     // A floor, not a fixed width: the window can be taken down to 640 across and the list has to give way rather than hold it open.
     gtk_widget_set_size_request(pColumn, 292, -1);
 
-    pSearch_ = gtk_search_entry_new();
-    gtk_widget_set_margin_start(pSearch_, 8);
-    gtk_widget_set_margin_end(pSearch_, 8);
-    gtk_widget_set_margin_top(pSearch_, 8);
-    gtk_widget_set_margin_bottom(pSearch_, 4);
-    gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(pSearch_), i18n::tr("Search sessions"));
-    g_signal_connect(pSearch_, "changed", G_CALLBACK(onSearchChanged), this);
-    gtk_box_append(GTK_BOX(pColumn), pSearch_);
-
     pListBox_ = gtk_list_box_new();
-    gtk_widget_add_css_class(pListBox_, "navigation-sidebar");
+    gtk_widget_add_css_class(pListBox_, "tbx-session-list");
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(pListBox_), GTK_SELECTION_SINGLE);
     g_signal_connect(pListBox_, "row-activated", G_CALLBACK(onRowActivated), this);
 
@@ -141,6 +128,9 @@ GtkWidget *SessionsPage::buildList() {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pScroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(pScroll), pInner);
     gtk_widget_set_vexpand(pScroll, TRUE);
+    gtk_widget_set_margin_start(pScroll, 14);
+    gtk_widget_set_margin_end(pScroll, 14);
+    gtk_widget_set_margin_top(pScroll, 16);
     gtk_box_append(GTK_BOX(pColumn), pScroll);
     return pColumn;
 }
@@ -183,55 +173,14 @@ GtkWidget *SessionsPage::buildFilterButton() {
     return pButton;
 }
 
-GtkWidget *SessionsPage::buildControls() {
-    GtkWidget *pStrip = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
-    gtk_widget_set_margin_start(pStrip, 12);
-    gtk_widget_set_margin_end(pStrip, 8);
-    gtk_widget_set_margin_top(pStrip, 4);
-    gtk_widget_set_margin_bottom(pStrip, 4);
+GtkWidget *SessionsPage::buildFindBar() {
+    GtkWidget *pBar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_set_margin_top(pBar, 2);
 
     follow_.on = true;
     wrap_.on = true;
     tidy_.on = true;
-    gtk_box_append(GTK_BOX(pStrip), buildFilterButton());
-
-    GtkWidget *pSpacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_set_hexpand(pSpacer, TRUE);
-    gtk_box_append(GTK_BOX(pStrip), pSpacer);
-
-    GtkWidget *pSize = gtk_label_new("");
-    pSize_ = GTK_LABEL(pSize);
-    gtk_widget_add_css_class(pSize, "log-count");
-    gtk_widget_add_css_class(pSize, "dim-label");
-    gtk_box_append(GTK_BOX(pStrip), pSize);
-
-    GtkWidget *pCopy = iconButton(kAssetCopy, kAssetCopyLen, i18n::tr("Copy the log"));
-    g_signal_connect(pCopy, "clicked", G_CALLBACK(onCopyClicked), this);
-    gtk_box_append(GTK_BOX(pStrip), pCopy);
-
-    GtkWidget *pSave = iconButton(kAssetSave, kAssetSaveLen, i18n::tr("Save the log to a file"));
-    g_signal_connect(pSave, "clicked", G_CALLBACK(onSaveClicked), this);
-    gtk_box_append(GTK_BOX(pStrip), pSave);
-
-    GtkWidget *pFolder = iconButton(kAssetFolder, kAssetFolderLen, i18n::tr("Open the folder the logs are in"));
-    g_signal_connect(pFolder, "clicked", G_CALLBACK(onFolderClicked), this);
-    gtk_box_append(GTK_BOX(pStrip), pFolder);
-
-    // Scrolled sideways rather than widening the window: at the narrowest the window goes to, the strip is wider than the pane it sits in.
-    GtkWidget *pScroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
-    gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(pScroll), FALSE);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(pScroll), pStrip);
-    gtk_widget_set_size_request(pScroll, 80, -1);
-    return pScroll;
-}
-
-GtkWidget *SessionsPage::buildFindBar() {
-    GtkWidget *pBar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_widget_set_margin_start(pBar, 10);
-    gtk_widget_set_margin_end(pBar, 8);
-    gtk_widget_set_margin_top(pBar, 5);
-    gtk_widget_set_margin_bottom(pBar, 6);
+    gtk_box_append(GTK_BOX(pBar), buildFilterButton());
 
     pFind_ = gtk_search_entry_new();
     gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(pFind_), i18n::tr("Find in log"));
@@ -259,6 +208,11 @@ GtkWidget *SessionsPage::buildFindBar() {
     gtk_widget_set_hexpand(pSpacer, TRUE);
     gtk_box_append(GTK_BOX(pBar), pSpacer);
 
+    GtkWidget *pSize = tbxLabel("", "tbx-stat-label");
+    pSize_ = GTK_LABEL(pSize);
+    gtk_widget_set_valign(pSize, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(pBar), pSize);
+
     // Reading back through a log that is still being written should not keep yanking you to the bottom, so following stops until you ask for it again.
     pJumpToEnd_ = gtk_button_new_with_label(i18n::tr("Jump to the end"));
     gtk_widget_add_css_class(pJumpToEnd_, "flat");
@@ -277,73 +231,171 @@ GtkWidget *SessionsPage::buildFindBar() {
     return pBarScroll;
 }
 
-GtkWidget *SessionsPage::buildLogPane() {
-    GtkWidget *pPane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_set_hexpand(pPane, TRUE);
-
-    GtkWidget *pHeader = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    gtk_widget_set_margin_start(pHeader, 12);
-    gtk_widget_set_margin_end(pHeader, 8);
-    gtk_widget_set_margin_top(pHeader, 8);
-    gtk_widget_set_margin_bottom(pHeader, 6);
-
-    GtkWidget *pTitleRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *pName = gtk_label_new(i18n::tr("No session selected"));
+GtkWidget *SessionsPage::buildDetailHeader() {
+    GtkWidget *pName = tbxLabel(i18n::tr("No session selected"), "tbx-detail-name");
     pName_ = GTK_LABEL(pName);
-    gtk_label_set_xalign(GTK_LABEL(pName), 0.0f);
-    gtk_widget_add_css_class(pName, "heading");
-    gtk_box_append(GTK_BOX(pTitleRow), pName);
+    gtk_label_set_ellipsize(GTK_LABEL(pName), PANGO_ELLIPSIZE_END);
+
+    GtkWidget *pMetaInline = tbxLabel("", "tbx-row-subtitle");
+    pMeta_ = GTK_LABEL(pMetaInline);
+    gtk_label_set_ellipsize(GTK_LABEL(pMetaInline), PANGO_ELLIPSIZE_END);
+
+    GtkWidget *pSources = tbxLabel("", "tbx-row-subtitle");
+    pSources_ = GTK_LABEL(pSources);
+    gtk_widget_set_visible(pSources, FALSE);
+    gtk_label_set_ellipsize(GTK_LABEL(pSources), PANGO_ELLIPSIZE_MIDDLE);
+
+    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    gtk_widget_set_hexpand(pText, TRUE);
+    gtk_box_append(GTK_BOX(pText), pName);
+    gtk_box_append(GTK_BOX(pText), pMetaInline);
+    gtk_box_append(GTK_BOX(pText), pSources);
 
     GtkWidget *pState = gtk_label_new("");
     pState_ = GTK_LABEL(pState);
-    gtk_widget_add_css_class(pState, "session-chip");
+    gtk_widget_add_css_class(pState, "tbx-pill");
     gtk_widget_set_valign(pState, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(pTitleRow), pState);
+    gtk_widget_set_visible(pState, FALSE);
 
-    GtkWidget *pMetaInline = gtk_label_new("");
-    pMeta_ = GTK_LABEL(pMetaInline);
-    gtk_label_set_xalign(GTK_LABEL(pMetaInline), 0.0f);
-    gtk_widget_set_hexpand(pMetaInline, TRUE);
-    gtk_widget_add_css_class(pMetaInline, "session-meta");
-    gtk_widget_add_css_class(pMetaInline, "dim-label");
-    gtk_label_set_ellipsize(GTK_LABEL(pMetaInline), PANGO_ELLIPSIZE_END);
-    gtk_box_append(GTK_BOX(pTitleRow), pMetaInline);
-
-    pStop_ = gtk_button_new_with_label(i18n::tr("Stop session"));
-    gtk_widget_add_css_class(pStop_, "destructive-action");
+    pStop_ = gtk_button_new_with_label(i18n::tr("Stop"));
+    gtk_widget_add_css_class(pStop_, "tbx-btn-danger");
+    gtk_widget_add_css_class(pStop_, "tbx-btn-sm");
+    gtk_widget_set_valign(pStop_, GTK_ALIGN_CENTER);
     gtk_widget_set_visible(pStop_, FALSE);
     g_signal_connect(pStop_, "clicked", G_CALLBACK(onStopClicked), this);
-    gtk_box_append(GTK_BOX(pTitleRow), pStop_);
-    gtk_box_append(GTK_BOX(pHeader), pTitleRow);
 
-    // Where a saved log went, which is only worth a line once there is one.
-    GtkWidget *pSources = gtk_label_new("");
-    pSources_ = GTK_LABEL(pSources);
-    gtk_label_set_xalign(GTK_LABEL(pSources), 0.0f);
-    gtk_widget_set_visible(pSources, FALSE);
-    gtk_widget_add_css_class(pSources, "caption");
-    gtk_widget_add_css_class(pSources, "dim-label");
-    gtk_label_set_ellipsize(GTK_LABEL(pSources), PANGO_ELLIPSIZE_MIDDLE);
-    gtk_box_append(GTK_BOX(pHeader), pSources);
-    gtk_box_append(GTK_BOX(pPane), pHeader);
+    GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_append(GTK_BOX(pRow), pText);
+    gtk_box_append(GTK_BOX(pRow), pState);
+    gtk_box_append(GTK_BOX(pRow), pStop_);
+    return pRow;
+}
 
-    gtk_box_append(GTK_BOX(pPane), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-    gtk_box_append(GTK_BOX(pPane), buildControls());
-    gtk_box_append(GTK_BOX(pPane), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+GtkWidget *SessionsPage::buildStatCards() {
+    GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_set_homogeneous(GTK_BOX(pRow), TRUE);
+    const char *pCaptions[] = {"Uptime", "Memory", "CPU"};
+    GtkLabel **ppTargets[] = {&pStatUptime_, &pStatMemory_, &pStatCpu_};
+    for (int i = 0; i < 3; ++i) {
+        GtkWidget *pValue = tbxLabel("--", "tbx-stat-value");
+        *ppTargets[i] = GTK_LABEL(pValue);
+        GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+        gtk_widget_set_margin_start(pInner, 16);
+        gtk_widget_set_margin_end(pInner, 16);
+        gtk_widget_set_margin_top(pInner, 13);
+        gtk_widget_set_margin_bottom(pInner, 13);
+        gtk_box_append(GTK_BOX(pInner), tbxLabel(i18n::tr(pCaptions[i]), "tbx-stat-label"));
+        gtk_box_append(GTK_BOX(pInner), pValue);
+        GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_add_css_class(pCard, "tbx-stat");
+        gtk_box_append(GTK_BOX(pCard), pInner);
+        gtk_box_append(GTK_BOX(pRow), pCard);
+    }
+    return pRow;
+}
+
+void SessionsPage::drawChart(GtkDrawingArea *, cairo_t *pCairo, int width, int height, gpointer data) {
+    auto *pSelf = static_cast<SessionsPage *>(data);
+    const std::vector<double> &samples = pSelf->chartSamples_;
+    if (samples.size() < 2) return;
+    double top = samples.front();
+    double floorValue = samples.front();
+    for (double value : samples) {
+        top = std::max(top, value);
+        floorValue = std::min(floorValue, value);
+    }
+    // Scaled between what it actually reached, or a line that never left its band would read as flat.
+    const double span = top - floorValue > 1.0 ? (top - floorValue) * 1.15 : 1.0;
+    floorValue -= (span - (top - floorValue)) / 2.0;
+
+    cairo_set_source_rgb(pCairo, 0x3c / 255.0, 0xcf / 255.0, 0x8e / 255.0);
+    cairo_set_line_width(pCairo, 1.6);
+    cairo_set_line_join(pCairo, CAIRO_LINE_JOIN_ROUND);
+    const double step = static_cast<double>(width) / static_cast<double>(samples.size() - 1);
+    for (size_t i = 0; i < samples.size(); ++i) {
+        const double x = step * static_cast<double>(i);
+        const double y = height - ((samples[i] - floorValue) / span) * (height - 4.0) - 2.0;
+        if (i == 0) {
+            cairo_move_to(pCairo, x, y);
+        } else {
+            cairo_line_to(pCairo, x, y);
+        }
+    }
+    cairo_stroke(pCairo);
+}
+
+GtkWidget *SessionsPage::buildMemoryCard() {
+    GtkWidget *pPeak = tbxLabel("", "tbx-stat-label");
+    pPeak_ = GTK_LABEL(pPeak);
+    gtk_label_set_xalign(GTK_LABEL(pPeak), 1.0f);
+
+    GtkWidget *pTitle = tbxLabel(i18n::tr("Memory usage"), "tbx-stat-label");
+    gtk_widget_set_hexpand(pTitle, TRUE);
+
+    GtkWidget *pHead = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_append(GTK_BOX(pHead), pTitle);
+    gtk_box_append(GTK_BOX(pHead), pPeak);
+
+    pChart_ = gtk_drawing_area_new();
+    gtk_widget_set_size_request(pChart_, -1, 52);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(pChart_), drawChart, this, nullptr);
+
+    GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_margin_start(pInner, 16);
+    gtk_widget_set_margin_end(pInner, 16);
+    gtk_widget_set_margin_top(pInner, 12);
+    gtk_widget_set_margin_bottom(pInner, 12);
+    gtk_box_append(GTK_BOX(pInner), pHead);
+    gtk_box_append(GTK_BOX(pInner), pChart_);
+
+    GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pCard, "tbx-stat");
+    gtk_box_append(GTK_BOX(pCard), pInner);
+    return pCard;
+}
+
+GtkWidget *SessionsPage::buildActions() {
+    GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+
+    GtkWidget *pFolder = labelledIconButton(kAssetFolder, kAssetFolderLen, i18n::tr("Open log folder"));
+    g_signal_connect(pFolder, "clicked", G_CALLBACK(onFolderClicked), this);
+    gtk_box_append(GTK_BOX(pRow), pFolder);
+
+    GtkWidget *pCopy = labelledIconButton(kAssetCopy, kAssetCopyLen, i18n::tr("Copy diagnostics"));
+    g_signal_connect(pCopy, "clicked", G_CALLBACK(onCopyClicked), this);
+    gtk_box_append(GTK_BOX(pRow), pCopy);
+
+    GtkWidget *pSave = labelledIconButton(kAssetSave, kAssetSaveLen, i18n::tr("Save the log to a file"));
+    g_signal_connect(pSave, "clicked", G_CALLBACK(onSaveClicked), this);
+    gtk_box_append(GTK_BOX(pRow), pSave);
+    return pRow;
+}
+
+GtkWidget *SessionsPage::buildLogPane() {
+    GtkWidget *pPane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    gtk_widget_set_hexpand(pPane, TRUE);
+    gtk_widget_set_margin_start(pPane, 24);
+    gtk_widget_set_margin_end(pPane, 24);
+    gtk_widget_set_margin_top(pPane, 16);
+    gtk_widget_set_margin_bottom(pPane, 16);
+
+    gtk_box_append(GTK_BOX(pPane), buildDetailHeader());
+    gtk_box_append(GTK_BOX(pPane), buildStatCards());
+    gtk_box_append(GTK_BOX(pPane), buildMemoryCard());
+    gtk_box_append(GTK_BOX(pPane), buildActions());
 
     GtkWidget *pView = gtk_text_view_new();
     pLog_ = GTK_TEXT_VIEW(pView);
-    gtk_widget_add_css_class(pView, "sessionlog");
+    gtk_widget_add_css_class(pView, "tbx-log-view");
     gtk_text_view_set_editable(pLog_, FALSE);
     gtk_text_view_set_cursor_visible(pLog_, FALSE);
     gtk_text_view_set_wrap_mode(pLog_, GTK_WRAP_WORD_CHAR);
-    gtk_text_view_set_left_margin(pLog_, 10);
-    gtk_text_view_set_right_margin(pLog_, 10);
-    gtk_text_view_set_top_margin(pLog_, 6);
-    // A log read as columns needs air between the rows, or it reads as a block rather than as lines.
+    gtk_text_view_set_left_margin(pLog_, 14);
+    gtk_text_view_set_right_margin(pLog_, 14);
+    gtk_text_view_set_top_margin(pLog_, 12);
     gtk_text_view_set_pixels_above_lines(pLog_, 1);
     gtk_text_view_set_pixels_below_lines(pLog_, 2);
-    gtk_text_view_set_bottom_margin(pLog_, 6);
+    gtk_text_view_set_bottom_margin(pLog_, 12);
     pBuffer_ = gtk_text_view_get_buffer(pLog_);
 
     GtkGesture *pLineSelect = gtk_gesture_click_new();
@@ -352,37 +404,32 @@ GtkWidget *SessionsPage::buildLogPane() {
     gtk_widget_add_controller(pView, GTK_EVENT_CONTROLLER(pLineSelect));
 
     gtk_text_buffer_create_tag(pBuffer_, "time", "foreground", "#6b7687", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "warning", "foreground", "#f5b73d", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "error", "foreground", "#f87171", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "ours", "foreground", "#7fd1a8", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "match", "background", "#f59e0b", "foreground", "#0a0c11", nullptr);
+    gtk_text_buffer_create_tag(pBuffer_, "warning", "foreground", "#e5c07b", nullptr);
+    gtk_text_buffer_create_tag(pBuffer_, "error", "foreground", "#ff9b8f", nullptr);
+    gtk_text_buffer_create_tag(pBuffer_, "ours", "foreground", "#9aa0aa", nullptr);
+    gtk_text_buffer_create_tag(pBuffer_, "url", "foreground", "#e5c07b", nullptr);
+    gtk_text_buffer_create_tag(pBuffer_, "match", "background", "#e5c07b", "foreground", "#0e0f12", nullptr);
     GtkTextIter start;
     gtk_text_buffer_get_end_iter(pBuffer_, &start);
-    // Left gravity off, so it stays at the end as text arrives rather than being pushed along in front of it.
     gtk_text_buffer_create_mark(pBuffer_, "tail", &start, FALSE);
 
     pLogScroll_ = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pLogScroll_), GTK_POLICY_AUTOMATIC,
                                    GTK_POLICY_AUTOMATIC);
-    // However long a line is, it scrolls rather than widening the window.
     gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(pLogScroll_), FALSE);
-    gtk_widget_set_size_request(pLogScroll_, 320, -1);
+    gtk_widget_add_css_class(pLogScroll_, "tbx-log");
+    gtk_widget_set_size_request(pLogScroll_, 320, 120);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(pLogScroll_), pView);
     gtk_widget_set_vexpand(pLogScroll_, TRUE);
     gtk_box_append(GTK_BOX(pPane), pLogScroll_);
 
-    // Where the view sits, rather than the wheel turning: dragging the bar, the keyboard and a
-    // touchscreen all move it too, and watching only the wheel left every one of those looking like
-    // somebody still reading the end. Position alone, so arriving at the end by any means follows
-    // again. Only "value-changed", never "changed": adding a line grows the range without moving
-    // the view, and treating that as the reader moving would stop it following on the first line.
     g_signal_connect(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(pLogScroll_)),
                      "value-changed", G_CALLBACK(onLogPositionChanged), this);
 
-    gtk_box_append(GTK_BOX(pPane), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
     gtk_box_append(GTK_BOX(pPane), buildFindBar());
     return pPane;
 }
+
 
 std::vector<SessionsPage::RenderedRow> SessionsPage::shapeOf(const SessionsView &view) {
     std::vector<RenderedRow> shape;
@@ -409,81 +456,68 @@ void SessionsPage::rebuildList(const SessionsView &view) {
     rows_.clear();
     renderedMetas_.clear();
 
-    auto addGroup = [&](const char *pTitle, const std::vector<SessionRow> &group) {
-        if (group.empty()) return;
-        GtkWidget *pHeaderRow = gtk_list_box_row_new();
-        gtk_list_box_row_set_selectable(GTK_LIST_BOX_ROW(pHeaderRow), FALSE);
-        gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(pHeaderRow), FALSE);
-        gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(pHeaderRow), sectionLabel(pTitle));
-        gtk_list_box_append(GTK_LIST_BOX(pListBox_), pHeaderRow);
-        rows_.push_back(pHeaderRow);
-
-        for (const SessionRow &entry : group) {
-            const bool player = entry.name == "Roblox Player";
-            GtkWidget *pIcon = iconImage(player ? kAssetRobloxPlayer : kAssetRobloxStudio,
-                                         player ? kAssetRobloxPlayerLen : kAssetRobloxStudioLen, 19);
-            gtk_widget_set_halign(pIcon, GTK_ALIGN_CENTER);
-            gtk_widget_set_valign(pIcon, GTK_ALIGN_CENTER);
-            if (!entry.running) gtk_widget_set_opacity(pIcon, 0.6);
-
-            // The state rides on the corner of the app's own mark, so one glance gives both.
-            GtkWidget *pDot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-            gtk_widget_add_css_class(pDot, "session-dot");
-            gtk_widget_add_css_class(pDot, entry.running ? "running" : (entry.crashed ? "crashed" : "ended"));
-            gtk_widget_set_size_request(pDot, 10, 10);
-            gtk_widget_set_halign(pDot, GTK_ALIGN_END);
-            gtk_widget_set_valign(pDot, GTK_ALIGN_END);
-
-            GtkWidget *pTile = gtk_overlay_new();
-            gtk_widget_add_css_class(pTile, "session-tile");
-            gtk_widget_set_size_request(pTile, 34, 34);
-            gtk_widget_set_valign(pTile, GTK_ALIGN_CENTER);
-            gtk_overlay_set_child(GTK_OVERLAY(pTile), pIcon);
-            gtk_overlay_add_overlay(GTK_OVERLAY(pTile), pDot);
-
-            GtkWidget *pName = gtk_label_new(entry.name.c_str());
-            gtk_label_set_xalign(GTK_LABEL(pName), 0.0f);
-            if (!entry.running) gtk_widget_add_css_class(pName, "dim-label");
-
-            GtkWidget *pMeta = gtk_label_new(entry.meta.c_str());
-            gtk_label_set_xalign(GTK_LABEL(pMeta), 0.0f);
-            gtk_label_set_ellipsize(GTK_LABEL(pMeta), PANGO_ELLIPSIZE_END);
-            gtk_widget_add_css_class(pMeta, "session-meta");
-            gtk_widget_add_css_class(pMeta, entry.crashed ? "error" : "dim-label");
-            renderedMetas_.push_back(GTK_LABEL(pMeta));
-
-            GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
-            gtk_widget_set_hexpand(pText, TRUE);
-            gtk_box_append(GTK_BOX(pText), pName);
-            gtk_box_append(GTK_BOX(pText), pMeta);
-
-            GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-            // Room above and below, so a row reads as its own thing rather than as a line of a table.
-            gtk_widget_set_margin_top(pBox, 7);
-            gtk_widget_set_margin_bottom(pBox, 7);
-            gtk_box_append(GTK_BOX(pBox), pTile);
-            gtk_box_append(GTK_BOX(pBox), pText);
-
-            if (entry.running) {
-                GtkWidget *pStop = iconButton(kAssetStop, kAssetStopLen, i18n::tr("Stop this session"));
-                gtk_widget_add_css_class(pStop, "session-stop");
-                gtk_widget_set_valign(pStop, GTK_ALIGN_CENTER);
-                g_object_set_data(G_OBJECT(pStop), "tuxblox-pid", GINT_TO_POINTER(entry.pid));
-                g_signal_connect(pStop, "clicked", G_CALLBACK(onRowStopClicked), this);
-                gtk_box_append(GTK_BOX(pBox), pStop);
-            }
-
-            GtkWidget *pRow = gtk_list_box_row_new();
-            gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(pRow), pBox);
-            g_object_set_data(G_OBJECT(pRow), "tuxblox-pid", GINT_TO_POINTER(entry.pid));
-            gtk_list_box_append(GTK_LIST_BOX(pListBox_), pRow);
-            rows_.push_back(pRow);
-            if (entry.pid == selectedPid_) gtk_list_box_select_row(GTK_LIST_BOX(pListBox_), GTK_LIST_BOX_ROW(pRow));
-        }
+    auto addCaption = [&](const std::string &text) {
+        GtkWidget *pCaption = tbxLabel(text, "tbx-caption");
+        gtk_widget_set_margin_top(pCaption, rows_.empty() ? 0 : 18);
+        gtk_widget_set_margin_bottom(pCaption, 8);
+        GtkWidget *pRow = gtk_list_box_row_new();
+        gtk_list_box_row_set_selectable(GTK_LIST_BOX_ROW(pRow), FALSE);
+        gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(pRow), FALSE);
+        gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(pRow), pCaption);
+        gtk_list_box_append(GTK_LIST_BOX(pListBox_), pRow);
+        rows_.push_back(pRow);
     };
 
-    addGroup(i18n::tr("ACTIVE"), view.running);
-    addGroup(i18n::tr("ENDED"), view.ended);
+    auto addRow = [&](const SessionRow &entry, GtkWidget *pChild) {
+        GtkWidget *pRow = gtk_list_box_row_new();
+        gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(pRow), pChild);
+        g_object_set_data(G_OBJECT(pRow), "tuxblox-pid", GINT_TO_POINTER(entry.pid));
+        gtk_list_box_append(GTK_LIST_BOX(pListBox_), pRow);
+        rows_.push_back(pRow);
+        if (entry.pid == selectedPid_) gtk_list_box_select_row(GTK_LIST_BOX(pListBox_), GTK_LIST_BOX_ROW(pRow));
+    };
+
+    if (!view.running.empty()) {
+        addCaption(i18n::trf("Running \xC2\xB7 {0}", {std::to_string(view.running.size())}));
+        for (const SessionRow &entry : view.running) {
+            GtkWidget *pName = tbxLabel(entry.name, "tbx-title");
+            gtk_label_set_ellipsize(GTK_LABEL(pName), PANGO_ELLIPSIZE_END);
+            GtkWidget *pHead = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 9);
+            gtk_box_append(GTK_BOX(pHead), tbxDot(7, "tbx-dot-green"));
+            gtk_box_append(GTK_BOX(pHead), pName);
+
+            GtkWidget *pMeta = tbxLabel(entry.meta, "tbx-row-subtitle");
+            gtk_label_set_ellipsize(GTK_LABEL(pMeta), PANGO_ELLIPSIZE_END);
+            renderedMetas_.push_back(GTK_LABEL(pMeta));
+
+            GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+            gtk_widget_add_css_class(pCard, "tbx-session-card");
+            gtk_widget_set_margin_top(pCard, 3);
+            gtk_widget_set_margin_bottom(pCard, 3);
+            gtk_box_append(GTK_BOX(pCard), pHead);
+            gtk_box_append(GTK_BOX(pCard), pMeta);
+            addRow(entry, pCard);
+        }
+    }
+
+    if (!view.ended.empty()) {
+        addCaption(i18n::tr("History"));
+        for (const SessionRow &entry : view.ended) {
+            GtkWidget *pName = tbxLabel(entry.name, "tbx-history-name");
+            gtk_label_set_ellipsize(GTK_LABEL(pName), PANGO_ELLIPSIZE_END);
+            gtk_widget_set_hexpand(pName, TRUE);
+
+            GtkWidget *pMeta = tbxLabel(entry.meta, entry.crashed ? "tbx-crashed" : "tbx-row-subtitle");
+            gtk_label_set_xalign(GTK_LABEL(pMeta), 1.0f);
+            renderedMetas_.push_back(GTK_LABEL(pMeta));
+
+            GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+            gtk_widget_add_css_class(pBox, "tbx-history-row");
+            gtk_box_append(GTK_BOX(pBox), pName);
+            gtk_box_append(GTK_BOX(pBox), pMeta);
+            addRow(entry, pBox);
+        }
+    }
 
     gtk_widget_set_visible(pEmpty_, !view.emptyMessage.empty());
     if (!view.emptyMessage.empty()) gtk_label_set_text(GTK_LABEL(pEmpty_), view.emptyMessage.c_str());
@@ -565,6 +599,8 @@ void SessionsPage::appendEntry(const LogEntry &entry) {
         pTag = "error";
     } else if (entry.level == LogLevel::Warning) {
         pTag = "warning";
+    } else if (carriesUrl(entry.raw)) {
+        pTag = "url";
     } else if (entry.source == LogSource::TuxBlox) {
         pTag = "ours";
     }
@@ -654,19 +690,13 @@ void SessionsPage::refreshHeader(const AppSnapshot &snap) {
     for (const Session &session : snap.sessionList) {
         if (session.pid != selectedPid_) continue;
         gtk_label_set_text(pName_, session.target == LaunchTarget::Player ? "Roblox Player" : "Roblox Studio");
-        gtk_label_set_text(pState_, session.running ? i18n::tr("ACTIVE") : i18n::tr("ENDED"));
-        gtk_widget_remove_css_class(GTK_WIDGET(pState_), session.running ? "ended" : "running");
-        gtk_widget_add_css_class(GTK_WIDGET(pState_), session.running ? "running" : "ended");
+        gtk_label_set_text(pState_, session.running ? i18n::tr("Running") : i18n::tr("Ended"));
+        gtk_widget_set_visible(GTK_WIDGET(pState_), !session.running);
         gtk_widget_set_visible(pStop_, session.running);
 
-        // The row beside it already says when a session ended, so the header keeps the version it ran and calls out only a crash.
         std::string meta;
         if (!session.endedReason.empty()) {
             meta = session.endedReason == "crashed" ? i18n::tr("crashed") : session.endedReason;
-        }
-        if (session.running) {
-            const SessionsView view = sessionsView({session}, std::time(nullptr));
-            if (!view.running.empty()) meta = view.running.front().meta;
         }
         const AppVersions &versions =
             session.target == LaunchTarget::Player ? snap.versions.player : snap.versions.studio;
@@ -676,18 +706,41 @@ void SessionsPage::refreshHeader(const AppSnapshot &snap) {
             meta += installed.versionString;
             break;
         }
+        if (!meta.empty()) meta += " \xC2\xB7 ";
+        meta += i18n::trf("PID {0}", {std::to_string(session.pid)});
         gtk_label_set_text(pMeta_, meta.c_str());
+
+        const std::time_t now = std::time(nullptr);
+        gtk_label_set_text(pStatUptime_, formatUptime(static_cast<long>(
+            (session.running ? now : session.endedAt) - session.startedAt)).c_str());
+        gtk_label_set_text(pStatMemory_,
+                           session.residentBytes > 0 ? formatBytes(session.residentBytes).c_str() : "--");
+        gtk_label_set_text(pStatCpu_,
+                           session.cpuPercent
+                               ? (std::to_string(static_cast<int>(*session.cpuPercent + 0.5)) + "%").c_str()
+                               : "--");
+        gtk_label_set_text(pPeak_, session.peakResidentBytes > 0
+                                       ? i18n::trf("peak {0}", {formatBytes(session.peakResidentBytes)}).c_str()
+                                       : "");
+        chartSamples_.assign(session.memorySamples.begin(), session.memorySamples.end());
+        gtk_widget_queue_draw(pChart_);
         return;
     }
     gtk_label_set_text(pName_, i18n::tr("No session selected"));
-    gtk_label_set_text(pState_, "");
     gtk_label_set_text(pMeta_, "");
+    gtk_label_set_text(pStatUptime_, "--");
+    gtk_label_set_text(pStatMemory_, "--");
+    gtk_label_set_text(pStatCpu_, "--");
+    gtk_label_set_text(pPeak_, "");
+    gtk_widget_set_visible(GTK_WIDGET(pState_), FALSE);
     gtk_widget_set_visible(pStop_, FALSE);
+    chartSamples_.clear();
+    gtk_widget_queue_draw(pChart_);
 }
 
 void SessionsPage::update(const AppSnapshot &snap) {
     const SessionsView all = sessionsView(snap.sessionList, std::time(nullptr));
-    const SessionsView shown = filterSessions(all, gtk_editable_get_text(GTK_EDITABLE(pSearch_)));
+    const SessionsView &shown = all;
 
     // Only when the sessions themselves change. Their ages change every second, and rewriting one label is not a reason to throw every row away and take the selection with it.
     const std::vector<RenderedRow> shape = shapeOf(shown);
@@ -742,10 +795,6 @@ void SessionsPage::update(const AppSnapshot &snap) {
     if (follow_.on && !readerScrolledAway_) scrollToTail();
 }
 
-void SessionsPage::onSearchChanged(GtkEditable *, gpointer data) {
-    auto *pSelf = static_cast<SessionsPage *>(data);
-    pSelf->update(pSelf->app_.snapshot());
-}
 
 void SessionsPage::onRowActivated(GtkListBox *, GtkListBoxRow *pRow, gpointer data) {
     auto *pSelf = static_cast<SessionsPage *>(data);

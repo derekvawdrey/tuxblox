@@ -155,3 +155,39 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-dropdown > button { min-height: 32px; padding: 0 10px; }
 .tbx-setting-row .tbx-row-title { font-size: 13px; }
 .tbx-caption-danger { color: @tbx_red; }
+
+.tbx-md-h1 { font-size: 18px; font-weight: 700; color: #ffffff; }
+.tbx-md-h2 { font-size: 15px; font-weight: 600; color: #ffffff; }
+.tbx-md-h3 { font-size: 13px; font-weight: 600; color: #d6d8dd; }
+.tbx-md-body { font-size: 13px; color: #c3c6cc; }
+.tbx-md-marker { font-size: 13px; color: #6f757f; }
+.tbx-md-code {
+  font-family: monospace;
+  font-size: 12px;
+  color: #c3c6cc;
+  background-color: @tbx_log_surface;
+  border: 1px solid @tbx_card_border;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.tbx-md-quote {
+  background-color: @tbx_nested_row;
+  border-left: 3px solid #1d7f55;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+.tbx-md-table-head { font-size: 12px; font-weight: 600; color: #d6d8dd; }
+.tbx-md-table-cell { font-size: 12px; color: #c3c6cc; }
+.tbx-md-image-alt { font-size: 12px; color: #6f757f; font-style: italic; }
+
+.tbx-md-dialog-title { font-size: 15px; font-weight: 600; color: #ffffff; }
+.tbx-md-dialog-version { font-size: 12px; color: #6f757f; }
+.tbx-md-dialog-header { border-bottom: 1px solid @tbx_row_sep; }
+
+.tbx-md-dialog-close {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 14px;
+  background-color: @tbx_control;
+}

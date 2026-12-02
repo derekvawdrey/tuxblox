@@ -17,8 +17,10 @@
 
 #include "dialog.h"
 #include "adw_look.h"
+#include "asset_close.h"
 #include "asset_sliders.h"
 #include "i18n.h"
+#include "markdown_view.h"
 #include "tuxblox_logo_png.h"
 #include "widgets.h"
 
@@ -212,6 +214,78 @@ AdwDialog *buildDialog(const std::string &heading, const std::string &body, std:
         adw_dialog_set_default_widget(pDialog, pDefault);
         adw_dialog_set_focus(pDialog, pDefault);
     }
+    return pDialog;
+}
+
+namespace {
+
+void onCloseChangelogs(GtkButton *, gpointer data) {
+    adw_dialog_close(ADW_DIALOG(data));
+}
+
+} // namespace
+
+AdwDialog *buildChangelogsDialog(const std::string &title, const std::string &version,
+                                 const std::string &markdown) {
+    AdwDialog *pDialog = adw_dialog_new();
+
+    GtkWidget *pTitles = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_hexpand(pTitles, TRUE);
+    gtk_box_append(GTK_BOX(pTitles), tbxLabel(title, "tbx-md-dialog-title"));
+    if (!version.empty()) {
+        gtk_box_append(GTK_BOX(pTitles), tbxLabel(version, "tbx-md-dialog-version"));
+    }
+
+    GtkWidget *pClose = gtk_button_new();
+    gtk_button_set_child(GTK_BUTTON(pClose), iconImage(kAssetClose, kAssetCloseLen, 12));
+    gtk_widget_add_css_class(pClose, "tbx-md-dialog-close");
+    gtk_widget_set_valign(pClose, GTK_ALIGN_CENTER);
+    g_signal_connect(pClose, "clicked", G_CALLBACK(onCloseChangelogs), pDialog);
+
+    GtkWidget *pHeader = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_add_css_class(pHeader, "tbx-md-dialog-header");
+    gtk_widget_set_margin_start(pHeader, 20);
+    gtk_widget_set_margin_end(pHeader, 16);
+    gtk_widget_set_margin_top(pHeader, 16);
+    gtk_widget_set_margin_bottom(pHeader, 14);
+    gtk_box_append(GTK_BOX(pHeader), pTitles);
+    gtk_box_append(GTK_BOX(pHeader), pClose);
+
+    GtkWidget *pBody = ui::markdownView(parseMarkdown(markdown));
+    gtk_widget_set_margin_start(pBody, 20);
+    gtk_widget_set_margin_end(pBody, 20);
+    gtk_widget_set_margin_top(pBody, 14);
+    gtk_widget_set_margin_bottom(pBody, 16);
+
+    GtkWidget *pScroller = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pScroller), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(pScroller), pBody);
+    gtk_widget_set_vexpand(pScroller, TRUE);
+
+    DialogButton gotIt{i18n::tr("Got it"), "tbx-btn-primary", nullptr, true};
+    GtkWidget *pGotIt = answerButton(pDialog, gotIt);
+    GtkWidget *pFooter = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_halign(pGotIt, GTK_ALIGN_END);
+    gtk_widget_set_hexpand(pGotIt, TRUE);
+    gtk_widget_set_margin_start(pFooter, 20);
+    gtk_widget_set_margin_end(pFooter, 20);
+    gtk_widget_set_margin_bottom(pFooter, 18);
+    gtk_widget_set_margin_top(pFooter, 4);
+    gtk_box_append(GTK_BOX(pFooter), pGotIt);
+
+    GtkWidget *pOuter = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pOuter, "tbx-dialog");
+    gtk_box_append(GTK_BOX(pOuter), pHeader);
+    gtk_box_append(GTK_BOX(pOuter), pScroller);
+    gtk_box_append(GTK_BOX(pOuter), pFooter);
+
+    adw_dialog_set_title(pDialog, title.c_str());
+    adw_dialog_set_content_width(pDialog, 440);
+    adw_dialog_set_content_height(pDialog, 560);
+    adw_dialog_set_child(pDialog, pOuter);
+    adw_dialog_set_default_widget(pDialog, pGotIt);
+    adw_dialog_set_focus(pDialog, pGotIt);
     return pDialog;
 }
 

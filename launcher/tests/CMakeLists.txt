@@ -45,6 +45,10 @@ add_executable(test_lnk_resolver test_lnk_resolver.cpp)
 target_link_libraries(test_lnk_resolver PRIVATE launcher_core)
 add_test(NAME lnk_resolver COMMAND test_lnk_resolver)
 
+add_executable(test_image_fetch test_image_fetch.cpp)
+target_link_libraries(test_image_fetch PRIVATE launcher_core)
+add_test(NAME image_fetch COMMAND test_image_fetch)
+
 add_executable(test_markdown test_markdown.cpp)
 target_link_libraries(test_markdown PRIVATE launcher_core)
 add_test(NAME markdown COMMAND test_markdown)

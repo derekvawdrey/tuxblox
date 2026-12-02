@@ -38,4 +38,8 @@ AdwDialog *buildDialog(const std::string &heading, const std::string &body, std:
 AdwDialog *buildChannelDialog(const std::string &current, const std::string &asked,
                               std::vector<DialogButton> buttons);
 
+// `markdown` is the changelog's own text, rendered rather than shown as it is written.
+AdwDialog *buildChangelogsDialog(const std::string &title, const std::string &version,
+                                 const std::string &markdown);
+
 } // namespace tuxblox

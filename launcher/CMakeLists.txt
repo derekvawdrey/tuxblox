@@ -224,6 +224,7 @@ add_library(launcher_core STATIC
     src/roblox_log_capture.cpp
     src/roblox_deploy.cpp
     src/roblox_autoupdate.cpp
+    src/image_fetch.cpp
     src/markdown.cpp
     src/roblox_registry.cpp
     src/prefix_file_bridge.cpp
@@ -338,6 +339,7 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         src/ui_adw/page_settings.cpp
         src/ui_adw/page_client.cpp
         src/ui_adw/page_engine.cpp
+        src/ui_adw/markdown_view.cpp
         src/ui_adw/page_about.cpp
         src/ui_adw/home_card_state.cpp
         src/ui_adw/sessions_page_state.cpp

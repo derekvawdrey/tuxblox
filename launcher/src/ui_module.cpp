@@ -43,6 +43,7 @@ struct Module {
     int (*showErrorAction)(const char*, const char*, const char*) = nullptr;
     void (*showErrorCopy)(const char*, const char*, const char*) = nullptr;
     int (*showChannelChange)(const char*, const char*) = nullptr;
+    void (*showChangelogs)(const char*, const char*) = nullptr;
     int (*showRequested)(const char*, const char*, const char*, int, int, int, int*) = nullptr;
     char* (*scaleIcon)(const char*, unsigned long, int, unsigned long*) = nullptr;
     char* (*trimIcon)(const char*, unsigned long, unsigned long*) = nullptr;
@@ -102,6 +103,7 @@ Module& moduleOnce() {
             bind(module.handle, "tuxblox_show_error_box_with_action", module.showErrorAction, error) &&
             bind(module.handle, "tuxblox_show_error_box_with_copy", module.showErrorCopy, error) &&
             bind(module.handle, "tuxblox_show_channel_change_box", module.showChannelChange, error) &&
+            bind(module.handle, "tuxblox_show_changelogs_box", module.showChangelogs, error) &&
             bind(module.handle, "tuxblox_show_requested_box", module.showRequested, error) &&
             bind(module.handle, "tuxblox_scale_png_icon", module.scaleIcon, error) &&
             bind(module.handle, "tuxblox_trim_png_icon", module.trimIcon, error);
@@ -143,6 +145,12 @@ bool showChannelChangeBox(const std::string& current, const std::string& asked) 
     Module& m = moduleOnce();
     if (m.handle == nullptr) { complainOnce(m); return false; }
     return m.showChannelChange(current.c_str(), asked.c_str()) != 0;
+}
+
+void showChangelogsBox(const std::string& version, const std::string& markdown) {
+    Module& m = moduleOnce();
+    if (m.handle == nullptr) { complainOnce(m); return; }
+    m.showChangelogs(version.c_str(), markdown.c_str());
 }
 
 void showErrorMessageBoxWithCopy(const std::string& title, const std::string& message,

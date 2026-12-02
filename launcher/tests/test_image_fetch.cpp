@@ -80,6 +80,19 @@ void a_zero_cap_fetches_nothing() {
     assert(fetchImage("https://tuxblox.net/a.png", 0).empty());
 }
 
+void only_real_image_bytes_are_accepted() {
+    assert(imageBytes(std::string("\x89PNG\r\n\x1a\n", 8) + "rest"));
+    assert(imageBytes(std::string("\xff\xd8\xff", 3) + "rest"));
+    assert(imageBytes("GIF89a and the rest"));
+    assert(imageBytes("RIFF\x01\x02\x03\x04WEBPVP8 "));
+
+    assert(!imageBytes("<!DOCTYPE html><html>not an image</html>"));
+    assert(!imageBytes("#!/bin/sh\nrm -rf /\n"));
+    assert(!imageBytes("RIFF\x01\x02\x03\x04WAVEfmt "));
+    assert(!imageBytes("GIF"));
+    assert(!imageBytes(""));
+}
+
 } // namespace
 
 int main() {
@@ -91,6 +104,7 @@ int main() {
     a_single_chunk_larger_than_the_cap_is_refused();
     the_cap_arithmetic_does_not_wrap();
     a_zero_cap_fetches_nothing();
+    only_real_image_bytes_are_accepted();
     std::printf("image_fetch: all tests passed\n");
     return 0;
 }

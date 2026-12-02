@@ -26,6 +26,8 @@ bool imageUrlAllowed(const std::string& url);
 
 bool appendCapped(std::string& into, const char* data, std::size_t size, std::size_t cap);
 
+bool imageBytes(const std::string& body);
+
 std::string fetchImage(const std::string& url, std::size_t cap = kImageByteCap);
 
 } // namespace tuxblox

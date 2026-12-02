@@ -37,9 +37,7 @@ std::size_t writeCapped(char* data, std::size_t size, std::size_t count, void* u
     return bytes;
 }
 
-bool looksLikeImage(const std::string& contentType, const std::string& body) {
-    if (contentType.rfind("image/", 0) == 0) return true;
-    if (!contentType.empty()) return false;
+bool looksLikeImageBody(const std::string& body) {
     if (body.rfind("\x89PNG\r\n\x1a\n", 0) == 0) return true;
     if (body.rfind("\xff\xd8\xff", 0) == 0) return true;
     if (body.rfind("GIF8", 0) == 0) return true;
@@ -47,6 +45,8 @@ bool looksLikeImage(const std::string& contentType, const std::string& body) {
 }
 
 } // namespace
+
+bool imageBytes(const std::string& body) { return looksLikeImageBody(body); }
 
 bool imageUrlAllowed(const std::string& url) {
     if (url.size() < 9 || url.size() > 2048) return false;
@@ -91,13 +91,10 @@ std::string fetchImage(const std::string& url, std::size_t cap) {
     const CURLcode code = curl_easy_perform(pCurl);
     long status = 0;
     curl_easy_getinfo(pCurl, CURLINFO_RESPONSE_CODE, &status);
-    const char* pType = nullptr;
-    curl_easy_getinfo(pCurl, CURLINFO_CONTENT_TYPE, &pType);
-    const std::string contentType = pType != nullptr ? pType : "";
     curl_easy_cleanup(pCurl);
 
-    if (code != CURLE_OK || status != 200 || sink.body.empty()) return std::string();
-    if (!looksLikeImage(contentType, sink.body)) return std::string();
+    if (code != CURLE_OK || status != 200) return std::string();
+    if (!imageBytes(sink.body)) return std::string();
     return sink.body;
 }
 

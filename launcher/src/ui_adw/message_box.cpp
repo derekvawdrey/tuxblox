@@ -226,6 +226,15 @@ bool showChannelChangeBox(const std::string &current, const std::string &asked) 
     return allowed;
 }
 
+void showChangelogsBox(const std::string &version, const std::string &markdown) {
+    bool startedGtk = false;
+    if (!startInterface(&startedGtk)) return;
+
+    runDialog(buildChangelogsDialog(i18n::tr("What's new"), version, markdown), nullptr);
+
+    if (startedGtk) restoreBundledEnvironment();
+}
+
 bool showErrorMessageBoxWithAction(const std::string &title, const std::string &message, const std::string &actionLabel) {
     bool startedGtk = false;
     if (!startInterface(&startedGtk)) {

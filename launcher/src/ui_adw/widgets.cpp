@@ -16,6 +16,8 @@
 
 #include "widgets.h"
 
+#include "asset_theme_tokens.h"
+
 #include "flag_startup.h"
 #include "seasonal.h"
 #include "adw_look.h"
@@ -101,6 +103,11 @@ static void tb_symbolic_icon_init(TbSymbolicIcon *pSelf) {
 namespace tuxblox {
 
 namespace {
+
+// The dark theme's tokens, kept in assets/theme-tokens.css so a colour is edited as CSS rather than as a C string.
+std::string themeTokens() {
+    return std::string(reinterpret_cast<const char *>(kAssetThemeTokens), kAssetThemeTokensLen);
+}
 
 const char LauncherStyles[] =
     // libadwaita puts a pencil on every editable row, from an icon theme TuxBlox does not ship, so it drew as a broken-image box
@@ -219,6 +226,12 @@ void applyLauncherTheme(const std::string &wanted) {
     static bool installed = false;
     if (!installed) {
         installed = true;
+        GtkCssProvider *pTokens = gtk_css_provider_new();
+        gtk_css_provider_load_from_string(pTokens, themeTokens().c_str());
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pTokens),
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_object_unref(pTokens);
+
         GtkCssProvider *pProvider = gtk_css_provider_new();
         gtk_css_provider_load_from_string(pProvider, LauncherStyles);
         gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pProvider),

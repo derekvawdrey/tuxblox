@@ -4,8 +4,11 @@
 @define-color tbx_card #1c1e23;
 @define-color tbx_control #2a2c32;
 @define-color tbx_icon_tile #25282e;
+@define-color tbx_card_border #2a2d33;
+@define-color tbx_nested_row #18191d;
 @define-color tbx_segment #2d3036;
 @define-color tbx_row_sep #26282e;
+@define-color tbx_rail_selected #23252b;
 @define-color tbx_rail_divider #24262b;
 @define-color tbx_log_surface #0e0f12;
 @define-color tbx_btn_border #3a3d44;
@@ -13,6 +16,7 @@
 @define-color tbx_session_wash #1a2a23;
 @define-color tbx_unsaved_wash #1f2a25;
 @define-color tbx_unsaved_bar #221f17;
+@define-color tbx_unsaved_bar_border #3a3320;
 @define-color tbx_dialog_icon #2b2618;
 @define-color tbx_green #3ccf8e;
 @define-color tbx_green_running #7fd4a8;
@@ -21,6 +25,12 @@
 @define-color tbx_amber #e5c07b;
 @define-color tbx_unsaved_text #e9dcc0;
 @define-color tbx_red #ff9b8f;
+@define-color tbx_danger_card #1d1617;
+@define-color tbx_danger_border #4a2a2a;
+@define-color tbx_danger_sep #3a2424;
+@define-color tbx_danger_text #b7a3a3;
+@define-color tbx_danger_btn #5a3030;
+@define-color tbx_uninstall #b3372e;
 @define-color tbx_text #eceef2;
 @define-color tbx_text_bright #c6cad2;
 @define-color tbx_text_muted #9aa0aa;
@@ -36,7 +46,7 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 
 .tbx-rail { background-color: @tbx_rail; }
 .tbx-rail-item { border-radius: 10px; min-height: 52px; padding: 6px 4px; }
-.tbx-rail-item:selected, .tbx-rail-item:checked { background-color: @tbx_card; }
+.tbx-rail-item:selected, .tbx-rail-item:checked { background-color: @tbx_rail_selected; }
 .tbx-rail-item label { font-size: 11px; color: @tbx_text_muted; }
 .tbx-rail-item:checked label { color: @tbx_text; }
 .tbx-rail-info { border-radius: 10px; min-height: 40px; }
@@ -46,7 +56,11 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-caption { font-size: 11px; font-weight: 600; letter-spacing: 0.66px; color: @tbx_text_dim; }
 .tbx-section-heading { font-size: 11px; font-weight: 600; letter-spacing: 0.72px; color: @tbx_text_dim; }
 
-.tbx-card { background-color: @tbx_card; border: 1px solid @tbx_row_sep; border-radius: 12px; }
+.tbx-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 12px; }
+.tbx-panel-head { background-color: @tbx_session_wash; border-radius: 11px 11px 0 0; }
+.tbx-title { font-weight: 600; }
+.tbx-value { font-weight: 700; }
+.tbx-footer { font-size: 12px; color: @tbx_text_muted; }
 .tbx-row { min-height: 32px; }
 .tbx-row-sep { background-color: @tbx_row_sep; min-height: 1px; }
 .tbx-row-title { font-weight: 500; }
@@ -56,6 +70,7 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-wash-session { background-color: @tbx_session_wash; border-radius: 10px; }
 .tbx-wash-session .tbx-row-subtitle { color: @tbx_text_on_green; }
 .tbx-wash-unsaved { background-color: @tbx_unsaved_wash; }
+.tbx-nested-row { background-color: @tbx_nested_row; }
 .tbx-dot { border-radius: 99px; min-width: 7px; min-height: 7px; }
 .tbx-dot-green { background-color: @tbx_green; }
 .tbx-dot-blue { background-color: @tbx_blue; }
@@ -63,27 +78,34 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-dot-red { background-color: @tbx_red; }
 .tbx-dot-neutral { background-color: @tbx_text_dim; }
 
-.tbx-stat { background-color: @tbx_card; border: 1px solid @tbx_row_sep; border-radius: 10px; }
+.tbx-stat { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 10px; }
 .tbx-stat-label { font-size: 12px; color: @tbx_text_muted; }
 .tbx-stat-value { font-size: 18px; font-weight: 600; color: @tbx_text; }
 
 .tbx-pill { background-color: @tbx_icon_tile; border-radius: 99px; font-size: 12px; font-weight: 600; padding: 2px 10px; }
 .tbx-icon-tile { background-color: @tbx_icon_tile; border-radius: 9px; min-width: 36px; min-height: 36px; }
 
-.tbx-btn-primary { background-color: @tbx_green_solid; color: @tbx_text; border-radius: 8px; font-weight: 600; min-height: 32px; }
-.tbx-btn-outline { background-color: transparent; border: 1px solid @tbx_btn_border; color: @tbx_text; border-radius: 8px; font-weight: 500; min-height: 32px; }
-.tbx-btn-danger { background-color: transparent; border: 1px solid @tbx_red_border; color: @tbx_red; border-radius: 8px; font-weight: 500; min-height: 32px; }
-.tbx-btn-light { background-color: @tbx_text; color: @tbx_page; border-radius: 8px; font-weight: 600; min-height: 32px; }
+.tbx-btn-primary, .tbx-btn-outline, .tbx-btn-danger, .tbx-btn-light {
+  background-image: none; box-shadow: none; text-shadow: none; outline: none;
+  border-radius: 8px; min-height: 32px; padding: 0 12px;
+}
+.tbx-btn-primary { background-color: @tbx_green_solid; border: 1px solid @tbx_green_solid; color: @tbx_text; font-weight: 600; }
+.tbx-btn-outline { background-color: transparent; border: 1px solid @tbx_btn_border; color: @tbx_text; font-weight: 500; }
+.tbx-btn-danger { background-color: transparent; border: 1px solid @tbx_red_border; color: @tbx_red; font-weight: 500; }
+.tbx-btn-light { background-color: @tbx_text; border: 1px solid @tbx_text; color: @tbx_page; font-weight: 600; }
+.tbx-btn-lg { border-radius: 9px; min-height: 36px; padding: 0 14px; }
+.tbx-btn-sm { font-size: 12px; min-height: 32px; }
+.tbx-icon-button { min-width: 32px; min-height: 32px; padding: 0; }
 
 .tbx-dropdown { background-color: @tbx_page; border-radius: 8px; min-height: 32px; }
 .tbx-segment-trough { background-color: @tbx_card; border-radius: 9px; min-height: 28px; padding: 2px; }
 .tbx-segment { border-radius: 7px; font-size: 12px; font-weight: 500; color: @tbx_text_muted; }
 .tbx-segment:checked { background-color: @tbx_segment; font-weight: 600; color: @tbx_text; }
 
-.tbx-unsaved-bar { background-color: @tbx_unsaved_bar; min-height: 34px; }
+.tbx-unsaved-bar { background-color: @tbx_unsaved_bar; border-top: 1px solid @tbx_unsaved_bar_border; min-height: 34px; }
 .tbx-unsaved-bar label { color: @tbx_unsaved_text; }
 
-.tbx-log { background-color: @tbx_log_surface; border: 1px solid @tbx_row_sep; border-radius: 10px; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+.tbx-log { background-color: @tbx_log_surface; border: 1px solid @tbx_card_border; border-radius: 10px; font-family: "JetBrains Mono", monospace; font-size: 11px; }
 .tbx-log-own { color: @tbx_text_muted; }
 .tbx-log-client { color: @tbx_text; }
 .tbx-log-url { color: @tbx_amber; }
@@ -92,6 +114,8 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-dialog-chrome { background-color: @tbx_titlebar; }
 .tbx-dialog-icon { background-color: @tbx_dialog_icon; border-radius: 99px; min-width: 40px; min-height: 40px; }
 
-.tbx-link { color: @tbx_text_bright; }
+.tbx-link { background: none; border: none; box-shadow: none; padding: 0 2px; }
+.tbx-link, .tbx-link label { color: @tbx_text_bright; text-decoration: underline; }
 .tbx-running { color: @tbx_green_running; }
+.tbx-amber-text { color: @tbx_amber; }
 .tbx-crashed { color: @tbx_red; }

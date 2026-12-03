@@ -373,6 +373,10 @@ add_executable(test_mac_client test_mac_client.cpp)
 target_link_libraries(test_mac_client PRIVATE launcher_core)
 add_test(NAME mac_client COMMAND test_mac_client)
 
+add_executable(test_uninstall_roblox test_uninstall_roblox.cpp)
+target_link_libraries(test_uninstall_roblox PRIVATE launcher_core)
+add_test(NAME uninstall_roblox COMMAND test_uninstall_roblox)
+
 add_executable(test_i18n ${TUXBLOX_I18N_DIR}/tests/test_i18n.cpp)
 target_link_libraries(test_i18n PRIVATE launcher_core)
 add_test(NAME i18n COMMAND test_i18n)

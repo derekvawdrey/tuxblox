@@ -324,17 +324,21 @@ void SettingsPage::buildDangerZone() {
               i18n::tr("Force-kills any Roblox instance running under TuxBlox. Unsaved work will be lost."),
               i18n::tr("Terminate"), "tbx-btn-danger", G_CALLBACK(onTerminate), &pTerminate_);
     actionRow(card, i18n::tr("Reset the Runtime"),
-              i18n::tr("Resets the virtual drive back to defaults. Your settings are kept, and every installed Roblox is removed."),
+              i18n::tr("Resets the virtual drive back to defaults. Your settings are kept, and Roblox is downloaded again on the next launch."),
               i18n::tr("Reset"), "tbx-btn-danger", G_CALLBACK(onWipe), &pWipe_);
+    actionRow(card, i18n::tr("Uninstall Roblox"),
+              i18n::tr("Removes every installed Roblox Player and Studio. TuxBlox and your settings are kept."),
+              i18n::tr("Uninstall"), "tbx-btn-danger", G_CALLBACK(onUninstallRoblox), &pUninstallRoblox_);
 
     if constexpr (!kFlatpakBuild) {
-        actionRow(card, i18n::tr("Uninstall TuxBlox"),
-                  i18n::tr("Removes the virtual drive, shortcuts, file associations and TuxBlox."),
+        actionRow(card, i18n::tr("Uninstall TuxBlox"), "",
                   i18n::tr("Uninstall"), "tbx-btn-uninstall-solid", G_CALLBACK(onUninstall), &pUninstall_);
     }
 
     pWipeError_ = errorLabel();
     gtk_box_append(GTK_BOX(pGroup), pWipeError_);
+    pUninstallRobloxError_ = errorLabel();
+    gtk_box_append(GTK_BOX(pGroup), pUninstallRobloxError_);
     if constexpr (!kFlatpakBuild) {
         pUninstallError_ = errorLabel();
         gtk_box_append(GTK_BOX(pGroup), pUninstallError_);
@@ -505,8 +509,15 @@ gboolean SettingsPage::onTerminateReset(gpointer data) {
 void SettingsPage::onWipe(GtkButton *pButton, gpointer data) {
     App *pApp = &static_cast<SettingsPage *>(data)->app_;
     confirmDestructive(GTK_WIDGET(pButton), i18n::tr("Reset the runtime?"),
-                       i18n::tr("Every installed Roblox goes with it. Your settings and engine settings are kept."),
+                       i18n::tr("The virtual drive is built again from scratch. Your settings and engine settings are kept, and Roblox is downloaded again on the next launch."),
                        i18n::tr("Reset"), [pApp] { pApp->requestWipePrefix(); });
+}
+
+void SettingsPage::onUninstallRoblox(GtkButton *pButton, gpointer data) {
+    App *pApp = &static_cast<SettingsPage *>(data)->app_;
+    confirmDestructive(GTK_WIDGET(pButton), i18n::tr("Uninstall Roblox?"),
+                       i18n::tr("Every installed Player and Studio is removed. Launching downloads Roblox again."),
+                       i18n::tr("Uninstall"), [pApp] { pApp->requestUninstallRoblox(); });
 }
 
 void SettingsPage::onUninstall(GtkButton *pButton, gpointer data) {
@@ -554,6 +565,11 @@ void SettingsPage::update(const AppSnapshot &snap) {
     gtk_widget_set_sensitive(GTK_WIDGET(pWipe_), !snap.wipePrefix.inProgress);
     setButtonLabel(pWipe_, snap.wipePrefix.inProgress ? i18n::tr("Resetting…") : i18n::tr("Reset"));
     showError(pWipeError_, snap.wipePrefix.errorMessage);
+
+    gtk_widget_set_sensitive(GTK_WIDGET(pUninstallRoblox_), !snap.uninstallRoblox.inProgress);
+    setButtonLabel(pUninstallRoblox_, snap.uninstallRoblox.inProgress ? i18n::tr("Removing…")
+                                                                      : i18n::tr("Uninstall"));
+    showError(pUninstallRobloxError_, snap.uninstallRoblox.errorMessage);
 
     if constexpr (!kFlatpakBuild) {
         gtk_widget_set_sensitive(GTK_WIDGET(pUninstall_), !snap.uninstall.inProgress);

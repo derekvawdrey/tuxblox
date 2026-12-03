@@ -81,6 +81,7 @@ private:
     static void onTerminate(GtkButton *pButton, gpointer data);
     static gboolean onTerminateReset(gpointer data);
     static void onWipe(GtkButton *pButton, gpointer data);
+    static void onUninstallRoblox(GtkButton *pButton, gpointer data);
     static void onUninstall(GtkButton *pButton, gpointer data);
 
     App &app_;
@@ -109,6 +110,8 @@ private:
     GtkButton *pTerminate_ = nullptr;
     bool terminateAwaited_ = false;
     GtkButton *pWipe_ = nullptr;
+    GtkButton *pUninstallRoblox_ = nullptr;
+    GtkWidget *pUninstallRobloxError_ = nullptr;
     GtkWidget *pWipeError_ = nullptr;
     GtkButton *pUninstall_ = nullptr;
     GtkWidget *pUninstallError_ = nullptr;

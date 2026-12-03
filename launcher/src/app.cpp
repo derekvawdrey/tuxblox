@@ -106,6 +106,7 @@ App::~App() {
     if (runtimeInstallThread_.joinable()) runtimeInstallThread_.join();
     if (uninstallThread_.joinable()) uninstallThread_.join();
     if (wipePrefixThread_.joinable()) wipePrefixThread_.join();
+    if (uninstallRobloxThread_.joinable()) uninstallRobloxThread_.join();
     if (versionInstallThread_.joinable()) versionInstallThread_.join();
 }
 
@@ -375,6 +376,51 @@ void App::wipePrefixThreadMain() {
     std::lock_guard<std::mutex> lock(mutex_);
     snapshot_.wipePrefix.inProgress = false;
     snapshot_.wipePrefix.errorMessage = error;
+    snapshot_.versions = loadInstalledVersions(installDir_);
+}
+
+void App::requestUninstallRoblox() {
+    if (uninstallRobloxThread_.joinable()) return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const VersionInstallPhase phase = snapshot_.versionInstall.phase;
+        if (phase != VersionInstallPhase::Idle && phase != VersionInstallPhase::Done &&
+            phase != VersionInstallPhase::Error) {
+            return;
+        }
+        if (snapshot_.wipePrefix.inProgress) return;
+        snapshot_.uninstallRoblox.inProgress = true;
+        snapshot_.uninstallRoblox.errorMessage.clear();
+    }
+    uninstallRobloxThread_ = std::thread(&App::uninstallRobloxThreadMain, this);
+}
+
+void App::uninstallRobloxThreadMain() {
+    namespace fs = std::filesystem;
+    std::string error;
+
+    auto clear = [&error](const std::string& dir) {
+        std::error_code ec;
+        if (!fs::exists(dir, ec) || ec) return;
+        for (const auto& entry : fs::directory_iterator(dir, ec)) {
+            if (ec) break;
+            std::error_code removeEc;
+            fs::remove_all(entry.path(), removeEc);
+            if (removeEc && error.empty()) {
+                error = i18n::trf("Failed to remove {0}: {1}",
+                                  {entry.path().string(), removeEc.message()});
+            }
+        }
+    };
+
+    for (const LaunchTarget target : {LaunchTarget::Player, LaunchTarget::Studio}) {
+        clear(macclient::clientRoot(installDir_, target));
+    }
+    clear(prefixVersionsDir(installDir_));
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    snapshot_.uninstallRoblox.inProgress = false;
+    snapshot_.uninstallRoblox.errorMessage = error;
     snapshot_.versions = loadInstalledVersions(installDir_);
 }
 

@@ -63,10 +63,16 @@ struct TerminateProgress {
     int signalled = -1;
 };
 
+struct UninstallRobloxProgress {
+    bool inProgress = false;
+    std::string errorMessage;
+};
+
 struct AppSnapshot {
     UpdateProgress update;
     UninstallProgress uninstall;
     WipePrefixProgress wipePrefix;
+    UninstallRobloxProgress uninstallRoblox;
     TerminateProgress terminate;
     Tab activeTab = Tab::Start;
     Settings settings;
@@ -119,6 +125,7 @@ public:
     void requestClearClientCache();
 
     void requestWipePrefix();
+    void requestUninstallRoblox();
 
     void requestStopSessions(LaunchTarget target);
 
@@ -151,6 +158,7 @@ private:
     bool prepareInstallerHandoff(const ReleaseFile& release, const std::string& releaseJson);
     void uninstallThreadMain();
     void wipePrefixThreadMain();
+    void uninstallRobloxThreadMain();
     void recordEndedSessions(const std::vector<Session>& previous,
                              const std::vector<Session>& merged);
     void sessionPollThreadMain();
@@ -205,6 +213,7 @@ private:
     std::thread uninstallThread_;
     std::thread versionInstallThread_;
     std::thread wipePrefixThread_;
+    std::thread uninstallRobloxThread_;
 };
 
 } // namespace tuxblox

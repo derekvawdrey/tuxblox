@@ -87,14 +87,17 @@ AboutPage::AboutPage(std::string installDir) : installDir_(std::move(installDir)
 GtkWidget *AboutPage::widget() const { return pRoot_; }
 
 GtkWidget *AboutPage::buildHeader() {
-    GtkWidget *pMark = iconImage(kAssetPlay, kAssetPlayLen, 22);
-    gtk_widget_set_halign(pMark, GTK_ALIGN_CENTER);
-    gtk_widget_set_valign(pMark, GTK_ALIGN_CENTER);
-    GtkWidget *pTile = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_add_css_class(pTile, "tbx-product-tile");
+    GdkPaintable *pLogo = logoPaintable(kTuxbloxLogoPng, kTuxbloxLogoPngLen, 56);
+    GtkWidget *pTile;
+    if (pLogo != nullptr) {
+        pTile = gtk_image_new_from_paintable(pLogo);
+        g_object_unref(pLogo);
+    } else {
+        pTile = gtk_image_new_from_icon_name("tuxblox");
+    }
+    gtk_image_set_pixel_size(GTK_IMAGE(pTile), 56);
     gtk_widget_set_valign(pTile, GTK_ALIGN_CENTER);
     gtk_widget_set_halign(pTile, GTK_ALIGN_START);
-    gtk_box_append(GTK_BOX(pTile), pMark);
 
     const AboutVersions versions =
         aboutVersions(installDir_, kTuxBloxVersion, releaseVersion(), releaseChannel());

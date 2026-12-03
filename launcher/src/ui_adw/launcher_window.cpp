@@ -274,7 +274,7 @@ GtkWidget *buildChrome(WindowUi &ui) {
     GtkWidget *pHeader = adw_header_bar_new();
     gtk_widget_add_css_class(pHeader, "tbx-titlebar");
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(pHeader), pTitle);
-    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(pHeader), ":minimize,close");
+    adw_header_bar_set_decoration_layout(ADW_HEADER_BAR(pHeader), ":minimize,maximize,close");
     adw_header_bar_pack_start(ADW_HEADER_BAR(pHeader), pBrand);
     if (ui.pUpdateButton != nullptr) adw_header_bar_pack_end(ADW_HEADER_BAR(pHeader), ui.pUpdateButton);
 

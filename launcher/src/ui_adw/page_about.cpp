@@ -178,20 +178,29 @@ void AboutPage::onLicences(GtkButton *, gpointer data) {
 }
 
 void AboutPage::update(const AppSnapshot &snap) {
+    const char *pText = "";
+    const char *pClass = "tbx-footer";
     switch (snap.update.phase) {
     case UpdatePhase::UpToDate:
-        gtk_label_set_text(pState_, i18n::tr("Up to date"));
+        pText = snap.updateAvailableVersion ? i18n::tr("Update available") : i18n::tr("Up to date");
+        pClass = snap.updateAvailableVersion ? "tbx-amber-text" : "tbx-running";
         break;
     case UpdatePhase::Error:
-        gtk_label_set_text(pState_, i18n::tr("Update check failed"));
+        pText = i18n::tr("Update check failed");
+        pClass = "tbx-crashed";
         break;
     case UpdatePhase::Idle:
-        gtk_label_set_text(pState_, "");
         break;
     default:
-        gtk_label_set_text(pState_, i18n::tr("Checking for updates"));
+        pText = i18n::tr("Checking for updates");
         break;
     }
+
+    gtk_label_set_text(pState_, pText);
+    for (const char *pOther : {"tbx-running", "tbx-amber-text", "tbx-crashed", "tbx-footer"}) {
+        if (g_strcmp0(pOther, pClass) != 0) gtk_widget_remove_css_class(GTK_WIDGET(pState_), pOther);
+    }
+    gtk_widget_add_css_class(GTK_WIDGET(pState_), pClass);
 }
 
 } // namespace tuxblox

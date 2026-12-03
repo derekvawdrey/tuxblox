@@ -39,7 +39,8 @@
 
 window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 
-.tbx-titlebar { background-color: @tbx_titlebar; min-height: 44px; }
+.tbx-titlebar { background-color: @tbx_titlebar; min-height: 28px; padding: 0 4px; }
+.tbx-titlebar windowcontrols button { min-width: 22px; min-height: 22px; padding: 0; margin: 0 2px; }
 .tbx-titlebar-title { font-weight: 600; color: @tbx_text_bright; }
 .tbx-mark { background-color: @tbx_green_solid; border-radius: 6px; min-width: 20px; min-height: 20px; }
 .tbx-window-button { background-color: @tbx_control; border-radius: 99px; min-width: 28px; min-height: 28px; padding: 0; }

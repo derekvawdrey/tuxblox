@@ -74,7 +74,7 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
     gtk_widget_add_css_class(pBox, "tbx-page");
     gtk_widget_set_margin_start(pBox, 24);
     gtk_widget_set_margin_end(pBox, 24);
-    gtk_widget_set_margin_top(pBox, 16);
+    gtk_widget_set_margin_top(pBox, 20);
     gtk_widget_set_margin_bottom(pBox, 16);
 
     GtkWidget *pTitle = tbxLabel("", "title-1");
@@ -90,7 +90,7 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
     gtk_box_append(GTK_BOX(pBox), pCards_);
 
     pPanel_ = buildPanel();
-    gtk_widget_set_margin_top(pPanel_, 14);
+    gtk_widget_set_margin_top(pPanel_, 15);
     gtk_box_append(GTK_BOX(pBox), pPanel_);
 
     pUpdateStatus_ = tbxLabel("", "heading");
@@ -179,8 +179,8 @@ GtkWidget *HomePage::buildCard(Card &card, const char *pTitle) {
     GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_widget_set_margin_start(pInner, 16);
     gtk_widget_set_margin_end(pInner, 16);
-    gtk_widget_set_margin_top(pInner, 14);
-    gtk_widget_set_margin_bottom(pInner, 14);
+    gtk_widget_set_margin_top(pInner, 12);
+    gtk_widget_set_margin_bottom(pInner, 12);
     gtk_box_append(GTK_BOX(pInner), pText);
     gtk_box_append(GTK_BOX(pInner), pButton);
 
@@ -205,8 +205,8 @@ GtkWidget *HomePage::buildPanel() {
     gtk_widget_add_css_class(pHead, "tbx-panel-head");
     gtk_widget_set_margin_start(pHead, 16);
     gtk_widget_set_margin_end(pHead, 10);
-    gtk_widget_set_margin_top(pHead, 9);
-    gtk_widget_set_margin_bottom(pHead, 9);
+    gtk_widget_set_margin_top(pHead, 7);
+    gtk_widget_set_margin_bottom(pHead, 7);
     gtk_box_append(GTK_BOX(pHead), tbxDot(8, "tbx-dot-green"));
     gtk_box_append(GTK_BOX(pHead), pTitle);
     gtk_box_append(GTK_BOX(pHead), pOpen);
@@ -280,7 +280,7 @@ void HomePage::setPanel(const AppSnapshot &snap) {
             gtk_box_append(GTK_BOX(pStats), pCpu);
 
             GtkWidget *pShow = gtk_button_new_with_label(i18n::tr("Show"));
-            gtk_widget_add_css_class(pShow, "tbx-btn-outline");
+            gtk_widget_add_css_class(pShow, "tbx-btn-light");
             gtk_widget_add_css_class(pShow, "tbx-btn-sm");
             gtk_widget_set_valign(pShow, GTK_ALIGN_CENTER);
             gtk_widget_set_tooltip_text(pShow, i18n::tr("Show this session and its log"));
@@ -296,8 +296,8 @@ void HomePage::setPanel(const AppSnapshot &snap) {
             gtk_widget_add_css_class(pRow, "tbx-row");
             gtk_widget_set_margin_start(pRow, 16);
             gtk_widget_set_margin_end(pRow, 14);
-            gtk_widget_set_margin_top(pRow, 12);
-            gtk_widget_set_margin_bottom(pRow, 12);
+            gtk_widget_set_margin_top(pRow, 7);
+            gtk_widget_set_margin_bottom(pRow, 7);
             gtk_box_append(GTK_BOX(pRow), pTile);
             gtk_box_append(GTK_BOX(pRow), pName);
             gtk_box_append(GTK_BOX(pRow), pStats);

@@ -68,7 +68,7 @@ AboutPage::AboutPage(std::string installDir) : installDir_(std::move(installDir)
     gtk_widget_set_size_request(pColumn, 450, -1);
     gtk_widget_set_halign(pColumn, GTK_ALIGN_CENTER);
     gtk_widget_set_hexpand(pColumn, FALSE);
-    gtk_widget_set_margin_top(pColumn, 56);
+    gtk_widget_set_margin_top(pColumn, 36);
     gtk_box_append(GTK_BOX(pColumn), buildHeader());
     gtk_box_append(GTK_BOX(pColumn), buildLinks());
 

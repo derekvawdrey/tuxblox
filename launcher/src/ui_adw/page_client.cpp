@@ -39,7 +39,7 @@ GtkWidget *dropDown(const char *const *ppItems) {
 }
 
 GtkWidget *sectionBox(const std::string &caption, GtkWidget *pCard) {
-    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_box_append(GTK_BOX(pBox), tbxLabel(caption, "tbx-caption"));
     gtk_box_append(GTK_BOX(pBox), pCard);
     return pBox;
@@ -63,10 +63,10 @@ ClientPage::ClientPage(App &app) : app_(app) {
 
     pError_ = errorLabel();
 
-    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 18);
+    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_widget_set_margin_start(pBox, 24);
     gtk_widget_set_margin_end(pBox, 24);
-    gtk_widget_set_margin_top(pBox, 18);
+    gtk_widget_set_margin_top(pBox, 20);
     gtk_widget_set_margin_bottom(pBox, 18);
     gtk_box_append(GTK_BOX(pBox), pCards);
     gtk_box_append(GTK_BOX(pBox), pProgressBox);
@@ -118,15 +118,15 @@ GtkWidget *ClientPage::buildCard(Card &card, const char *pTitle) {
     gtk_box_append(GTK_BOX(pActions), card.pUninstall);
     gtk_box_append(GTK_BOX(pActions), card.pDownload);
 
-    GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_margin_start(pInner, 18);
     gtk_widget_set_margin_end(pInner, 18);
-    gtk_widget_set_margin_top(pInner, 16);
-    gtk_widget_set_margin_bottom(pInner, 16);
+    gtk_widget_set_margin_top(pInner, 15);
+    gtk_widget_set_margin_bottom(pInner, 15);
     gtk_box_append(GTK_BOX(pInner), pCaption);
     gtk_box_append(GTK_BOX(pInner), pVersion);
     gtk_box_append(GTK_BOX(pInner), pActions);
-    gtk_widget_set_margin_top(pActions, 8);
+    gtk_widget_set_margin_top(pActions, 4);
 
     GtkWidget *pCard = tbxCard();
     gtk_box_append(GTK_BOX(pCard), pInner);
@@ -135,7 +135,7 @@ GtkWidget *ClientPage::buildCard(Card &card, const char *pTitle) {
 
 GtkWidget *ClientPage::settingRow(const std::string &title, const std::string &subtitle,
                                   GtkWidget *pControl) {
-    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_hexpand(pText, TRUE);
     gtk_widget_set_valign(pText, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(pText), tbxLabel(title, "tbx-row-title"));
@@ -155,7 +155,7 @@ GtkWidget *ClientPage::buildChannel() {
 
     const char *pChoices[] = {nullptr, nullptr, nullptr, nullptr};
     pChoices[0] = i18n::tr("Allow");
-    pChoices[1] = i18n::tr("Prompt");
+    pChoices[1] = i18n::tr("Ask");
     pChoices[2] = i18n::tr("Block");
     pChannelChoice_ = dropDown(pChoices);
     g_signal_connect(pChannelChoice_, "notify::selected", G_CALLBACK(onChannelChanged), this);
@@ -166,7 +166,7 @@ GtkWidget *ClientPage::buildChannel() {
     gtk_box_append(GTK_BOX(pCard), tbxRowSeparator());
     gtk_box_append(GTK_BOX(pCard),
                    settingRow(i18n::tr("When Roblox changes your channel"),
-                              i18n::tr("Prompt asks each time. Allow or Block skips it."),
+                              i18n::tr("Ask shows a prompt each time. Allow or Block skips it."),
                               pChannelChoice_));
     return pCard;
 }

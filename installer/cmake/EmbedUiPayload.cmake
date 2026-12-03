@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 if(NOT TUXBLOX_UI_STACK_TAR)
-    set(TUXBLOX_UI_STACK_TAR "${CMAKE_SOURCE_DIR}/../shared/ui/dist/ui-stack-x86_64.tar.zst")
+    set(TUXBLOX_UI_STACK_TAR "${CMAKE_SOURCE_DIR}/../build/.artifacts/ui/ui-stack-x86_64.tar.zst")
 endif()
 if(NOT EXISTS "${TUXBLOX_UI_STACK_TAR}")
     message(FATAL_ERROR "${TUXBLOX_UI_STACK_TAR} is missing. Run `make installer` from the repository root.")

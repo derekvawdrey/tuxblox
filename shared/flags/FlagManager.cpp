@@ -390,12 +390,18 @@ void initFlags(const std::string& installDir, const std::string& channel,
     }).detach();
 }
 
+static bool forcedOff(const std::string& name) {
+    return name == "tbxFlagEnableExperimentalLinuxIntegration";
+}
+
 bool flagBool(const std::string& name) {
+    if (forcedOff(name)) return false;
     const std::optional<FlagValue> value = lookup(name);
     return value && value->type == FlagType::Bool && value->boolean;
 }
 
 bool flagBoolOffline(const std::string& installDir, const std::string& name) {
+    if (forcedOff(name)) return false;
     FlagTable table = defaultTable();
     // Skipped on an empty directory rather than read from the filesystem root.
     if (!installDir.empty()) {

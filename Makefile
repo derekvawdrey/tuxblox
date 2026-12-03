@@ -38,7 +38,7 @@ ART := $(BUILD)/.artifacts
 PROTON := $(ART)/proton
 UI_SUBMODULES := $(shell ls -d $(ROOT)/shared/ui/submodules/*/ 2>/dev/null | head -1)
 UI_REVS := $(shell git -C $(ROOT) ls-files --stage shared/ui/submodules 2>/dev/null | awk '{n=split($$4,p,"/"); print p[n]"="substr($$2,1,12)}' | tr '\n' ' ')
-UI_DIST := $(ROOT)/shared/ui/dist
+UI_DIST := $(ART)/ui
 
 NATIVE := $(BUILD)/native
 LAUNCHER := $(NATIVE)/TuxBloxLauncher
@@ -67,7 +67,7 @@ LIBADWAITA_HEAD = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show
 LIBADWAITA_SHORT = $(shell d=$(LIBADWAITA_DIR); [ "$$(git -C $$d rev-parse --show-toplevel 2>/dev/null)" = "$$d" ] || exit 0; printf '%s%s' "$$(git -C $$d rev-parse --short HEAD)" "$$([ -n "$$(git -C $$d status --porcelain)" ] && echo -dirty)")
 CCACHE_DIR ?= $(HOME)/.ccache
 
-UI_MOUNTS := -v $(CURDIR)/shared/ui/src:/ui-src:ro -v $(CURDIR)/shared/ui/dist/dev:/ui-dev:ro
+UI_MOUNTS := -v $(CURDIR)/shared/ui/src:/ui-src:ro -v $(UI_DIST)/dev:/ui-dev:ro
 UI_ARGS := -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_UI_SRC=/ui-src
 ifdef TUXBLOX_HEADLESS_ONLY
 UI_MOUNTS :=
@@ -78,7 +78,7 @@ WEBVIEW := $(ROOT)/compat/webkitgtk/prebuilt/webkitgtk-$(WEBKITGTK_VERSION)-x86_
 
 FIND := find -L
 SHARED_SRC := $(shell $(FIND) shared -type f \
-	-not -path 'shared/ui/dist/*' -not -path 'shared/ui/sources/*' \
+	-not -path 'shared/ui/submodules/*' \
 	-not -path 'shared/ui/libadwaita/*' 2>/dev/null)
 LAUNCHER_SRC := $(shell $(FIND) launcher/src launcher/cmake launcher/CMakeLists.txt -type f 2>/dev/null)
 INSTALLER_SRC := $(shell $(FIND) installer/src installer/cmake installer/CMakeLists.txt -type f 2>/dev/null)
@@ -167,7 +167,7 @@ FLATPAK_BUNDLE := $(FLATPAK_DIR)/net.tuxblox.TuxBlox.flatpak
 FLATPAK_MANIFEST := packaging/flatpak/net.tuxblox.TuxBlox.yml
 FLATPAK_LOCAL_MANIFEST := $(FLATPAK_DIR)/net.tuxblox.TuxBlox.local.yml
 # Only a working tree holds these, so a published manifest cannot name them
-FLATPAK_LOCAL_SKIPS := .superpowers build build.log logs workspace shared/ui/dist shared/ui/sources
+FLATPAK_LOCAL_SKIPS := .superpowers build build.log logs workspace
 
 FLATPAK_CMAKE_ARGS = -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DTUXBLOX_SYSTEM_LIBS=ON -DTUXBLOX_SYSTEM_UI=ON -DTUXBLOX_FLATPAK=ON \
@@ -359,7 +359,7 @@ copySource() {
     [ -n "$$sub" ] && path="$$path/$$sub"
     if [ -z "$$(ls -A "$$path" 2>/dev/null)" ]; then
         printf 'ERROR: submodule %s is empty\n' "$$name" >&2
-        printf '       run: git submodule update --init shared/ui/submodules/%s\n' "$$name" >&2
+        printf '       run: git submodule update --init --recursive shared/ui/submodules/%s\n' "$$name" >&2
         return 1
     fi
     rm -rf "$$destDir"
@@ -371,13 +371,12 @@ bootstrapAutotools() {
     local dir="$$1"
     cd "$$dir"
     [ -f configure ] && return 0
-    if [ -x ./autogen.sh ]; then NOCONFIGURE=1 ./autogen.sh
-    elif [ -x ./buildconf.sh ]; then ./buildconf.sh
-    elif [ -f configure.ac ] || [ -f configure.in ]; then autoreconf -fi
-    else
-        printf 'ERROR: %s carries no way to generate configure\n' "$$dir" >&2
+    if [ ! -f configure.ac ] && [ ! -f configure.in ]; then
+        printf 'ERROR: %s carries no configure.ac\n' "$$dir" >&2
         return 1
     fi
+    # Preferred over a project's own autogen.sh, which need not run libtoolize.
+    if [ -d m4 ]; then autoreconf -fi -I m4; else autoreconf -fi; fi
 }
 
 mesonBuild() {
@@ -914,7 +913,7 @@ $(UI): $(UI_SUBMODULES) Makefile | $(PODMAN)
 	    -v $(ROOT)/shared:/src:ro -v $(ROOT)/shared/ui/submodules:/submodules:ro \
 	    -v $(UI_DIST)/prefix:/opt/tuxblox-ui -v $(UI_DIST)/work:/build \
 	    -e JOBS="$(JOBS)" -e LIBADWAITA_SOURCE="$(LIBADWAITA_SHORT)" \
-	    -e FONTS_SOURCE="$(FONTS_SOURCE)" \
+	    -e FONTS_SOURCE="$(FONTS_SOURCE)" -e UI_REVS="$(UI_REVS)" \
 	    -e CC=gcc-14 -e CXX=g++-14 \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G \
 	    tuxblox-builder bash -s
@@ -1323,7 +1322,7 @@ clean:
 
 .PHONY: distclean
 distclean: clean
-	rm -rf $(UI_DIST) compat/sources
+	rm -rf compat/sources
 
 .PHONY: help
 help:

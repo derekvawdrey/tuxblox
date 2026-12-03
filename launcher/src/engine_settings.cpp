@@ -56,7 +56,6 @@ std::vector<EngineSetting> build() {
     api.section = rendering;
     api.title = i18n::tr("Graphics API");
     api.subtitle = i18n::tr("Automatic lets Roblox choose");
-    api.studioOnly = true;
     api.options = {automatic(),
                    {"Vulkan", "vulkan", {{"FFlagDebugGraphicsPreferVulkan", "True"}}},
                    {"OpenGL", "opengl", {{"FFlagDebugGraphicsPreferOpenGL", "True"}}}};

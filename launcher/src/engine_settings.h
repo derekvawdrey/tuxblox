@@ -27,7 +27,6 @@ enum class EngineControl { Choice, Toggle, Slider };
 
 struct EngineOption {
     std::string label;
-    // The stable identifier stored in the control; empty means Automatic, which writes nothing.
     std::string value;
     std::vector<FastFlag> flags;
 };
@@ -43,18 +42,14 @@ struct EngineSetting {
     int min = 0;
     int max = 100;
     std::string suffix;
-    // Roblox's allowlisted renderer flags reach the Windows client; the Player runs the macOS one.
-    bool studioOnly = false;
 };
 
 const std::vector<EngineSetting> &engineSettings();
 
-// Every flag name this setting can write, so applying a value can clear the ones it is replacing.
 std::vector<std::string> engineFlagNames(const EngineSetting &setting);
 
 std::vector<FastFlag> engineFlags(const EngineSetting &setting, const std::string &value);
 
-// What a flag set says this setting is, or empty for Automatic.
 std::string engineValue(const EngineSetting &setting, const std::vector<FastFlag> &flags);
 
 void applyEngineSetting(std::vector<FastFlag> &flags, const EngineSetting &setting,

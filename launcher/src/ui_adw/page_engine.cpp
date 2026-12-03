@@ -246,11 +246,8 @@ void EnginePage::seedControls() {
             gtk_drop_down_set_selected(GTK_DROP_DOWN(row.pControl), selected);
         }
 
-        const bool inert = setting.studioOnly && active_ == LaunchTarget::Player;
-        gtk_widget_set_sensitive(row.pControl, !inert);
-        setLabelText(row.pSubtitle,
-                     inert ? i18n::tr("Roblox chooses this for the Player") : setting.subtitle);
-        gtk_widget_set_visible(GTK_WIDGET(row.pSubtitle), inert || !setting.subtitle.empty());
+        setLabelText(row.pSubtitle, setting.subtitle);
+        gtk_widget_set_visible(GTK_WIDGET(row.pSubtitle), !setting.subtitle.empty());
     }
     seeding_ = false;
     applyWash();

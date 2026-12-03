@@ -377,6 +377,10 @@ add_executable(test_uninstall_roblox test_uninstall_roblox.cpp)
 target_link_libraries(test_uninstall_roblox PRIVATE launcher_core)
 add_test(NAME uninstall_roblox COMMAND test_uninstall_roblox)
 
+add_executable(test_versions_change_source test_versions_change_source.cpp)
+target_link_libraries(test_versions_change_source PRIVATE launcher_core)
+add_test(NAME versions_change_source COMMAND test_versions_change_source)
+
 add_executable(test_i18n ${TUXBLOX_I18N_DIR}/tests/test_i18n.cpp)
 target_link_libraries(test_i18n PRIVATE launcher_core)
 add_test(NAME i18n COMMAND test_i18n)

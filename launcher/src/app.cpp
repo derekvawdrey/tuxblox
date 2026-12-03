@@ -490,10 +490,20 @@ void App::sessionPollThreadMain() {
 }
 
 void App::refreshVersionsIfChanged() {
-    std::vector<std::string> player = scanPrefixVersions(installDir_, LaunchTarget::Player);
-    std::vector<std::string> studio = scanPrefixVersions(installDir_, LaunchTarget::Studio);
-    std::sort(player.begin(), player.end());
-    std::sort(studio.begin(), studio.end());
+    auto installedHashes = [this](LaunchTarget target) {
+        std::vector<std::string> hashes;
+        if (macclient::servesTarget(target)) {
+            macclient::Build build;
+            if (macclient::installedBuild(installDir_, build, target)) hashes.push_back(build.upload);
+        } else {
+            hashes = scanPrefixVersions(installDir_, target);
+        }
+        std::sort(hashes.begin(), hashes.end());
+        return hashes;
+    };
+
+    const std::vector<std::string> player = installedHashes(LaunchTarget::Player);
+    const std::vector<std::string> studio = installedHashes(LaunchTarget::Studio);
 
     auto hashesOf = [](const AppVersions& versions) {
         std::vector<std::string> out;

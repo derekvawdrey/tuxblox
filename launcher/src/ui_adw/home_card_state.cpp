@@ -35,9 +35,8 @@ CardState cardState(LaunchTarget target, bool installed, int sessions, bool stop
         state.launchLabel = target == LaunchTarget::Player ? i18n::tr("Launch Player") : i18n::tr("New instance");
     }
 
-    // Nothing has started yet, so there is nothing to stop and no point offering another go.
     if (launchPending && !state.launchStops) {
-        state.launchLabel = i18n::tr("Starting…");
+        state.launchLabel = installed ? i18n::tr("Starting…") : i18n::tr("Installing…");
         state.launchDisabled = true;
     }
     return state;

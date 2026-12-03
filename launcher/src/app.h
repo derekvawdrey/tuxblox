@@ -94,6 +94,7 @@ struct AppSnapshot {
     bool stoppingPlayer = false;
     bool stoppingStudio = false;
     bool launchPending = false;
+    LaunchTarget launchPendingTarget = LaunchTarget::Player;
 };
 
 class App {

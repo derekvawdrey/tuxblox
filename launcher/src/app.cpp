@@ -178,6 +178,7 @@ void App::requestLaunch(LaunchTarget target) {
                       LaunchFollowUp::CloseWindow;
         if (!closeWindow) {
             snapshot_.launchPending = true;
+            snapshot_.launchPendingTarget = target;
             showSessionWhenItStarts_.store(true);
             launchRequestedAt_.store(static_cast<long long>(std::time(nullptr)));
             launchRequestedTarget_.store(static_cast<int>(target));
@@ -460,15 +461,19 @@ void App::sessionPollThreadMain() {
         resolveSessionLogs(merged);
         recordEndedSessions(previous, merged);
 
-        const int arrived = arrivedSession(previous, live,
-                                           static_cast<LaunchTarget>(launchRequestedTarget_.load()));
+        const LaunchTarget pendingTarget = static_cast<LaunchTarget>(launchRequestedTarget_.load());
+        const int arrived = arrivedSession(previous, live, pendingTarget);
         const long long waited = static_cast<long long>(std::time(nullptr)) - launchRequestedAt_.load();
         const bool wanted = showSessionWhenItStarts_.load();
-        const bool settled = wanted && (arrived != 0 || waited > 900);
-        if (settled) showSessionWhenItStarts_.store(false);
 
+        bool settled = false;
         {
             std::lock_guard<std::mutex> lock(mutex_);
+            const bool haveBuild = pendingTarget == LaunchTarget::Player
+                                       ? !snapshot_.versions.player.activeHash.empty()
+                                       : !snapshot_.versions.studio.activeHash.empty();
+            settled = wanted && (arrived != 0 || waited > (haveBuild ? 60 : 900));
+
             snapshot_.sessions = sessions;
             snapshot_.sessionList = merged;
             if (settled) snapshot_.launchPending = false;
@@ -479,6 +484,7 @@ void App::sessionPollThreadMain() {
             if (sessions.player == 0) snapshot_.stoppingPlayer = false;
             if (sessions.studio == 0) snapshot_.stoppingStudio = false;
         }
+        if (settled) showSessionWhenItStarts_.store(false);
         refreshVersionsIfChanged();
     }
 }

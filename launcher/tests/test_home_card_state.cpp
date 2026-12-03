@@ -22,32 +22,31 @@
 int main() {
     using namespace tuxblox;
 
-    // A launch that has been asked for but has not produced a session yet -- which is most of an
-    // install, since Roblox has to be fetched first. The button has to say so and stay unclickable,
-    // or an install that takes minutes looks like a button that did nothing.
     {
         CardState starting = cardState(LaunchTarget::Studio, false, 0, false, true);
-        assert(starting.launchLabel == "Starting\xE2\x80\xA6");
+        assert(starting.launchLabel == "Installing\xE2\x80\xA6");
         assert(starting.launchDisabled);
         assert(!starting.launchStops);
     }
     {
-        // Once its session exists the button goes back to what it was.
+        CardState started = cardState(LaunchTarget::Studio, true, 0, false, true);
+        assert(started.launchLabel == "Starting\xE2\x80\xA6");
+        assert(started.launchDisabled);
+    }
+    {
         CardState live = cardState(LaunchTarget::Studio, true, 1, false, false);
         assert(!live.launchDisabled);
     }
     {
-        // The Player's button still turns into Stop while one is pending for the other app.
         CardState player = cardState(LaunchTarget::Player, true, 1, false, false);
         assert(player.launchStops);
     }
 
-    // Nothing installed: the card offers the install, whatever else is true.
     CardState fresh = cardState(LaunchTarget::Player, false, 0, false, false);
     assert(fresh.launchLabel == "Install & Launch");
     assert(!fresh.launchStops);
 
-    // Installed and idle.
+    // installed and idle.
     CardState idlePlayer = cardState(LaunchTarget::Player, true, 0, false, false);
     assert(idlePlayer.launchLabel == "Launch Player");
     assert(!idlePlayer.launchStops);
@@ -56,7 +55,6 @@ int main() {
     assert(idleStudio.launchLabel == "New instance");
     assert(!idleStudio.launchStops);
 
-    // The Player's one button flips: one session at a time, so starting another is not on offer.
     CardState livePlayer = cardState(LaunchTarget::Player, true, 1, false, false);
     assert(livePlayer.launchLabel == "Stop");
     assert(livePlayer.launchStops);
@@ -65,8 +63,6 @@ int main() {
     assert(stoppingPlayer.launchLabel == "Stopping\xE2\x80\xA6");
     assert(stoppingPlayer.launchStops);
 
-    // Studio's card says the same thing however many are open: what is open, and
-    // stopping one of them, is the list below the cards rather than the card.
     for (int sessions : {1, 2, 12}) {
         CardState studio = cardState(LaunchTarget::Studio, true, sessions, false, false);
         assert(studio.launchLabel == "New instance");
@@ -78,8 +74,6 @@ int main() {
     assert(stoppingStudio.launchLabel == "New instance");
     assert(!stoppingStudio.launchStops);
 
-    // A session running against a card that is somehow not installed still offers
-    // the install -- the version could have been deleted mid-session.
     CardState orphan = cardState(LaunchTarget::Studio, false, 1, false, false);
     assert(orphan.launchLabel == "Install & Launch");
     assert(!orphan.launchStops);
@@ -91,7 +85,7 @@ int main() {
         assert(!running.launchDisabled);
         assert(running.launchLabel == "Stop");
     }
-    // An idle Player offers a launch.
+    // an idle Player offers a launch.
     {
         CardState on = cardState(LaunchTarget::Player, true, 0, false, false);
         assert(on.launchLabel == "Launch Player");

@@ -438,10 +438,12 @@ void HomePage::setUpdateState(const std::string &text, const std::string &styleC
 }
 
 void HomePage::update(const AppSnapshot &snap) {
+    const bool playerPending = snap.launchPending && snap.launchPendingTarget == LaunchTarget::Player;
+    const bool studioPending = snap.launchPending && snap.launchPendingTarget == LaunchTarget::Studio;
     setCard(player_, !snap.versions.player.activeHash.empty(), snap.sessions.player, snap.stoppingPlayer,
-            snap.launchPending);
+            playerPending);
     setCard(studio_, !snap.versions.studio.activeHash.empty(), snap.sessions.studio, snap.stoppingStudio,
-            snap.launchPending);
+            studioPending);
 
     const bool runtimeBusy = kFlatpakBuild && snap.update.phase == UpdatePhase::FetchingCompat;
     const bool runtimeBlocked = kFlatpakBuild && (snap.runtimeMissing || runtimeBusy);

@@ -45,11 +45,11 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-mark { background-color: @tbx_green_solid; border-radius: 6px; min-width: 20px; min-height: 20px; }
 .tbx-window-button { background-color: @tbx_control; border-radius: 99px; min-width: 28px; min-height: 28px; padding: 0; }
 
-.tbx-rail { background-color: @tbx_rail; min-width: 57px; }
-.tbx-rail list { background-color: transparent; padding: 4px; }
+.tbx-rail { background-color: @tbx_rail; min-width: 72px; }
+.tbx-rail list { background-color: transparent; padding: 10px 8px; }
 .tbx-rail row { padding: 0; min-height: 0; background-color: transparent; }
-.tbx-rail-label { font-size: 9px; }
-.tbx-rail-item { border-radius: 10px; min-height: 52px; min-width: 45px; padding: 6px 2px; }
+.tbx-rail-label { font-size: 10px; font-weight: 500; }
+.tbx-rail-item { border-radius: 10px; min-height: 52px; min-width: 56px; padding: 6px 0; }
 .tbx-rail row:selected .tbx-rail-item { background-color: @tbx_rail_selected; }
 .tbx-rail row:selected .tbx-rail-item label { color: @tbx_text; }
 .tbx-rail-item label { font-size: 9px; color: @tbx_text_muted; }

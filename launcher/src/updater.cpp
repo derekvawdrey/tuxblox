@@ -33,6 +33,9 @@
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
 #include <unistd.h>
 #include <vector>
 
@@ -67,6 +70,14 @@ ReplaceAppImageResult replaceRunningAppImage(const ReleaseFile& release, const s
     const fs::path holder = imagePath.parent_path();
     if (::access(holder.c_str(), W_OK) != 0) return {false, true, ""};
 
+    // Anyone who can write the directory could swap the staging file for a symlink between the
+    // download and the rename, so a directory shared with other accounts is not self-updated.
+    struct stat holderStat {};
+    if (::stat(holder.c_str(), &holderStat) != 0) return {false, true, ""};
+    if (holderStat.st_uid != ::getuid() || (holderStat.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+        return {false, true, ""};
+    }
+
     const auto entry = release.components.find("appimage");
     if (entry == release.components.end() || !entry->second.x86_64.has_value()) {
         const std::string err = i18n::trf("Release {0} publishes no AppImage to update to.", {release.release});
@@ -89,6 +100,16 @@ ReplaceAppImageResult replaceRunningAppImage(const ReleaseFile& release, const s
 
     report(UpdatePhase::PreparingUpdater, 0.0);
     const std::string newPath = imagePath.string() + ".new";
+
+    // O_EXCL and O_NOFOLLOW so the download cannot be aimed somewhere else through a planted link.
+    fs::remove(newPath, ec);
+    const int staged = ::open(newPath.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
+    if (staged < 0) {
+        const std::string err = i18n::trf("Could not make room for the update: {0}", {std::strerror(errno)});
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+    ::close(staged);
 
     // The release's own path, never an address built from the component layout: a packaged form is
     // not in that table and asking it to build one throws.

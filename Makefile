@@ -169,13 +169,8 @@ FLATPAK_LOCAL_MANIFEST := $(FLATPAK_DIR)/net.tuxblox.TuxBlox.local.yml
 # Only a working tree holds these, so a published manifest cannot name them
 FLATPAK_LOCAL_SKIPS := .superpowers build build.log logs workspace
 
-FLATPAK_CMAKE_ARGS = -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DTUXBLOX_SYSTEM_LIBS=ON -DTUXBLOX_SYSTEM_UI=ON \
-    -DTUXBLOX_UI_SRC=$(ROOT)/shared/ui/src -DTUXBLOX_ASSETS=$(ROOT)/assets \
-    -DTUXBLOX_ASSETS_BUILD=$(ASSETS_DIR) -DTUXBLOX_SHARED_CRYPTO=$(ROOT)/shared/crypto/src \
-    -DTUXBLOX_SHARED_RELEASE=$(ROOT)/shared/release/src -DTUXBLOX_SHARED_FLAGS=$(ROOT)/shared/flags \
-    -DTUXBLOX_SHARED_PATHS=$(ROOT)/shared/paths/src -DTUXBLOX_I18N_DIR=$(ROOT)/shared/i18n \
-    -DTUXBLOX_TRANSLATIONS_DIR=$(ROOT)/shared/translations
+# Where the manifest places the already-built components inside the sandbox
+FLATPAK_PREBUILT := prebuilt
 
 FLATPAK_DESKTOP_FILES = net.tuxblox.TuxBlox net.tuxblox.TuxBlox.Player \
     net.tuxblox.TuxBlox.Studio net.tuxblox.TuxBlox.Place
@@ -183,14 +178,21 @@ FLATPAK_DESKTOP_FILES = net.tuxblox.TuxBlox net.tuxblox.TuxBlox.Player \
 # Only flatpak-builder sets FLATPAK_DEST
 ifdef FLATPAK_DEST
 flatpak: $(TUXBLOX_ICONS)
-	cmake -B $(FLATPAK_DIR)/launcher-build -S $(ROOT)/launcher $(FLATPAK_CMAKE_ARGS)
-	cmake --build $(FLATPAK_DIR)/launcher-build -j$(JOBS)
-	cmake -B $(FLATPAK_DIR)/studio-mcp-build -S $(ROOT)/studio-mcp -G Ninja -DCMAKE_BUILD_TYPE=Release \
-	    -DTUXBLOX_LAUNCHER_DIR=$(ROOT)/launcher -DTUXBLOX_SHARED_RELEASE=$(ROOT)/shared/release/src
-	cmake --build $(FLATPAK_DIR)/studio-mcp-build -j$(JOBS)
-	cd $(FLATPAK_DIR)/studio-mcp-build && ctest --output-on-failure
-	install -Dm755 $(FLATPAK_DIR)/launcher-build/TuxBloxLauncher $(FLATPAK_DEST)/tuxblox/TuxBloxLauncher
-	install -Dm755 $(FLATPAK_DIR)/studio-mcp-build/studio-mcp $(FLATPAK_DEST)/tuxblox/studio-mcp
+	@missing=''; \
+	for p in compat libtuxblox TuxBloxLauncher studio-mcp; do \
+	    [ -e '$(FLATPAK_PREBUILT)'/$$p ] || missing="$$missing $$p"; \
+	done; \
+	[ -z "$$missing" ] && exit 0; \
+	for p in $$missing; do \
+	    case $$p in compat) t=compat ;; studio-mcp) t=studio-mcp ;; *) t=launcher ;; esac; \
+	    printf '!! %s is missing, run: make %s\n' "build/native/$$p" "$$t" >&2; \
+	done; exit 1
+	install -Dm755 $(FLATPAK_PREBUILT)/TuxBloxLauncher $(FLATPAK_DEST)/tuxblox/TuxBloxLauncher
+	install -Dm755 $(FLATPAK_PREBUILT)/studio-mcp $(FLATPAK_DEST)/tuxblox/studio-mcp
+	@# cp -a, because -L would flatten the layer's symlinks into gigabytes
+	rm -rf $(FLATPAK_DEST)/tuxblox/compat $(FLATPAK_DEST)/tuxblox/libtuxblox
+	cp -a $(FLATPAK_PREBUILT)/compat $(FLATPAK_DEST)/tuxblox/compat
+	cp -a $(FLATPAK_PREBUILT)/libtuxblox $(FLATPAK_DEST)/tuxblox/libtuxblox
 	install -Dm755 packaging/flatpak/tuxblox $(FLATPAK_DEST)/bin/tuxblox
 	sed -i 's|^TUXBLOX_PACKAGED_CHANNEL=.*|TUXBLOX_PACKAGED_CHANNEL=$(CHANNEL)|' $(FLATPAK_DEST)/bin/tuxblox
 	install -Dm644 packaging/flatpak/ld.so.conf $(FLATPAK_DEST)/etc/ld.so.conf

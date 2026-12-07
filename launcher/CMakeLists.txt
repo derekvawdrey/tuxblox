@@ -217,6 +217,7 @@ add_library(launcher_core STATIC
     src/single_instance.cpp
     src/prefix_session.cpp
     src/app_scope.cpp
+    src/packaged_form.cpp
     src/system_info.cpp
     src/pe_version.cpp
     src/process_name.cpp

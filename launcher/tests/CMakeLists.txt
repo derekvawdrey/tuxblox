@@ -25,6 +25,10 @@
 # outside this directory's scope).
 add_compile_options(-UNDEBUG)
 
+add_executable(test_packaged_form test_packaged_form.cpp)
+target_link_libraries(test_packaged_form PRIVATE launcher_core)
+add_test(NAME packaged_form COMMAND test_packaged_form)
+
 add_executable(test_install_paths test_install_paths.cpp)
 target_link_libraries(test_install_paths PRIVATE launcher_core)
 add_test(NAME install_paths COMMAND test_install_paths)

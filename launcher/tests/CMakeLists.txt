@@ -148,6 +148,7 @@ add_test(NAME versions_manifest COMMAND test_versions_manifest)
 add_executable(test_flags test_flags.cpp)
 target_link_libraries(test_flags PRIVATE launcher_core)
 add_test(NAME flags COMMAND test_flags)
+add_test(NAME flags_native COMMAND test_flags native)
 
 add_executable(test_flag_table test_flag_table.cpp)
 target_link_libraries(test_flag_table PRIVATE launcher_core)

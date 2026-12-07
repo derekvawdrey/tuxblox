@@ -20,6 +20,7 @@
 #include "packaged_form.h"
 #include "version.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstdint>
 #include "roblox_config.h"
 #include "user_agent.h"
@@ -51,7 +52,8 @@ std::string flagChannelFor(const Settings& settings, bool settingsPresent,
                            const std::string& stamped) {
     // A Flatpak's branch is its channel, and it has no setting that could disagree.
     if (isFlatpak()) {
-        if (kBuildChannel[0] != '\0') return kBuildChannel;
+        const char* baked = std::getenv("TUXBLOX_PACKAGED_CHANNEL");
+        if (baked && baked[0] != '\0') return baked;
     }
     if (settingsPresent && !settings.channel.empty()) return settings.channel;
     if (!stamped.empty()) return stamped;

@@ -9,12 +9,10 @@ TUXBLOX_PACKAGED_CHANNEL=
 export TUXBLOX_PACKAGED_FORM TUXBLOX_PACKAGED_CHANNEL
 mkdir -p "$TUXBLOX_ROOT"
 
-for part in TuxBloxLauncher compat libtuxblox; do
-    [ -L "$TUXBLOX_ROOT/$part" ] || rm -rf "$TUXBLOX_ROOT/$part"
-    ln -sfn "$HERE/usr/tuxblox/$part" "$TUXBLOX_ROOT/$part"
-done
+# Nothing is linked into the mount: it lives under /tmp and is gone after this run, so a link left
+# behind would point at a path anyone could later create. The launcher finds its own parts instead.
 
-# A real copy at a stable path: the mount is under /tmp and is gone after this run
+# A real copy at a stable path, for the same reason
 mkdir -p "$HOME/.tuxblox"
 [ "$HERE/usr/tuxblox/studio-mcp" -nt "$HOME/.tuxblox/studio-mcp" ] \
     && cp -f "$HERE/usr/tuxblox/studio-mcp" "$HOME/.tuxblox/studio-mcp" || :

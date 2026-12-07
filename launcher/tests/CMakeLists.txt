@@ -32,6 +32,7 @@ add_test(NAME packaged_form COMMAND test_packaged_form)
 add_executable(test_install_paths test_install_paths.cpp)
 target_link_libraries(test_install_paths PRIVATE launcher_core)
 add_test(NAME install_paths COMMAND test_install_paths)
+add_test(NAME install_paths_packaged COMMAND test_install_paths packaged)
 
 add_executable(test_checksum test_checksum.cpp)
 target_link_libraries(test_checksum PRIVATE launcher_core)

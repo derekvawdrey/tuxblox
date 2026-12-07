@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "install_paths.h"
+#include "launch_paths.h"
 #include "ui_stack.h"
 #include <cassert>
 #include <cstdio>
@@ -26,7 +27,26 @@
 
 namespace fs = std::filesystem;
 
-int main() {
+int main(int argc, char** argv) {
+    // The packaged form is read once per process, so this half is a second invocation.
+    if (argc > 1 && std::string(argv[1]) == "packaged") {
+        setenv("TUXBLOX_PACKAGED_FORM", "appimage", 1);
+        const std::string self = tuxblox::selfExePath();
+        const std::string beside = self.substr(0, self.rfind('/'));
+        const std::string root = "/tmp/tuxblox_test_install_paths_packaged";
+        std::filesystem::remove_all(root);
+        std::filesystem::create_directories(root + "/compat");
+        // Nothing beside the binary, so the root still answers.
+        assert(tuxblox::compatBinaryPath(root) == root + "/compat/main");
+        std::filesystem::create_directories(beside + "/compat");
+        // Beside the binary wins, because an AppImage's mount is not its root.
+        assert(tuxblox::compatBinaryPath(root) == beside + "/compat/main");
+        std::filesystem::remove_all(beside + "/compat");
+        std::filesystem::remove_all(root);
+        printf("  a packaged form takes the layer beside its binary\n");
+        return 0;
+    }
+
     using namespace tuxblox;
 
     // The binary's own directory is the install root: this is what lets a

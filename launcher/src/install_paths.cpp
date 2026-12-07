@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "install_paths.h"
+#include "packaged_form.h"
 #include <cstdio>
 #include <filesystem>
 #include <cstdlib>
@@ -69,6 +70,15 @@ bool hasEnoughDiskSpace(const std::string& path, uint64_t minBytes) {
 }
 
 std::string compatDirUnder(const std::string& installDir) {
+    // A packaged form carries the layer beside its launcher, and an AppImage's mount is not its root
+    if (isPackaged()) {
+        const std::string self = selfExePath();
+        if (!self.empty()) {
+            const std::string beside = std::filesystem::path(self).parent_path().string() + "/compat";
+            if (access(beside.c_str(), F_OK) == 0) return beside;
+        }
+    }
+
     const std::string current = installDir + "/compat";
     if (access(current.c_str(), F_OK) == 0) return current;
 

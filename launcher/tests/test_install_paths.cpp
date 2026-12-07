@@ -36,10 +36,10 @@ int main(int argc, char** argv) {
         const std::string root = "/tmp/tuxblox_test_install_paths_packaged";
         std::filesystem::remove_all(root);
         std::filesystem::create_directories(root + "/compat");
-        // Nothing beside the binary, so the root still answers.
-        assert(tuxblox::compatBinaryPath(root) == root + "/compat/main");
+        // Beside the binary even when the root holds a layer, because for an AppImage the root is
+        // writable and whatever is left in it is not the layer this image shipped.
+        assert(tuxblox::compatBinaryPath(root) == beside + "/compat/main");
         std::filesystem::create_directories(beside + "/compat");
-        // Beside the binary wins, because an AppImage's mount is not its root.
         assert(tuxblox::compatBinaryPath(root) == beside + "/compat/main");
         std::filesystem::remove_all(beside + "/compat");
         std::filesystem::remove_all(root);

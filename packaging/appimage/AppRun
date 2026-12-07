@@ -10,7 +10,11 @@ export TUXBLOX_PACKAGED_FORM TUXBLOX_PACKAGED_CHANNEL
 mkdir -p "$TUXBLOX_ROOT"
 
 # Nothing is linked into the mount: it lives under /tmp and is gone after this run, so a link left
-# behind would point at a path anyone could later create. The launcher finds its own parts instead.
+# behind points at a path anyone could later create, and the layer runs $TUXBLOX_ROOT/TuxBloxLauncher
+# in preference to anything else. An older build made these, so they are cleared rather than ignored.
+for part in TuxBloxLauncher compat libtuxblox; do
+    [ -L "$TUXBLOX_ROOT/$part" ] && rm -f "$TUXBLOX_ROOT/$part"
+done
 
 # A real copy at a stable path, for the same reason
 mkdir -p "$HOME/.tuxblox"

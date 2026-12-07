@@ -86,14 +86,24 @@ done
 printf 'OK: the launcher links nothing from the interface stack\n'
 
 mv "$root/libtuxblox" "$root/libtuxblox.gone"
+chmod 555 "$root"
 status=0
-run "$root/TuxBloxLauncher" --version >/tmp/missing.txt 2>&1 || status=$?
-run "$root/TuxBloxLauncher" --message-box title message >/tmp/noui.txt 2>&1 || true
+run env HOME=/nonexistent "$root/TuxBloxLauncher" --version >/tmp/missing.txt 2>&1 || status=$?
+run env HOME=/nonexistent "$root/TuxBloxLauncher" --message-box title message >/tmp/noui.txt 2>&1 || true
+chmod 755 "$root"
 mv "$root/libtuxblox.gone" "$root/libtuxblox"
 test "$status" -eq 0 || { cat /tmp/missing.txt; fail 'it did not run without its interface libraries'; }
 printf 'OK: it still runs with no libtuxblox folder at all\n'
 grep -q 'interface is unavailable' /tmp/noui.txt || { cat /tmp/noui.txt; fail 'a missing interface is not reported'; }
 printf 'OK: a missing interface is reported rather than crashing\n'
+
+# Case A2: with nowhere to look but its own payload, the launcher places the interface libraries itself.
+mv "$root/libtuxblox" "$root/libtuxblox.gone"
+run "$root/TuxBloxLauncher" --version >/dev/null 2>&1
+test -f "$root/libtuxblox/lib/x86_64-linux-gnu/libtuxbloxui.so" || fail 'the launcher did not place its interface libraries'
+rm -rf "$root/libtuxblox"
+mv "$root/libtuxblox.gone" "$root/libtuxblox"
+printf 'OK: a launcher with no libtuxblox folder places its own\n'
 
 # Case B: with them, a bare numeric version and no channel, because one component build serves every
 # channel and which channel an install follows is the install's setting. Three fields or four: the

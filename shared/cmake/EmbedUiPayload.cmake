@@ -49,9 +49,9 @@ if(TARGET ${PAYLOAD_SECOND_TARGET})
     # packed, or it adds 9MB to every published copy
     add_custom_command(
         OUTPUT ${PAYLOAD_DIR}/ui_binary.o
-        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${PAYLOAD_SECOND_TARGET}> ${PAYLOAD_DIR}/${PAYLOAD_SECOND_TARGET}
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${PAYLOAD_SECOND_TARGET}> ${PAYLOAD_DIR}/$<TARGET_FILE_NAME:${PAYLOAD_SECOND_TARGET}>
         COMMAND tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=0755
-                -czf ui_binary ${PAYLOAD_SECOND_TARGET}
+                -czf ui_binary $<TARGET_FILE_NAME:${PAYLOAD_SECOND_TARGET}>
         COMMAND ${PAYLOAD_OBJCOPY} -I binary -O elf64-x86-64 ${PAYLOAD_SECTION} ui_binary ui_binary.o
         WORKING_DIRECTORY ${PAYLOAD_DIR}
         DEPENDS ${PAYLOAD_SECOND_TARGET}

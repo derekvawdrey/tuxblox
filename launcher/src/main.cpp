@@ -21,6 +21,8 @@
 #include "adw_env.h"
 #include "ui_adw/launcher_window.h"
 #include "ui_adw/message_box.h"
+#include "ui_payload.h"
+#include "ui_stack.h"
 #include <sstream>
 #include <fstream>
 #include "flag_startup.h"
@@ -119,6 +121,9 @@ int main(int argc, char** argv) {
     } catch (...) {
         i18n::initializeFromSetting("system");
     }
+
+    setUiStackPayload(embeddedUiStackPayload());
+    placeEmbeddedUiStack();
 
     if (argc > 1 && std::string(argv[1]) == "--message-box") return runMessageBoxCommand(argc - 2, argv + 2);
 

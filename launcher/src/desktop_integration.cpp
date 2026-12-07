@@ -321,13 +321,20 @@ static bool anotherInstallOwnsEntries(const std::string& launcherExePath) {
     if (home == nullptr || home[0] == '\0') return false;
     const std::string entry =
         readWholeFile(std::string(home) + "/.local/share/applications/tuxblox-launcher.desktop");
-    return entriesOwnedByAnother(entry, launcherExePath, [](const std::string& path) {
+    return entriesOwnedByAnother(entry, launcherCommandPath(launcherExePath), [](const std::string& path) {
         std::error_code error;
         return fs::exists(path, error) && !error;
     });
 }
 
+std::string launcherCommandPath(const std::string& launcherExePath) {
+    if (packagedForm() != PackagedForm::AppImage) return launcherExePath;
+    const char* image = std::getenv("APPIMAGE");
+    return image != nullptr && image[0] != '\0' ? std::string(image) : launcherExePath;
+}
+
 static bool runningFromInstall(const std::string& launcherExePath) {
+    if (packagedForm() == PackagedForm::AppImage) return true; // its mount never equals its root
     if (launcherExePath.empty()) return true; // nothing to compare against, behave as before
 
     try {
@@ -347,6 +354,7 @@ static bool runningFromInstall(const std::string& launcherExePath) {
 
 void writeDesktopEntries(const std::string& launcherExePath) {
     if (!runningFromInstall(launcherExePath) || anotherInstallOwnsEntries(launcherExePath)) return;
+    const std::string command = launcherCommandPath(launcherExePath);
     try {
         const char* home = std::getenv("HOME");
         if (!home || home[0] == '\0') return;
@@ -382,7 +390,7 @@ void writeDesktopEntries(const std::string& launcherExePath) {
                 "Comment=Roblox on Linux\n"
                 "GenericName=Roblox Client\n"
                 "Keywords=Roblox;Player;Studio;Game;Wine;\n"
-                "Exec=\"" << launcherExePath << "\"\n"
+                "Exec=\"" << command << "\"\n"
                 "Icon=tuxblox\n"
                 "Terminal=false\n"
                 "StartupWMClass=tuxblox-launcher\n"
@@ -402,7 +410,7 @@ void writeDesktopEntries(const std::string& launcherExePath) {
                 "[Desktop Entry]\n"
                 "Type=Application\n"
                 "Name=" << h.name << "\n"
-                "Exec=\"" << launcherExePath << "\" %u\n"
+                "Exec=\"" << command << "\" %u\n"
                 "Icon=tuxblox\n"
                 "NoDisplay=true\n"
                 "Terminal=false\n"
@@ -446,7 +454,7 @@ void writeDesktopEntries(const std::string& launcherExePath) {
                 "Type=Application\n"
                 "Name=Roblox Studio\n"
                 "Comment=via TuxBlox\n"
-                "Exec=\"" << launcherExePath << "\" --open-file %f\n"
+                "Exec=\"" << command << "\" --open-file %f\n"
                 "Icon=tuxblox\n"
                 "NoDisplay=true\n"
                 "Terminal=false\n"

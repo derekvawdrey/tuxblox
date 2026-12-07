@@ -82,6 +82,10 @@ bool entriesOwnedByAnother(const std::string& entryText, const std::string& laun
 
 bool shouldClaimAssociation(const std::string& currentDefault, bool currentDefaultInstalled);
 
+// The path a desktop entry's Exec= should name. An AppImage's own directory is a mount under /tmp
+// that is gone the moment it exits, so its entries have to name the image file itself.
+std::string launcherCommandPath(const std::string& launcherExePath);
+
 // Which link schemes TuxBlox should make itself the default for, given what the
 // virtual drive actually holds. A scheme whose app is not installed opens nothing,
 // so claiming it takes the association away from whatever would have answered.

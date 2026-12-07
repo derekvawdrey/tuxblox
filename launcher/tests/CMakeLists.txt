@@ -128,6 +128,7 @@ add_test(NAME system_requirements COMMAND test_system_requirements)
 add_executable(test_desktop_integration test_desktop_integration.cpp)
 target_link_libraries(test_desktop_integration PRIVATE launcher_core)
 add_test(NAME desktop_integration COMMAND test_desktop_integration)
+add_test(NAME desktop_integration_appimage COMMAND test_desktop_integration appimage)
 
 add_executable(test_process_name test_process_name.cpp)
 target_link_libraries(test_process_name PRIVATE launcher_core)

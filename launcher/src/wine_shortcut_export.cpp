@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "wine_shortcut_export.h"
+#include "desktop_integration.h"
 
 #include "ui_icons.h"
 #include "asset_roblox_player.h"
@@ -316,7 +317,7 @@ std::string builtinEntry(const ExportTarget& target, const std::string& launcher
            "Name=" << target.name << "\n"
            "Comment=via TuxBlox\n"
            "Keywords=Wine;TuxBlox;Roblox;Game;\n"
-           "Exec=\"" << launcherExePath << "\" " << target.launchFlag << "\n"
+           "Exec=\"" << launcherCommandPath(launcherExePath) << "\" " << target.launchFlag << "\n"
            "Icon=" << (haveSlugIcon ? slugIcon : "tuxblox") << "\n"
            "Terminal=false\n"
            "StartupNotify=true\n"
@@ -381,7 +382,7 @@ std::string clientDesktopEntry(LaunchTarget target, const std::string& launcherE
            "Type=Application\n"
            "Name=" << pTarget->name << "\n"
            "Comment=via TuxBlox\n"
-           "Exec=\"" << launcherExePath << "\" " << pTarget->launchFlag << "\n"
+           "Exec=\"" << launcherCommandPath(launcherExePath) << "\" " << pTarget->launchFlag << "\n"
            "Icon=" << icon << "\n"
            "Terminal=false\n"
            "StartupNotify=true\n"
@@ -566,7 +567,7 @@ void exportPrefixShortcutsTo(const std::string& installDir, const std::string& l
                        // path is written back in its still-escaped form
                        // (escapedExe), not the human-readable `exe` -- see
                        // the comment above where escapedExe is computed.
-                       "Exec=\"" << launcherExePath << "\" --run-exe \"" << escapedExe << "\"\n"
+                       "Exec=\"" << launcherCommandPath(launcherExePath) << "\" --run-exe \"" << escapedExe << "\"\n"
                        "Icon=" << icon << "\n"
                        "Terminal=false\n"
                        "StartupNotify=true\n";

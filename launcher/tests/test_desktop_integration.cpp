@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "desktop_integration.h"
+#include <cstdlib>
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
@@ -29,8 +30,20 @@ bool claims(const std::vector<std::string>& schemes, const std::string& wanted) 
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     using namespace tuxblox;
+    const std::string mount = "/tmp/.mount_TuxBlAbc123/usr/tuxblox/TuxBloxLauncher";
+    // The packaged form is read once per process, so this half is a second invocation.
+    if (argc > 1 && std::string(argv[1]) == "appimage") {
+        setenv("TUXBLOX_PACKAGED_FORM", "appimage", 1);
+        setenv("APPIMAGE", "/home/a/Downloads/TuxBlox.AppImage", 1);
+        assert(launcherCommandPath(mount) == "/home/a/Downloads/TuxBlox.AppImage");
+        unsetenv("APPIMAGE");
+        // No APPIMAGE to name, so the mount is still better than nothing.
+        assert(launcherCommandPath(mount) == mount);
+        printf("  an AppImage names its own image file\n");
+        return 0;
+    }
 
     // Nothing is set yet, so TuxBlox takes it -- this is the ordinary first install.
     assert(shouldClaimAssociation("", false));
@@ -153,6 +166,14 @@ int main() {
         assert(!entriesOwnedByAnother("[Desktop Entry]\nName=TuxBlox\n",
                                       "/home/a/src/build/TuxBloxLauncher", there));
         printf("  entries stay with the launcher that owns them\n");
+    }
+
+    // Not an AppImage build, so the variable is none of its business.
+    {
+        setenv("APPIMAGE", "/home/a/Downloads/TuxBlox.AppImage", 1);
+        assert(launcherCommandPath(mount) == mount);
+        unsetenv("APPIMAGE");
+        printf("  a native install names the binary it runs\n");
     }
 
     printf("desktop_integration: all tests passed\n");

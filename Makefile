@@ -170,7 +170,7 @@ FLATPAK_LOCAL_MANIFEST := $(FLATPAK_DIR)/net.tuxblox.TuxBlox.local.yml
 FLATPAK_LOCAL_SKIPS := .superpowers build build.log logs workspace
 
 FLATPAK_CMAKE_ARGS = -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DTUXBLOX_SYSTEM_LIBS=ON -DTUXBLOX_SYSTEM_UI=ON -DTUXBLOX_FLATPAK=ON \
+    -DTUXBLOX_SYSTEM_LIBS=ON -DTUXBLOX_SYSTEM_UI=ON \
     -DTUXBLOX_UI_SRC=$(ROOT)/shared/ui/src -DTUXBLOX_ASSETS=$(ROOT)/assets \
     -DTUXBLOX_ASSETS_BUILD=$(ASSETS_DIR) -DTUXBLOX_SHARED_CRYPTO=$(ROOT)/shared/crypto/src \
     -DTUXBLOX_SHARED_RELEASE=$(ROOT)/shared/release/src -DTUXBLOX_SHARED_FLAGS=$(ROOT)/shared/flags \
@@ -192,6 +192,7 @@ flatpak: $(TUXBLOX_ICONS)
 	install -Dm755 $(FLATPAK_DIR)/launcher-build/TuxBloxLauncher $(FLATPAK_DEST)/tuxblox/TuxBloxLauncher
 	install -Dm755 $(FLATPAK_DIR)/studio-mcp-build/studio-mcp $(FLATPAK_DEST)/tuxblox/studio-mcp
 	install -Dm755 packaging/flatpak/tuxblox $(FLATPAK_DEST)/bin/tuxblox
+	sed -i 's|^TUXBLOX_PACKAGED_CHANNEL=.*|TUXBLOX_PACKAGED_CHANNEL=$(CHANNEL)|' $(FLATPAK_DEST)/bin/tuxblox
 	install -Dm644 packaging/flatpak/ld.so.conf $(FLATPAK_DEST)/etc/ld.so.conf
 	for d in $(FLATPAK_DESKTOP_FILES); do \
 	    install -Dm644 packaging/flatpak/$$d.desktop $(FLATPAK_DEST)/share/applications/$$d.desktop; \
@@ -232,9 +233,9 @@ flatpak:
 	@# flatpak-builder --run nests a sandbox that bwrap refuses
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then \
 	    printf ':: Smoke testing the bundle\n'; \
-	    flatpak build $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher --version | grep -qE '^[0-9]+(\.[0-9]+)+$$' \
+	    flatpak build --env=TUXBLOX_PACKAGED_FORM=flatpak $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher --version | grep -qE '^[0-9]+(\.[0-9]+)+$$' \
 	        || { printf '!! --version did not answer a bare version\n' >&2; exit 1; }; \
-	    env -u DISPLAY -u WAYLAND_DISPLAY flatpak build $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher \
+	    env -u DISPLAY -u WAYLAND_DISPLAY flatpak build --env=TUXBLOX_PACKAGED_FORM=flatpak $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher \
 	        >/dev/null 2>$(FLATPAK_DIR)/smoke-nodisplay.txt; \
 	    [ $$? -eq 1 ] || { printf '!! a run with no display should exit 1\n' >&2; exit 1; }; \
 	    grep -q TuxBlox $(FLATPAK_DIR)/smoke-nodisplay.txt \
@@ -982,7 +983,6 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLO
 	    echo ":: Dropping launcher/build configured for another generator"; rm -rf build; fi
 	@mkdir -p $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e JOBS="$(JOBS)" \
-	    -e FLATPAK_ARG="-DTUXBLOX_FLATPAK=$(if $(TUXBLOX_FLATPAK),ON,OFF)" \
 	    -e TUXBLOX_BUILD_VERSION="$(shell cat launcher/VERSION 2>/dev/null)" \
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
 	    -v $(ROOT)/launcher:/src:Z -v $(ROOT)/LICENSE:/LICENSE:ro,z \
@@ -991,16 +991,16 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLO
 	    -v $(ART)/shared:/shared:ro,z -v $(ROOT)/shared/crypto:/shared-crypto:ro,z \
 	    -v $(ROOT)/shared/release:/shared-release:ro,z -v $(ROOT)/shared/flags:/shared-flags:ro,z \
 	    -v $(ROOT)/shared/paths:/shared-paths:ro,z -v $(ROOT)/shared/i18n:/shared-i18n:ro,z \
-	    -v $(ROOT)/shared/translations:/shared-translations:ro,z -v $(ROOT)/shared/cmake:/shared-cmake:ro,z -v $(ROOT)/shared/tools:/shared-tools:ro,z -v $(ROOT)/third_party_licenses:/licenses:ro,z \
+	    -v $(ROOT)/shared/translations:/shared-translations:ro,z -v $(ROOT)/shared/cmake:/shared-cmake:ro,z -v $(ROOT)/shared/tools:/shared-tools:ro,z \
 	    -v $(UI):/ui-stack.tar.zst:ro,z \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G -w /src \
 	    tuxblox-builder bash -c 'cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	        -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
 	        -DTUXBLOX_UI_STACK_TAR=/ui-stack.tar.zst -DTUXBLOX_UI_PAYLOAD_SRC=/ui-src -DTUXBLOX_UI_SRC=/ui-src -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared \
 	        -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src -DTUXBLOX_SHARED_RELEASE=/shared-release/src \
-	        -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_PATHS=/shared-paths/src -DTUXBLOX_SHARED_CMAKE=/shared-cmake -DTUXBLOX_PACK_LICENSES=/shared-tools/pack-licenses.py -DTUXBLOX_LICENSES_DIR=/licenses \
+	        -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_PATHS=/shared-paths/src -DTUXBLOX_SHARED_CMAKE=/shared-cmake \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
-	        $${FLATPAK_ARG:-} && cmake --build build -j"$(JOBS)"'
+	        && cmake --build build -j"$(JOBS)"'
 	@if [ ! -f launcher/build/TuxBloxLauncher ]; then echo "!! launcher/build/TuxBloxLauncher was not built" >&2; exit 1; fi
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd launcher && ./smoke-test.sh build/TuxBloxLauncher $(UI) build/libtuxbloxui.so; \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi

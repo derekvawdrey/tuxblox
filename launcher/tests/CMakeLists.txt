@@ -260,10 +260,6 @@ add_executable(test_bloxstrap_rpc test_bloxstrap_rpc.cpp)
 target_link_libraries(test_bloxstrap_rpc PRIVATE launcher_core)
 add_test(NAME bloxstrap_rpc COMMAND test_bloxstrap_rpc)
 
-add_executable(test_license_tree test_license_tree.cpp)
-target_link_libraries(test_license_tree PRIVATE launcher_licenses launcher_core)
-add_test(NAME license_tree COMMAND test_license_tree)
-
 add_executable(test_player_presence test_player_presence.cpp)
 target_link_libraries(test_player_presence PRIVATE launcher_core)
 add_test(NAME player_presence COMMAND test_player_presence)

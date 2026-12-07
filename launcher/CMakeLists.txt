@@ -21,9 +21,6 @@ project(TuxBloxLauncher CXX)
 # see setupBaseUrl() for why an environment variable that redirects downloads must not exist there.
 option(TUXBLOX_TEST_SETUP_URL "Honour $TUXBLOX_SETUP_URL (testing only)" OFF)
 
-# Builds the Flatpak variant, which cannot update or uninstall itself from a read-only /app and leaves both to flatpak.
-option(TUXBLOX_FLATPAK "Build the Flatpak variant" OFF)
-
 # The Flatpak runtime already carries these
 option(TUXBLOX_SYSTEM_LIBS "Link the system curl, archive, zstd, zlib and openssl" OFF)
 option(TUXBLOX_SYSTEM_UI "Find GTK and libadwaita with pkg-config, shipping no stack" OFF)
@@ -136,19 +133,6 @@ else()
     set(TUXBLOX_LAUNCHER_VERSION "0.0.0-dev")
 endif()
 message(STATUS "TuxBlox launcher version: ${TUXBLOX_LAUNCHER_VERSION}")
-# A Flatpak build bakes the channel its branch publishes, since it has no setting to carry one.
-if(TUXBLOX_FLATPAK)
-    set(TUXBLOX_FLATPAK_BOOL "true")
-    if(NOT "$ENV{TUXBLOX_CHANNEL}" STREQUAL "")
-        set(TUXBLOX_BUILD_CHANNEL "$ENV{TUXBLOX_CHANNEL}")
-    else()
-        set(TUXBLOX_BUILD_CHANNEL "experimental")
-    endif()
-    message(STATUS "TuxBlox Flatpak variant, channel: ${TUXBLOX_BUILD_CHANNEL}")
-else()
-    set(TUXBLOX_FLATPAK_BOOL "false")
-    set(TUXBLOX_BUILD_CHANNEL "")
-endif()
 
 configure_file(${CMAKE_SOURCE_DIR}/cmake/version.h.in ${CMAKE_BINARY_DIR}/generated/version.h @ONLY)
 
@@ -252,19 +236,6 @@ add_library(launcher_core STATIC
     src/atomic_dir.cpp
     src/ui_stack.cpp
 )
-add_library(launcher_licenses STATIC src/license_tree.cpp)
-target_include_directories(launcher_licenses PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-if(NOT TUXBLOX_SHARED_CMAKE)
-    set(TUXBLOX_SHARED_CMAKE "${CMAKE_SOURCE_DIR}/../shared/cmake")
-endif()
-if(NOT TUXBLOX_PACK_LICENSES)
-    set(TUXBLOX_PACK_LICENSES "${CMAKE_SOURCE_DIR}/../shared/tools/pack-licenses.py")
-endif()
-if(NOT TUXBLOX_LICENSES_DIR)
-    set(TUXBLOX_LICENSES_DIR "${CMAKE_SOURCE_DIR}/../third_party_licenses")
-endif()
-include(${TUXBLOX_SHARED_CMAKE}/EmbedLicenses.cmake)
-tuxblox_embed_licenses(launcher_licenses "${TUXBLOX_LICENSES_DIR}")
 
 include(${TUXBLOX_SHARED_CRYPTO}/EmbedCaBundle.cmake)
 
@@ -386,10 +357,6 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         ${CMAKE_DL_LIBS} Threads::Threads)
     set_target_properties(TuxBloxLauncher PROPERTIES ENABLE_EXPORTS TRUE)
     add_dependencies(TuxBloxLauncher tuxbloxui)
-    if(TUXBLOX_FLATPAK)
-        target_link_libraries(TuxBloxLauncher PRIVATE launcher_licenses)
-        target_compile_definitions(TuxBloxLauncher PRIVATE TUXBLOX_FLATPAK)
-    endif()
     # The interface libraries are installed in the libtuxblox folder beside this binary
     if(NOT TUXBLOX_SYSTEM_UI)
         set_target_properties(TuxBloxLauncher PROPERTIES

@@ -3,10 +3,15 @@ set -e
 
 TUXBLOX_ROOT="${XDG_DATA_HOME:-$HOME/.var/app/net.tuxblox.TuxBlox/data}/tuxblox"
 export TUXBLOX_ROOT
+TUXBLOX_PACKAGED_FORM=flatpak
+TUXBLOX_PACKAGED_CHANNEL=
+export TUXBLOX_PACKAGED_FORM TUXBLOX_PACKAGED_CHANNEL
 mkdir -p "$TUXBLOX_ROOT"
 
 for part in TuxBloxLauncher studio-mcp; do
     ln -sfn "/app/tuxblox/$part" "$TUXBLOX_ROOT/$part"
 done
+
+[ -d "$TUXBLOX_ROOT/licenses" ] || cp -a /app/share/licenses/net.tuxblox.TuxBlox "$TUXBLOX_ROOT/licenses"
 
 exec /app/tuxblox/TuxBloxLauncher "$@"

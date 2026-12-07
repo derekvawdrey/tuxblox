@@ -33,7 +33,6 @@
 #include "watch_launch.h"
 #include "prefix_file_bridge.h"
 #include "license_file.h"
-#include "license_tree.h"
 #include "desktop_integration.h"
 #include "single_instance.h"
 #include "app_scope.h"
@@ -287,9 +286,6 @@ int main(int argc, char** argv) {
         exePath = dir + "/TuxBloxLauncher";
     }
 
-#ifdef TUXBLOX_FLATPAK
-    ensureLicenseTree(dir);
-#endif
     ensureLicenseFile(dir);
 
     setUserAgent(UserAgentProduct::Client, reportedVersion(kTuxBloxVersion), loadSettings(dir).channel,

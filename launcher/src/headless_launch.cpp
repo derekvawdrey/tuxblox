@@ -87,7 +87,8 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
         runPresenceLoop(installDir, target, settings, launchStart,
                         [&] { return launcher.pollIsRunning(target); },
                         makeServerRegionWatcher(serverRegionNotifyEnabled(settings.serverRegionNotify),
-                                                presenceNotificationIcon(target)));
+                                                presenceNotificationIcon(target)),
+                        outcome.logPath);
         return 0;
     }
 
@@ -98,7 +99,7 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
         return 1;
     }
 
-    std::vector<std::string> launchEnv = launchEnvVars(installDir, target);
+    std::vector<std::string> launchEnv = launchEnvVars(installDir, target, settings.vsync, settings.parallelShaderCompile);
     for (const std::string& kv : flagEnvVars(installDir)) launchEnv.push_back(kv);
     for (const std::string& kv : extraEnv) launchEnv.push_back(kv);
     for (const auto& kv : launchEnv) {

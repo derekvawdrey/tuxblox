@@ -69,14 +69,17 @@ bool hasEnoughDiskSpace(const std::string& path, uint64_t minBytes) {
     return freeBytes >= minBytes;
 }
 
+std::string componentsDir(const std::string& installDir) {
+    if (!isPackaged()) return installDir;
+    const std::string self = selfExePath();
+    if (self.empty()) return installDir;
+    return std::filesystem::path(self).parent_path().string();
+}
+
 std::string compatDirUnder(const std::string& installDir) {
-    // A packaged form carries the layer beside its launcher and nowhere else. Never the install
-    // root: for an AppImage that is writable, so falling back there would run whatever is left in it.
-    if (isPackaged()) {
-        const std::string self = selfExePath();
-        if (self.empty()) return installDir + "/compat";
-        return std::filesystem::path(self).parent_path().string() + "/compat";
-    }
+    // Never the install root for a packaged form: for an AppImage that is writable, so falling back
+    // there would run whatever is left in it.
+    if (isPackaged()) return componentsDir(installDir) + "/compat";
 
     const std::string current = installDir + "/compat";
     if (access(current.c_str(), F_OK) == 0) return current;

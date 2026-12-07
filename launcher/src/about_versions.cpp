@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "about_versions.h"
+#include "install_paths.h"
 
 #include "i18n.h"
 #include "release_file.h"
@@ -46,7 +47,7 @@ AboutVersions aboutVersions(const std::string& installDir, const std::string& la
         // The component's own number, not the release it was published in: the release is one
         // number for all of them and is shown above, while this list is for what moved.
         about.components.push_back(
-            {display, readComponentVersion(installDir, name).value_or(i18n::tr("not installed"))});
+            {display, readComponentVersion(componentsDir(installDir), name).value_or(i18n::tr("not installed"))});
     }
     return about;
 }

@@ -167,7 +167,7 @@ bool flatpakBundleBehind(const ReleaseFile& release, const std::string& installD
     for (const char* name : {"launcher", "studio-mcp", "compat"}) {
         const auto entry = release.components.find(name);
         if (entry == release.components.end()) continue;
-        const std::optional<std::string> have = readComponentVersion(installDir, name);
+        const std::optional<std::string> have = readComponentVersion(componentsDir(installDir), name);
         if (!have.has_value()) continue;
         if (compareDottedVersions(*have, entry->second.version) < 0) return true;
     }
@@ -261,13 +261,14 @@ EnsureInstallerResult ensureInstallerBinary(const ReleaseFile& release, const st
 }
 
 std::vector<ComponentVersion> readComponentVersions(const std::string& installDir) {
+    const std::string componentsRoot = componentsDir(installDir);
     std::vector<ComponentVersion> components;
     for (const std::string& name : componentNames()) {
         // The launcher is the one asking; runUpdateCheck() supplies its entry, because which
         // binary answers for it depends on which install is being judged.
         if (name == "launcher") continue;
         components.push_back({name, componentLayout(name)->displayName, "",
-                               readComponentIdentity(installDir, name).value_or("")});
+                               readComponentIdentity(componentsRoot, name).value_or("")});
     }
     return components;
 }
@@ -336,7 +337,7 @@ UpdateResult runUpdateCheck(const std::string& baseUrl,
         !self.empty() && fs::path(self).parent_path() == fs::path(dir);
     const std::optional<std::string> launcherVersion =
         runningFromThisInstall ? std::optional<std::string>(reportedVersion(kTuxBloxVersion))
-                                : readComponentIdentity(dir, "launcher");
+                                : readComponentIdentity(componentsDir(dir), "launcher");
     if (launcherVersion.has_value()) state.installedIdentities["launcher"] = *launcherVersion;
     // The install's own launcher is what it says it is, and every other component is checked
     // against that. There is nothing else to check against: the release lives inside the
@@ -344,7 +345,7 @@ UpdateResult runUpdateCheck(const std::string& baseUrl,
     state.installedRelease = launcherVersion.value_or("");
     // What each component says its own version is, against what the channel publishes for it.
     for (const std::string& name : componentNames()) {
-        const std::optional<std::string> own = readComponentVersion(dir, name);
+        const std::optional<std::string> own = readComponentVersion(componentsDir(dir), name);
         if (own.has_value()) state.installedVersions[name] = *own;
         const auto published = result.release.components.find(name);
         if (published != result.release.components.end()) {
@@ -381,7 +382,7 @@ UpdateResult runUpdateCheck(const std::string& baseUrl,
     // and every one of them answers with the release otherwise, which is one number for all five.
     std::map<std::string, std::string> installedVersions;
     for (const std::string& name : componentNames()) {
-        const std::optional<std::string> version = readComponentVersion(dir, name);
+        const std::optional<std::string> version = readComponentVersion(componentsDir(dir), name);
         if (version.has_value() && !version->empty()) installedVersions[name] = *version;
     }
     result.changes = updateChanges(installedVersions, namedVersions);

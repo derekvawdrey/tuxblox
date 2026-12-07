@@ -49,4 +49,8 @@ std::optional<std::string> readInstalledCompatVersion(const std::string& install
 // unavailable, which cannot happen for the calling process on Linux.
 std::string selfExePath();
 
+// The directory holding this install's components. A packaged form carries them beside its
+// launcher, not under its writable root, so asking the root what is installed answers nothing.
+std::string componentsDir(const std::string& installDir);
+
 } // namespace tuxblox

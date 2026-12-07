@@ -76,19 +76,17 @@ Module& moduleOnce() {
     static Module module;
     static std::once_flag once;
     std::call_once(once, [] {
-        const std::vector<std::string> candidates = uiModuleCandidates(selfExePath());
-        if (candidates.empty()) {
+        const std::string path = uiModulePath(selfExePath());
+        if (path.empty()) {
             module.error = "this program cannot find its own location";
             return;
         }
-        for (const std::string& path : candidates) {
-            if (path.empty()) continue;
-            module.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-            if (module.handle != nullptr) break;
+        module.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+        if (module.handle == nullptr) {
             const char* why = dlerror();
             module.error = why != nullptr ? why : "the interface module could not be loaded";
+            return;
         }
-        if (module.handle == nullptr) return;
         module.error.clear();
         std::string error;
         const bool ok =

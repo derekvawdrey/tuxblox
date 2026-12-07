@@ -135,10 +135,7 @@ int main() {
         const std::string root = tuxblox::interfaceStackRoot();
         const std::string self = tuxblox::selfExePath();
         assert(root == self.substr(0, self.rfind('/')) + "/libtuxblox");
-
-        // The module is looked for beside the binary first and in the cache second, so an unwritable install still shows a window.
-        assert(uiModuleCandidates(self).size() == 2);
-        assert(uiModuleCandidates(self)[0] == self.substr(0, self.rfind('/')) + "/libtuxblox/lib/x86_64-linux-gnu/libtuxbloxui.so");
+        assert(uiModulePath(self) == root + "/lib/x86_64-linux-gnu/libtuxbloxui.so");
     }
 
     printf("install_paths: all tests passed\n");

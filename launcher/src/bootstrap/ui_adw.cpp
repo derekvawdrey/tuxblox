@@ -20,6 +20,7 @@
 #include "config.h"
 #include "i18n.h"
 #include "install_paths.h"
+#include "ui_stack.h"
 #include "tuxblox_logo_png.h"
 
 #include <string>

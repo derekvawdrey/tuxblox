@@ -131,6 +131,14 @@ int main() {
     assert(!placeUiStack(tampered, root.string()).empty());
     assert(fs::exists(root / "fonts/fonts.conf"));
 
+    // A matching marker is trusted without hashing the payload bytes.
+    {
+        const fs::path markedRoot = work / "marked";
+        fs::create_directories(markedRoot);
+        writeFile(markedRoot / ".payload", uiPayloadDigest(tampered));
+        assert(placeUiStack(tampered, markedRoot.string()).empty());
+    }
+
     // A payload carrying nothing is refused rather than wiping the tree.
     assert(!placeUiStack(UiStackPayload{}, root.string()).empty());
     assert(fs::exists(root / "fonts/fonts.conf"));
@@ -201,7 +209,7 @@ int main() {
 
         // An install the user cannot write is supported, so the stack goes to their cache rather than nowhere.
         setenv("XDG_CACHE_HOME", (work / "cache").c_str(), 1);
-        assert(uiStackDestination(beside, digest) == (work / "cache/tuxblox").string() + "/ui-" + digest.substr(0, 12));
+        assert(uiStackDestination(beside, digest) == (work / "cache/tuxblox").string() + "/launcher-ui-" + digest.substr(0, 12));
 
         // Review Focus 3: no cache to fall back on says so rather than throwing out of main().
         unsetenv("XDG_CACHE_HOME");

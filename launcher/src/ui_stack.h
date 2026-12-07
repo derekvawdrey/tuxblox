@@ -16,7 +16,6 @@
 
 #pragma once
 #include <string>
-#include <vector>
 
 #include "ui_payload.h"
 
@@ -36,7 +35,11 @@ std::string uiStackDestination(const std::string& beside, const std::string& dig
 // Empty on success, otherwise why not.
 std::string placeEmbeddedUiStack();
 
-// Beside the binary first, then the cache. The cache entry is empty when there is none.
-std::vector<std::string> uiModuleCandidates(const std::string& selfExePath);
+// Beside the binary, unless only the cache holds the module.
+std::string uiStackRoot(const std::string& selfExePath);
+
+std::string uiModulePath(const std::string& selfExePath);
+
+std::string interfaceStackRoot();
 
 } // namespace tuxblox

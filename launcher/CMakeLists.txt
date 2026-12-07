@@ -394,6 +394,9 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         set_target_properties(TuxBloxLauncher PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE
             INSTALL_RPATH "$ORIGIN/libtuxblox/lib/x86_64-linux-gnu:$ORIGIN/libtuxblox/lib")
+        set(PAYLOAD_TARGET TuxBloxLauncher)
+        set(PAYLOAD_SECOND_TARGET tuxbloxui)
+        include(${TUXBLOX_SHARED_CMAKE}/EmbedUiPayload.cmake)
     endif()
     add_dependencies(TuxBloxLauncher generate_license_header)
 endif()

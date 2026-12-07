@@ -992,10 +992,11 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLO
 	    -v $(ROOT)/shared/release:/shared-release:ro,z -v $(ROOT)/shared/flags:/shared-flags:ro,z \
 	    -v $(ROOT)/shared/paths:/shared-paths:ro,z -v $(ROOT)/shared/i18n:/shared-i18n:ro,z \
 	    -v $(ROOT)/shared/translations:/shared-translations:ro,z -v $(ROOT)/shared/cmake:/shared-cmake:ro,z -v $(ROOT)/shared/tools:/shared-tools:ro,z -v $(ROOT)/third_party_licenses:/licenses:ro,z \
+	    -v $(UI):/ui-stack.tar.zst:ro,z \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G -w /src \
 	    tuxblox-builder bash -c 'cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	        -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-	        -DTUXBLOX_UI_SRC=/ui-src -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared \
+	        -DTUXBLOX_UI_STACK_TAR=/ui-stack.tar.zst -DTUXBLOX_UI_PAYLOAD_SRC=/ui-src -DTUXBLOX_UI_SRC=/ui-src -DTUXBLOX_UI_STACK_DEV=/ui-dev -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared \
 	        -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src -DTUXBLOX_SHARED_RELEASE=/shared-release/src \
 	        -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_PATHS=/shared-paths/src -DTUXBLOX_SHARED_CMAKE=/shared-cmake -DTUXBLOX_PACK_LICENSES=/shared-tools/pack-licenses.py -DTUXBLOX_LICENSES_DIR=/licenses \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \

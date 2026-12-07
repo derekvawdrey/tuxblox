@@ -94,6 +94,23 @@ struct EnsureInstallerResult {
     std::string errorMessage;   // valid iff !ok
 };
 
+// Replaces the running AppImage's own file with the one `release` publishes, verified against the
+// sha256 the release names. A rename rather than a write in place: the running process has the
+// squashfs mounted from that inode, so overwriting its bytes would corrupt the live mount.
+//
+// unwritable is set, with ok false and no message, when there is nothing this can do rather than
+// anything going wrong: no $APPIMAGE to replace, or a directory the user cannot write. The caller
+// shows the same "an update is available" notice a Flatpak shows. An empty message with both false
+// means cancelled, the shape ensureInstallerBinary() uses.
+struct ReplaceAppImageResult {
+    bool ok = false;
+    bool unwritable = false;
+    std::string errorMessage;
+};
+ReplaceAppImageResult replaceRunningAppImage(const ReleaseFile& release, const std::string& baseUrl,
+                                              const std::atomic<bool>* cancel,
+                                              const UpdateProgressFn& onProgress);
+
 // Whether the parts a Flatpak carries inside its read-only /app are older than the ones `release`
 // names, which is the one update a Flatpak cannot apply itself and has to ask flatpak for.
 //

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TuxBlox\n"
 "Report-Msgid-Bugs-To: cherry@tuxblox.net\n"
-"POT-Creation-Date: 2026-12-07 20:40+0300\n"
+"POT-Creation-Date: 2026-12-07 21:00+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -306,6 +306,10 @@ msgid "Downloading Roblox Studio"
 msgstr ""
 
 msgid "Downloading the Roblox client"
+msgstr ""
+
+#, c++-format
+msgid "Downloading the update failed: {0}"
 msgstr ""
 
 #, c++-format
@@ -732,6 +736,10 @@ msgid "Release {0}"
 msgstr ""
 
 #, c++-format
+msgid "Release {0} does not say where its AppImage is."
+msgstr ""
+
+#, c++-format
 msgid "Release {0} does not say where to download {1}"
 msgstr ""
 
@@ -743,6 +751,10 @@ msgstr ""
 msgid ""
 "Release {0} is not published on the '{1}' channel. Leave --release off to "
 "install the newest release instead. ({2})"
+msgstr ""
+
+#, c++-format
+msgid "Release {0} publishes no AppImage to update to."
 msgstr ""
 
 #, c++-format
@@ -770,6 +782,10 @@ msgstr ""
 msgid "Rendering"
 msgstr ""
 
+#, c++-format
+msgid "Replacing TuxBlox failed: {0}"
+msgstr ""
+
 msgid "Report"
 msgstr ""
 
@@ -791,6 +807,9 @@ msgid ""
 msgstr ""
 
 msgid "Resetting…"
+msgstr ""
+
+msgid "Restart TuxBlox to use it."
 msgstr ""
 
 msgid "Restart required"
@@ -1018,11 +1037,6 @@ msgid ""
 msgstr ""
 
 msgid ""
-"This AppImage was started without APPDIR, so it cannot find its own "
-"interface. Run it with --headless instead."
-msgstr ""
-
-msgid ""
 "This copy of the installer has no interface attached to it. Download TuxBlox "
 "again, or run this installer with --headless."
 msgstr ""
@@ -1211,6 +1225,12 @@ msgid "Update channel"
 msgstr ""
 
 msgid "Update check failed"
+msgstr ""
+
+msgid "Update checksum mismatch"
+msgstr ""
+
+msgid "Update installed"
 msgstr ""
 
 msgid "Updater checksum mismatch"

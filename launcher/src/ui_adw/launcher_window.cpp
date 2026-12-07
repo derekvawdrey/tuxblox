@@ -168,7 +168,8 @@ gboolean onTick(gpointer data) {
     showTab(*pUi, snap.activeTab);
     usePointerCursorOnControls(GTK_WIDGET(pUi->pWindow));
     if (pUi->pUpdateButton != nullptr) {
-        gtk_widget_set_visible(pUi->pUpdateButton, snap.updateAvailableVersion.has_value());
+        gtk_widget_set_visible(pUi->pUpdateButton,
+                               snap.updateAvailableVersion.has_value() || snap.updateAwaitingRestart);
     }
     const char *pTitle = snap.internalBuild ? "TuxBlox (Internal)" : "TuxBlox";
     gtk_window_set_title(pUi->pWindow, pTitle);
@@ -326,6 +327,13 @@ GtkWidget *updateDetails(const std::string &release, const std::vector<Component
 void onUpdateClicked(GtkButton *, gpointer data) {
     auto *pUi = static_cast<WindowUi *>(data);
     const AppSnapshot snap = pUi->pApp->snapshot();
+    if (snap.updateAwaitingRestart) {
+        AdwDialog *pDialog = buildDialog(i18n::tr("Update installed"),
+                                         i18n::tr("Restart TuxBlox to use it."),
+                                         {{i18n::tr("OK"), nullptr, nullptr, true}}, nullptr);
+        adw_dialog_present(pDialog, GTK_WIDGET(pUi->pStack));
+        return;
+    }
     if (!snap.updateAvailableVersion) return;
     App *pApp = pUi->pApp;
     if (snap.flatpakBundleBehindRelease) {

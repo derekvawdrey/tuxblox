@@ -832,7 +832,24 @@ void App::updateCheckThreadMain() {
             snapshot_.update = {UpdatePhase::UpToDate, 1.0};
             return;
         }
-        if (!isFlatpak() && (autoUpdate || result.forced)) {
+        if (packagedForm() == PackagedForm::AppImage && (autoUpdate || result.forced)) {
+            const ReplaceAppImageResult replaced = replaceRunningAppImage(
+                result.release, setupBaseUrl(), &updateCancel_,
+                [&](UpdateProgress p) { report(p); });
+            if (replaced.ok) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                snapshot_.updateAwaitingRestart = true;
+                snapshot_.update = {UpdatePhase::UpToDate, 1.0};
+                return;
+            }
+            if (!replaced.unwritable) return; // reported already, or cancelled
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot_.updateAvailableVersion = *namedRelease;
+            snapshot_.updateChanges = result.changes;
+            snapshot_.update = {UpdatePhase::UpToDate, 1.0};
+            return;
+        }
+        if (!isPackaged() && (autoUpdate || result.forced)) {
             if (!prepareInstallerHandoff(result.release, result.releaseJson)) return;
             needsInstallerHandoff_.store(true);
         } else if (bundleBehind && result.release.components.count("flatpak") == 0) {
@@ -840,7 +857,7 @@ void App::updateCheckThreadMain() {
             snapshot_.update = {UpdatePhase::UpToDate, 1.0};
         } else {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (!isFlatpak()) {
+            if (!isPackaged()) {
                 pendingRelease_ = result.release;
                 pendingReleaseJson_ = result.releaseJson;
             }

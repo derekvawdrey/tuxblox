@@ -81,6 +81,7 @@ struct AppSnapshot {
     bool internalBuild = false;
     std::vector<ComponentChange> updateChanges;
     bool flatpakBundleBehindRelease = false;
+    bool updateAwaitingRestart = false;
 
     std::optional<unsigned long long> clientCacheBytes;
     std::string clientCacheError;

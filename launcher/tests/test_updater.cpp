@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "updater.h"
+#include "checksum.h"
 #include "manifest.h"
 #include "release_file.h"
 #include "version.h"
@@ -371,6 +372,48 @@ void test_a_flatpak_bundle_is_judged_on_component_versions_not_the_release() {
     printf("  a Flatpak bundle is judged on component versions, not the release\n");
 }
 
+// An AppImage replaces its own file. Anything that leaves nothing to replace -- no $APPIMAGE, a
+// directory the user cannot write -- is "unwritable" rather than an error, because the caller shows
+// a notice instead. A checksum mismatch must leave the running image untouched.
+void test_an_appimage_only_replaces_itself_when_it_can() {
+    const fs::path dir = gWork / "appimage";
+    fs::create_directories(dir);
+    const fs::path image = dir / "TuxBlox.AppImage";
+    std::ofstream(image) << "the running image";
+
+    ReleaseFile release;
+    release.release = "4.0.18.0";
+
+    unsetenv("APPIMAGE");
+    assert(replaceRunningAppImage(release, "http://127.0.0.1:1", nullptr, nullptr).unwritable);
+
+    setenv("APPIMAGE", image.c_str(), 1);
+    // A release with no appimage component is an error, never a silent success.
+    const ReplaceAppImageResult none = replaceRunningAppImage(release, "http://127.0.0.1:1", nullptr, nullptr);
+    assert(!none.ok && !none.unwritable && !none.errorMessage.empty());
+
+    auto &entry = release.components["appimage"];
+    entry.version = "4.0.18.0";
+    entry.x86_64 = ComponentBytes{};
+    entry.x86_64->path = "releases/4.0.18.0/x86_64/TuxBlox.AppImage";
+    entry.x86_64->sha256 = sha256File(image.string());
+    // Already the published bytes, so there is nothing to download and nothing to replace.
+    assert(replaceRunningAppImage(release, "http://127.0.0.1:1", nullptr, nullptr).ok);
+
+    // A mismatch cannot be downloaded from a dead port, but the running image must survive it.
+    entry.x86_64->sha256 = std::string(64, 'a');
+    const ReplaceAppImageResult bad = replaceRunningAppImage(release, "http://127.0.0.1:1", nullptr, nullptr);
+    assert(!bad.ok);
+    std::ifstream kept(image);
+    std::string text;
+    std::getline(kept, text);
+    assert(text == "the running image");
+    assert(!fs::exists(image.string() + ".new"));
+
+    unsetenv("APPIMAGE");
+    printf("  an AppImage only replaces itself when it can\n");
+}
+
 int main() {
     gWork = fs::temp_directory_path() / "tuxblox_test_updater";
     fs::remove_all(gWork);
@@ -378,6 +421,7 @@ int main() {
 
     test_download_progress_fraction();
     test_a_flatpak_bundle_is_judged_on_component_versions_not_the_release();
+    test_an_appimage_only_replaces_itself_when_it_can();
     test_reads_the_components_it_can_ask();
     test_a_component_that_cannot_be_asked_counts_as_absent();
     test_an_unpublished_or_malformed_pointer_is_nothing_to_update_to();

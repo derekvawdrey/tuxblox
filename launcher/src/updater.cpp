@@ -33,6 +33,7 @@
 #include <fstream>
 #include <sstream>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -50,6 +51,95 @@ std::string resolveInstallDir(const std::string& override) {
 double downloadProgressFraction(uint64_t now, uint64_t total, uint64_t manifestSize) {
     uint64_t effectiveTotal = total > 0 ? total : manifestSize;
     return effectiveTotal > 0 ? static_cast<double>(now) / static_cast<double>(effectiveTotal) : 0.0;
+}
+
+ReplaceAppImageResult replaceRunningAppImage(const ReleaseFile& release, const std::string& baseUrl,
+                                              const std::atomic<bool>* cancel,
+                                              const UpdateProgressFn& onProgress) {
+    auto report = [&](UpdatePhase phase, double fraction, const std::string& err = "") {
+        if (onProgress) onProgress({phase, fraction, err});
+    };
+
+    const char* image = std::getenv("APPIMAGE");
+    if (image == nullptr || image[0] == '\0') return {false, true, ""};
+
+    const fs::path imagePath(image);
+    const fs::path holder = imagePath.parent_path();
+    if (::access(holder.c_str(), W_OK) != 0) return {false, true, ""};
+
+    const auto entry = release.components.find("appimage");
+    if (entry == release.components.end() || !entry->second.x86_64.has_value()) {
+        const std::string err = i18n::trf("Release {0} publishes no AppImage to update to.", {release.release});
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+    const ComponentBytes& wanted = *entry->second.x86_64;
+
+    std::error_code ec;
+    if (fs::exists(imagePath, ec) && !ec) {
+        try {
+            if (sha256File(imagePath.string()) == wanted.sha256) {
+                report(UpdatePhase::UpToDate, 1.0);
+                return {true, false, ""};
+            }
+        } catch (const std::exception&) {
+            // unreadable, so treat it as needing replacement
+        }
+    }
+
+    report(UpdatePhase::PreparingUpdater, 0.0);
+    const std::string newPath = imagePath.string() + ".new";
+
+    // The release's own path, never an address built from the component layout: a packaged form is
+    // not in that table and asking it to build one throws.
+    std::vector<std::string> urls;
+    for (const std::string& base : componentBaseUrls(baseUrl)) {
+        const std::string said = publishedUrl(base, wanted.path);
+        if (!said.empty()) urls.push_back(said);
+    }
+    if (urls.empty()) {
+        const std::string err = i18n::trf("Release {0} does not say where its AppImage is.", {release.release});
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+
+    DownloadOutcome outcome;
+    for (const std::string& from : urls) {
+        outcome = downloadFile(from, newPath, [&](uint64_t now, uint64_t total) {
+            report(UpdatePhase::PreparingUpdater, downloadProgressFraction(now, total, wanted.size));
+        }, cancel);
+        if (outcome.result != DownloadResult::Failed) break;
+    }
+    if (outcome.result == DownloadResult::Cancelled) {
+        fs::remove(newPath, ec);
+        report(UpdatePhase::Idle, 0.0);
+        return {};
+    }
+    if (outcome.result == DownloadResult::Failed) {
+        fs::remove(newPath, ec);
+        const std::string err = i18n::trf("Downloading the update failed: {0}", {outcome.errorMessage});
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+
+    if (sha256File(newPath) != wanted.sha256) {
+        fs::remove(newPath, ec);
+        const std::string err = i18n::tr("Update checksum mismatch");
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+
+    chmod(newPath.c_str(), 0755);
+    fs::rename(newPath, imagePath, ec);
+    if (ec) {
+        fs::remove(newPath, ec);
+        const std::string err = i18n::trf("Replacing TuxBlox failed: {0}", {ec.message()});
+        report(UpdatePhase::Error, 0.0, err);
+        return {false, false, err};
+    }
+
+    report(UpdatePhase::UpToDate, 1.0);
+    return {true, false, ""};
 }
 
 bool flatpakBundleBehind(const ReleaseFile& release, const std::string& installDir) {

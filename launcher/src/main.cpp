@@ -122,8 +122,11 @@ int main(int argc, char** argv) {
         i18n::initializeFromSetting("system");
     }
 
+#ifdef TUXBLOX_HAS_UI_PAYLOAD
     setUiStackPayload(embeddedUiStackPayload());
-    placeEmbeddedUiStack();
+    const std::string placeFailure = placeEmbeddedUiStack();
+    if (!placeFailure.empty()) fprintf(stderr, "TuxBlox: %s\n", placeFailure.c_str());
+#endif
 
     if (argc > 1 && std::string(argv[1]) == "--message-box") return runMessageBoxCommand(argc - 2, argv + 2);
 

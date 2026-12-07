@@ -76,6 +76,7 @@ add_custom_target(generate_ui_payload_digests DEPENDS ${PAYLOAD_DIGEST_HEADER})
 
 set_source_files_properties(${PAYLOAD_OBJECTS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 target_sources(${PAYLOAD_TARGET} PRIVATE ${TUXBLOX_UI_PAYLOAD_SRC}/ui_payload_embedded.cpp ${PAYLOAD_OBJECTS})
+target_compile_definitions(${PAYLOAD_TARGET} PRIVATE TUXBLOX_HAS_UI_PAYLOAD)
 add_dependencies(${PAYLOAD_TARGET} generate_ui_payload_digests)
 if(TARGET ${PAYLOAD_SECOND_TARGET})
     target_compile_definitions(${PAYLOAD_TARGET} PRIVATE TUXBLOX_HAS_UI_BINARY)

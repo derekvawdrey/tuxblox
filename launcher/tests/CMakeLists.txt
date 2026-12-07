@@ -381,6 +381,10 @@ add_executable(test_versions_change_source test_versions_change_source.cpp)
 target_link_libraries(test_versions_change_source PRIVATE launcher_core)
 add_test(NAME versions_change_source COMMAND test_versions_change_source)
 
+add_executable(test_ui_stack test_ui_stack.cpp)
+target_link_libraries(test_ui_stack PRIVATE launcher_core)
+add_test(NAME ui_stack COMMAND test_ui_stack)
+
 add_executable(test_i18n ${TUXBLOX_I18N_DIR}/tests/test_i18n.cpp)
 target_link_libraries(test_i18n PRIVATE launcher_core)
 add_test(NAME i18n COMMAND test_i18n)

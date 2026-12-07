@@ -238,6 +238,7 @@ add_library(launcher_core STATIC
     ${TUXBLOX_UI_SRC}/adw_env.cpp
     ${TUXBLOX_UI_SRC}/svg_raster.cpp
     ${TUXBLOX_UI_SRC}/palette.cpp
+    ${TUXBLOX_UI_SRC}/ui_payload.cpp
     ${TUXBLOX_UI_SRC}/seasonal.cpp
     src/session_facts.cpp
     src/session_list.cpp
@@ -248,6 +249,7 @@ add_library(launcher_core STATIC
     src/client_cache.cpp
     src/ui_module.cpp
     src/atomic_dir.cpp
+    src/ui_stack.cpp
 )
 add_library(launcher_licenses STATIC src/license_tree.cpp)
 target_include_directories(launcher_licenses PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

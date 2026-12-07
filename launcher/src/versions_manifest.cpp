@@ -59,6 +59,7 @@ std::string newestVersion(const std::string& installDir, const std::vector<std::
     return best.empty() ? hashes.front() : best;
 }
 
+#ifndef TUXBLOX_NO_MAC_CLIENT
 void scanMacClient(const std::string& installDir, AppVersions& av, LaunchTarget target) {
     macclient::Build build;
     if (!macclient::installedBuild(installDir, build, target)) return;
@@ -67,12 +68,16 @@ void scanMacClient(const std::string& installDir, AppVersions& av, LaunchTarget 
     av.activeHash = build.version;
     av.bootstrapped = true;
 }
+#endif
 
 void scanTarget(const std::string& installDir, VersionsManifest& manifest, LaunchTarget target) {
+#ifndef TUXBLOX_NO_MAC_CLIENT
+    // Studio runs on Wine, so a Studio-only consumer compiles this out
     if (macclient::servesTarget(target)) {
         scanMacClient(installDir, appVersionsFor(manifest, target), target);
         return;
     }
+#endif
 
     std::vector<std::string> hashes;
     const std::string recorded = robloxRecordedVersion(installDir, target);

@@ -28,7 +28,9 @@ add_executable(test_mcp_locate
     ${TUXBLOX_LAUNCHER_DIR}/src/pe_version.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/prefix_user.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/versions_manifest.cpp
+    ${TUXBLOX_LAUNCHER_DIR}/src/roblox_registry.cpp
 )
+target_compile_definitions(test_mcp_locate PRIVATE TUXBLOX_NO_MAC_CLIENT)
 target_include_directories(test_mcp_locate PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${TUXBLOX_LAUNCHER_DIR}/src

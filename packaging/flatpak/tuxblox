@@ -8,9 +8,14 @@ TUXBLOX_PACKAGED_CHANNEL=
 export TUXBLOX_PACKAGED_FORM TUXBLOX_PACKAGED_CHANNEL
 mkdir -p "$TUXBLOX_ROOT"
 
-for part in TuxBloxLauncher studio-mcp; do
+for part in TuxBloxLauncher compat libtuxblox; do
+    [ -L "$TUXBLOX_ROOT/$part" ] || rm -rf "$TUXBLOX_ROOT/$part"
     ln -sfn "/app/tuxblox/$part" "$TUXBLOX_ROOT/$part"
 done
+
+# A real copy, not a link: a link into /app resolves nowhere outside the sandbox
+[ "/app/tuxblox/studio-mcp" -nt "$TUXBLOX_ROOT/studio-mcp" ] \
+    && cp -f /app/tuxblox/studio-mcp "$TUXBLOX_ROOT/studio-mcp" || :
 
 [ -d "$TUXBLOX_ROOT/licenses" ] || cp -a /app/share/licenses/net.tuxblox.TuxBlox "$TUXBLOX_ROOT/licenses" || :
 

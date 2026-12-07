@@ -12,6 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ui_stack.h"
 
@@ -91,6 +92,7 @@ std::vector<std::string> uiModuleCandidates(const std::string& selfExePath) {
 
 std::string placeUiStack(const UiStackPayload& payload, const std::string& stackRoot) {
     if (!payload.hasStack()) return "No interface libraries are built into this launcher.";
+    if (payload.uiBinary != nullptr && !payload.hasUiBinary()) return "The interface module built into this launcher is incomplete.";
     if (!uiStackPayloadMatches(payload)) return "The interface libraries built into this launcher are corrupt.";
 
     const std::string digest = uiPayloadDigest(payload);
@@ -103,6 +105,7 @@ std::string placeUiStack(const UiStackPayload& payload, const std::string& stack
     std::string failure;
     try {
         fs::remove_all(staging, ec);
+        if (ec) throw std::runtime_error("could not clear " + staging.string());
         fs::create_directories(staging);
         writeBlob(blob, payload.stack, payload.stackSize);
         extractTarZst(blob.string(), staging.string());

@@ -12,6 +12,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ui_stack.h"
 #include "checksum.h"
@@ -134,6 +135,13 @@ int main() {
     assert(!placeUiStack(UiStackPayload{}, root.string()).empty());
     assert(fs::exists(root / "fonts/fonts.conf"));
 
+    // A module with a malformed digest is refused rather than silently dropped.
+    UiStackPayload halfModule = payload;
+    halfModule.uiBinarySha256.pop_back();
+    fs::remove(root / ".payload");
+    assert(!placeUiStack(halfModule, root.string()).empty());
+    assert(stagingCount(work) == 0);
+
     // A stack that is not an archive fails cleanly and leaves no staging behind.
     const std::string junk = "this is not a tarball";
     UiStackPayload broken = payload;
@@ -171,6 +179,8 @@ int main() {
         assert(!placeUiStack(payload, (locked / "libtuxblox").string()).empty());
         assert(!fs::exists(locked / "libtuxblox"));
         fs::permissions(locked, fs::perms::owner_all);
+    } else {
+        std::puts("ui_stack: read-only destination skipped as root");
     }
 
     const std::string digest = uiPayloadDigest(payload);

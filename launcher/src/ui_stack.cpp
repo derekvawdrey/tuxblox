@@ -17,10 +17,12 @@
 
 #include "atomic_dir.h"
 #include "checksum.h"
+#include "install_paths.h"
 #include "tar_extract.h"
 
 #include <filesystem>
 #include <fstream>
+#include <cstdlib>
 #include <iterator>
 #include <stdexcept>
 
@@ -44,7 +46,48 @@ void writeBlob(const fs::path& path, const unsigned char* data, size_t size) {
     if (!out) throw std::runtime_error("could not write " + path.string());
 }
 
+const char* const kModuleRelPath = "lib/x86_64-linux-gnu/libtuxbloxui.so";
+
+std::string besideRoot(const std::string& selfExePath) {
+    return selfExePath.substr(0, selfExePath.rfind('/')) + "/libtuxblox";
+}
+
 } // namespace
+
+std::string uiStackCacheDir(const std::string& digest) {
+    if (digest.size() < 12) return std::string();
+    const char* xdg = std::getenv("XDG_CACHE_HOME");
+    const char* home = std::getenv("HOME");
+    fs::path base;
+    if (xdg != nullptr && xdg[0] != '\0') {
+        if (xdg[0] != '/') return std::string();
+        base = xdg;
+    } else if (home != nullptr && home[0] == '/') {
+        base = fs::path(home) / ".cache";
+    } else {
+        return std::string();
+    }
+    return (base / "tuxblox" / ("ui-" + digest.substr(0, 12))).string();
+}
+
+std::string uiStackDestination(const std::string& beside, const std::string& digest) {
+    const std::string parent = fs::path(beside).parent_path().string();
+    if (!parent.empty() && access(parent.c_str(), W_OK) == 0) return beside;
+    return uiStackCacheDir(digest);
+}
+
+std::string placeEmbeddedUiStack() {
+    const UiStackPayload& payload = uiStackPayload();
+    const std::string dest = uiStackDestination(besideRoot(selfExePath()), uiPayloadDigest(payload));
+    if (dest.empty()) return "There is nowhere to place the interface libraries.";
+    return placeUiStack(payload, dest);
+}
+
+std::vector<std::string> uiModuleCandidates(const std::string& selfExePath) {
+    if (selfExePath.empty()) return {};
+    const std::string cache = uiStackCacheDir(uiPayloadDigest(uiStackPayload()));
+    return {besideRoot(selfExePath) + "/" + kModuleRelPath, cache.empty() ? cache : cache + "/" + kModuleRelPath};
+}
 
 std::string placeUiStack(const UiStackPayload& payload, const std::string& stackRoot) {
     if (!payload.hasStack()) return "No interface libraries are built into this launcher.";

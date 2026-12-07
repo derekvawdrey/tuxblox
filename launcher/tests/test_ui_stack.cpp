@@ -173,6 +173,40 @@ int main() {
         fs::permissions(locked, fs::perms::owner_all);
     }
 
+    const std::string digest = uiPayloadDigest(payload);
+    const fs::path writable = work / "writable";
+    fs::create_directories(writable);
+    // Beside the binary when that is writable, because that is where the dlopen looks first.
+    assert(uiStackDestination((writable / "libtuxblox").string(), digest) == (writable / "libtuxblox").string());
+
+    if (geteuid() != 0) {
+        const char* oldCache = getenv("XDG_CACHE_HOME");
+        const char* oldHome = getenv("HOME");
+        const std::string savedCache = oldCache ? oldCache : "";
+        const std::string savedHome = oldHome ? oldHome : "";
+        const fs::path readOnlyInstall = work / "readonly";
+        fs::create_directories(readOnlyInstall);
+        fs::permissions(readOnlyInstall, fs::perms::owner_read | fs::perms::owner_exec);
+        const std::string beside = (readOnlyInstall / "libtuxblox").string();
+
+        // An install the user cannot write is supported, so the stack goes to their cache rather than nowhere.
+        setenv("XDG_CACHE_HOME", (work / "cache").c_str(), 1);
+        assert(uiStackDestination(beside, digest) == (work / "cache/tuxblox").string() + "/ui-" + digest.substr(0, 12));
+
+        // Review Focus 3: no cache to fall back on says so rather than throwing out of main().
+        unsetenv("XDG_CACHE_HOME");
+        unsetenv("HOME");
+        assert(uiStackDestination(beside, digest).empty());
+
+        // A relative XDG_CACHE_HOME is not a cache directory, matching how the installer refuses one.
+        setenv("XDG_CACHE_HOME", "relative/path", 1);
+        assert(uiStackDestination(beside, digest).empty());
+
+        fs::permissions(readOnlyInstall, fs::perms::owner_all);
+        if (oldCache) setenv("XDG_CACHE_HOME", savedCache.c_str(), 1); else unsetenv("XDG_CACHE_HOME");
+        if (oldHome) setenv("HOME", savedHome.c_str(), 1);
+    }
+
     fs::remove_all(work);
     std::puts("ui_stack: ok");
     return 0;

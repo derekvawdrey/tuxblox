@@ -20,6 +20,8 @@
 #include "bootstrap/command.h"
 #include "ui_adw/message_box.h"
 #include "ui_icons.h"
+#include "install_paths.h"
+#include "ui_stack.h"
 
 #include <cstdio>
 #include <dlfcn.h>
@@ -27,6 +29,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <vector>
 #include <unistd.h>
 
 namespace tuxblox {
@@ -48,17 +51,6 @@ struct Module {
     char* (*scaleIcon)(const char*, unsigned long, int, unsigned long*) = nullptr;
     char* (*trimIcon)(const char*, unsigned long, unsigned long*) = nullptr;
 };
-
-std::string modulePath() {
-    char self[4096];
-    const ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
-    if (n <= 0) return std::string();
-    self[n] = '\0';
-    std::string dir(self);
-    const size_t cut = dir.rfind('/');
-    if (cut == std::string::npos) return std::string();
-    return dir.substr(0, cut) + "/libtuxblox/lib/x86_64-linux-gnu/libtuxbloxui.so";
-}
 
 template <typename T>
 bool bind(void* handle, const char* name, T& out, std::string& error) {
@@ -84,17 +76,20 @@ Module& moduleOnce() {
     static Module module;
     static std::once_flag once;
     std::call_once(once, [] {
-        const std::string path = modulePath();
-        if (path.empty()) {
+        const std::vector<std::string> candidates = uiModuleCandidates(selfExePath());
+        if (candidates.empty()) {
             module.error = "this program cannot find its own location";
             return;
         }
-        module.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-        if (module.handle == nullptr) {
+        for (const std::string& path : candidates) {
+            if (path.empty()) continue;
+            module.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
+            if (module.handle != nullptr) break;
             const char* why = dlerror();
             module.error = why != nullptr ? why : "the interface module could not be loaded";
-            return;
         }
+        if (module.handle == nullptr) return;
+        module.error.clear();
         std::string error;
         const bool ok =
             bind(module.handle, "tuxblox_run_launcher_window", module.runWindow, error) &&

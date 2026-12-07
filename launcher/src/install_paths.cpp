@@ -15,10 +15,13 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "install_paths.h"
+#include "ui_payload.h"
+#include "ui_stack.h"
 #include <cstdio>
 #include <filesystem>
 #include <cstdlib>
 #include <stdexcept>
+#include <vector>
 #include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -133,7 +136,11 @@ std::string selfExePath() {
 
 std::string interfaceStackRoot() {
     const std::string self = selfExePath();
-    return self.substr(0, self.rfind('/')) + "/libtuxblox";
+    const std::string beside = self.substr(0, self.rfind('/')) + "/libtuxblox";
+    const std::vector<std::string> candidates = uiModuleCandidates(self);
+    const std::string cache = uiStackCacheDir(uiPayloadDigest(uiStackPayload()));
+    if (!cache.empty() && access(candidates[0].c_str(), F_OK) != 0 && access(candidates[1].c_str(), F_OK) == 0) return cache;
+    return beside;
 }
 
 } // namespace tuxblox

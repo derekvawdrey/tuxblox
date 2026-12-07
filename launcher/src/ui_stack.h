@@ -15,6 +15,7 @@
 
 #pragma once
 #include <string>
+#include <vector>
 
 #include "ui_payload.h"
 
@@ -24,5 +25,17 @@ const char* const kPayloadMarkerName = ".payload";
 
 // Empty on success or when the tree already matches, otherwise why not. Never throws.
 std::string placeUiStack(const UiStackPayload& payload, const std::string& stackRoot);
+
+// The cache directory for this digest, or empty when there is no usable cache.
+std::string uiStackCacheDir(const std::string& digest);
+
+// The install's own folder when its parent is writable, else the cache, else empty.
+std::string uiStackDestination(const std::string& beside, const std::string& digest);
+
+// Empty on success, otherwise why not.
+std::string placeEmbeddedUiStack();
+
+// Beside the binary first, then the cache. The cache entry is empty when there is none.
+std::vector<std::string> uiModuleCandidates(const std::string& selfExePath);
 
 } // namespace tuxblox

@@ -139,28 +139,40 @@ $(TUXBLOX_ICONS): $(ASSETS_DIR)/tuxblox/%.png: assets/images/tuxblox.svg
 	rsvg-convert -w $(firstword $(subst x, ,$*)) -h $(firstword $(subst x, ,$*)) $< -o $@
 
 APPIMAGE_DIR := $(BUILD)/appimage
-APPIMAGE_APPDIR := $(APPIMAGE_DIR)/TuxBloxInstaller.AppDir
-APPIMAGE := $(APPIMAGE_DIR)/TuxBloxInstaller.AppImage
+APPIMAGE_APPDIR := $(APPIMAGE_DIR)/TuxBlox.AppDir
+APPIMAGE := $(APPIMAGE_DIR)/TuxBlox.AppImage
+APPIMAGE_PARTS := compat libtuxblox TuxBloxLauncher studio-mcp
 
-appimage:
-	@mkdir -p $(APPIMAGE_DIR)
-	$(MAKE) --no-print-directory TUXBLOX_APPIMAGE=1 TUXBLOX_SKIP_SMOKE=1 INSTALLER=$(APPIMAGE_DIR)/TuxBloxInstaller installer
+appimage: $(TUXBLOX_ICONS)
+	@missing=''; \
+	for p in $(APPIMAGE_PARTS); do \
+	    [ -e '$(NATIVE)'/$$p ] || missing="$$missing $$p"; \
+	done; \
+	[ -z "$$missing" ] && exit 0; \
+	for p in $$missing; do \
+	    case $$p in compat) t=compat ;; studio-mcp) t=studio-mcp ;; *) t=launcher ;; esac; \
+	    printf '!! build/native/%s is missing, run: make %s\n' "$$p" "$$t" >&2; \
+	done; exit 1
 	@rm -rf $(APPIMAGE_APPDIR)
-	@mkdir -p $(APPIMAGE_APPDIR)/usr/bin $(APPIMAGE_APPDIR)/usr/share/licenses
-	tar --zstd -xf $(UI) -C $(APPIMAGE_APPDIR)/usr
-	cp $(ART)/installer/TuxBloxInstaller-ui $(APPIMAGE_APPDIR)/usr/TuxBloxInstaller-ui
-	cp $(APPIMAGE_DIR)/TuxBloxInstaller $(APPIMAGE_APPDIR)/usr/bin/TuxBloxInstaller
-	cp $(ASSETS_DIR)/tuxblox/256x256.png $(APPIMAGE_APPDIR)/tuxblox-installer.png
-	cp packaging/appimage/tuxblox-installer.desktop $(APPIMAGE_APPDIR)/tuxblox-installer.desktop
+	@mkdir -p $(APPIMAGE_APPDIR)/usr/tuxblox $(APPIMAGE_APPDIR)/usr/share/licenses
+	@# cp -a, because -L would flatten the layer's symlinks into gigabytes
+	for p in $(APPIMAGE_PARTS); do cp -a $(NATIVE)/$$p $(APPIMAGE_APPDIR)/usr/tuxblox/$$p; done
+	cp $(ASSETS_DIR)/tuxblox/256x256.png $(APPIMAGE_APPDIR)/net.tuxblox.TuxBlox.png
+	cp packaging/appimage/net.tuxblox.TuxBlox.desktop $(APPIMAGE_APPDIR)/net.tuxblox.TuxBlox.desktop
 	cp -a third_party_licenses/. $(APPIMAGE_APPDIR)/usr/share/licenses/
-	ln -sf usr/bin/TuxBloxInstaller $(APPIMAGE_APPDIR)/AppRun
+	install -Dm755 packaging/appimage/AppRun $(APPIMAGE_APPDIR)/AppRun
+	sed -i 's|^TUXBLOX_PACKAGED_CHANNEL=.*|TUXBLOX_PACKAGED_CHANNEL=$(CHANNEL)|' $(APPIMAGE_APPDIR)/AppRun
+	@# Staging reads this binary's compiled-in release
+	cp $(NATIVE)/TuxBloxLauncher $(APPIMAGE_DIR)/TuxBloxLauncher
+	@# A failed pack must leave no image behind, or the next deploy publishes the last one
+	rm -f $(APPIMAGE)
 	@if command -v appimagetool >/dev/null 2>&1; then \
 	    appimagetool $(APPIMAGE_APPDIR) $(APPIMAGE); \
 	else \
 	    printf '!! appimagetool was not found, so the AppDir was assembled but not packed\n' >&2; \
-	    printf '   it runs in place: APPDIR=%s %s/AppRun\n' '$(APPIMAGE_APPDIR)' '$(APPIMAGE_APPDIR)' >&2; \
+	    printf '   it runs in place: %s/AppRun\n' '$(APPIMAGE_APPDIR)' >&2; \
 	fi
-	@printf ':: the AppImage variant stays in %s, build/native/TuxBloxInstaller is untouched\n' '$(APPIMAGE_DIR)'
+	@printf ':: the AppImage variant stays in %s, build/native is untouched\n' '$(APPIMAGE_DIR)'
 
 FLATPAK_DIR := $(BUILD)/flatpak
 FLATPAK_BUNDLE := $(FLATPAK_DIR)/net.tuxblox.TuxBlox.flatpak
@@ -936,7 +948,6 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXB
 	@mkdir -p $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e JOBS="$(JOBS)" \
 	    -e UI_STACK_ARG="$(UI_ARGS)" \
-	    -e APPIMAGE_ARG="-DTUXBLOX_APPIMAGE=$(if $(TUXBLOX_APPIMAGE),ON,OFF)" \
 	    -e TUXBLOX_BUILD_VERSION="$(shell cat installer/VERSION 2>/dev/null)" \
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
 	    -v $(ROOT)/installer:/src:Z -v $(ART)/shared:/shared:ro,z \
@@ -952,7 +963,7 @@ $(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXB
 	        -DTUXBLOX_ASSETS=/assets -DTUXBLOX_ASSETS_BUILD=/assets-build -DTUXBLOX_SHARED_DIR=/shared -DTUXBLOX_SHARED_CRYPTO=/shared-crypto/src \
 	        -DTUXBLOX_SHARED_RELEASE=/shared-release/src -DTUXBLOX_SHARED_FLAGS=/shared-flags -DTUXBLOX_SHARED_CMAKE=/shared-cmake -DTUXBLOX_UI_PAYLOAD_SRC=/shared-ui-src -DTUXBLOX_PACK_LICENSES=/shared-tools/pack-licenses.py -DTUXBLOX_LICENSES_DIR=/licenses \
 	        -DTUXBLOX_I18N_DIR=/shared-i18n -DTUXBLOX_TRANSLATIONS_DIR=/shared-translations \
-	        $${UI_STACK_ARG:-} $${APPIMAGE_ARG:-} && cmake --build build -j"$(JOBS)"'
+	        $${UI_STACK_ARG:-} && cmake --build build -j"$(JOBS)"'
 ifndef TUXBLOX_HEADLESS_ONLY
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then cd installer && ./smoke-test.sh build/TuxBloxInstaller; \
 	 else echo "!! TUXBLOX_SKIP_SMOKE set, the fresh-install smoke test was NOT run" >&2; fi

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -e
+
+HERE="$(dirname "$(readlink -f "$0")")"
+TUXBLOX_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/tuxblox"
+export TUXBLOX_ROOT
+TUXBLOX_PACKAGED_FORM=appimage
+TUXBLOX_PACKAGED_CHANNEL=
+export TUXBLOX_PACKAGED_FORM TUXBLOX_PACKAGED_CHANNEL
+mkdir -p "$TUXBLOX_ROOT"
+
+for part in TuxBloxLauncher compat libtuxblox; do
+    [ -L "$TUXBLOX_ROOT/$part" ] || rm -rf "$TUXBLOX_ROOT/$part"
+    ln -sfn "$HERE/usr/tuxblox/$part" "$TUXBLOX_ROOT/$part"
+done
+
+# A real copy at a stable path: the mount is under /tmp and is gone after this run
+mkdir -p "$HOME/.tuxblox"
+[ "$HERE/usr/tuxblox/studio-mcp" -nt "$HOME/.tuxblox/studio-mcp" ] \
+    && cp -f "$HERE/usr/tuxblox/studio-mcp" "$HOME/.tuxblox/studio-mcp" || :
+
+[ -d "$TUXBLOX_ROOT/licenses" ] || cp -a "$HERE/usr/share/licenses" "$TUXBLOX_ROOT/licenses" || :
+
+exec "$HERE/usr/tuxblox/TuxBloxLauncher" "$@"

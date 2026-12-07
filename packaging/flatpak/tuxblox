@@ -12,6 +12,6 @@ for part in TuxBloxLauncher studio-mcp; do
     ln -sfn "/app/tuxblox/$part" "$TUXBLOX_ROOT/$part"
 done
 
-[ -d "$TUXBLOX_ROOT/licenses" ] || cp -a /app/share/licenses/net.tuxblox.TuxBlox "$TUXBLOX_ROOT/licenses"
+[ -d "$TUXBLOX_ROOT/licenses" ] || cp -a /app/share/licenses/net.tuxblox.TuxBlox "$TUXBLOX_ROOT/licenses" || :
 
 exec /app/tuxblox/TuxBloxLauncher "$@"

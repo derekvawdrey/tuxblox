@@ -23,6 +23,7 @@ add_executable(test_mcp_locate
     test_mcp_locate.cpp
     ${CMAKE_SOURCE_DIR}/src/mcp_locate.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/install_paths.cpp
+    ${TUXBLOX_LAUNCHER_DIR}/src/packaged_form.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/launch_paths.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/lnk_resolver.cpp
     ${TUXBLOX_LAUNCHER_DIR}/src/pe_version.cpp

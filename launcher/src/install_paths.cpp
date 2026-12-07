@@ -77,10 +77,6 @@ std::string componentsDir(const std::string& installDir) {
 }
 
 std::string compatDirUnder(const std::string& installDir) {
-    // Never the install root for a packaged form: for an AppImage that is writable, so falling back
-    // there would run whatever is left in it.
-    if (isPackaged()) return componentsDir(installDir) + "/compat";
-
     const std::string current = installDir + "/compat";
     if (access(current.c_str(), F_OK) == 0) return current;
 

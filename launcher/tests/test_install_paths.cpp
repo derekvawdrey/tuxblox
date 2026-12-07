@@ -35,15 +35,16 @@ int main(int argc, char** argv) {
         const std::string beside = self.substr(0, self.rfind('/'));
         const std::string root = "/tmp/tuxblox_test_install_paths_packaged";
         std::filesystem::remove_all(root);
+        // The components a packaged form reports versions for sit beside its launcher, because its
+        // writable root holds only state.
+        assert(tuxblox::componentsDir(root) == beside);
+        // The layer is the exception: it is exported into the root and runs from there, so that the
+        // prefix never fills with absolute paths into a mount that does not outlive the session.
         std::filesystem::create_directories(root + "/compat");
-        // Beside the binary even when the root holds a layer, because for an AppImage the root is
-        // writable and whatever is left in it is not the layer this image shipped.
-        assert(tuxblox::compatBinaryPath(root) == beside + "/compat/main");
-        std::filesystem::create_directories(beside + "/compat");
-        assert(tuxblox::compatBinaryPath(root) == beside + "/compat/main");
+        assert(tuxblox::compatBinaryPath(root) == root + "/compat/main");
         std::filesystem::remove_all(beside + "/compat");
         std::filesystem::remove_all(root);
-        printf("  a packaged form takes the layer beside its binary\n");
+        printf("  a packaged form reports components beside its binary and runs the layer from its root\n");
         return 0;
     }
 
@@ -156,6 +157,12 @@ int main(int argc, char** argv) {
         const std::string self = tuxblox::selfExePath();
         assert(root == self.substr(0, self.rfind('/')) + "/libtuxblox");
         assert(uiModulePath(self) == root + "/lib/x86_64-linux-gnu/libtuxbloxui.so");
+    }
+
+    {
+        const std::string root = "/tmp/tuxblox_test_install_paths_native";
+        assert(tuxblox::componentsDir(root) == root);
+        printf("  a native install reports components under its own root\n");
     }
 
     printf("install_paths: all tests passed\n");

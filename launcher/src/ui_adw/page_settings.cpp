@@ -23,6 +23,7 @@
 #include "i18n.h"
 #include "open_url.h"
 #include "seasonal.h"
+#include "packaged_form.h"
 #include "version.h"
 #include "widgets.h"
 
@@ -322,7 +323,7 @@ void SettingsPage::buildDangerZone() {
               i18n::tr("Removes every installed Roblox Player and Studio. TuxBlox and your settings are kept."),
               i18n::tr("Uninstall"), "tbx-btn-danger", G_CALLBACK(onUninstallRoblox), &pUninstallRoblox_);
 
-    if constexpr (!kFlatpakBuild) {
+    if (!isPackaged()) {
         actionRow(card, i18n::tr("Uninstall TuxBlox"), "",
                   i18n::tr("Uninstall"), "tbx-btn-uninstall-solid", G_CALLBACK(onUninstall), &pUninstall_);
     }
@@ -331,7 +332,7 @@ void SettingsPage::buildDangerZone() {
     gtk_box_append(GTK_BOX(pGroup), pWipeError_);
     pUninstallRobloxError_ = errorLabel();
     gtk_box_append(GTK_BOX(pGroup), pUninstallRobloxError_);
-    if constexpr (!kFlatpakBuild) {
+    if (!isPackaged()) {
         pUninstallError_ = errorLabel();
         gtk_box_append(GTK_BOX(pGroup), pUninstallError_);
     }
@@ -552,7 +553,7 @@ void SettingsPage::update(const AppSnapshot &snap) {
                                                                       : i18n::tr("Uninstall"));
     showError(pUninstallRobloxError_, snap.uninstallRoblox.errorMessage);
 
-    if constexpr (!kFlatpakBuild) {
+    if (!isPackaged()) {
         gtk_widget_set_sensitive(GTK_WIDGET(pUninstall_), !snap.uninstall.inProgress);
         setButtonLabel(pUninstall_, snap.uninstall.inProgress ? i18n::tr("Uninstalling…") : i18n::tr("Uninstall"));
         showError(pUninstallError_, snap.uninstall.errorMessage);

@@ -39,6 +39,7 @@
 #include "app_scope.h"
 #include "system_requirements.h"
 #include "release_stamp.h"
+#include "packaged_form.h"
 #include "version.h"
 #include <cctype>
 #include <chrono>
@@ -292,7 +293,7 @@ int main(int argc, char** argv) {
     ensureLicenseFile(dir);
 
     setUserAgent(UserAgentProduct::Client, reportedVersion(kTuxBloxVersion), loadSettings(dir).channel,
-                 kFlatpakBuild ? "flatpak" : "native");
+                 packagedFormName());
 
     initLauncherFlags(dir);
 

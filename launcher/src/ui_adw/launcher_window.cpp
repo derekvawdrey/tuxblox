@@ -336,6 +336,14 @@ void onUpdateClicked(GtkButton *, gpointer data) {
     }
     if (!snap.updateAvailableVersion) return;
     App *pApp = pUi->pApp;
+    if (snap.updateNeedsExternalAction && !snap.flatpakBundleBehindRelease) {
+        AdwDialog *pDialog = buildDialog(i18n::tr("Update available"),
+                                         i18n::tr("TuxBlox cannot replace itself where it is kept. Download it again to update."),
+                                         {{i18n::tr("OK"), nullptr, nullptr, true}},
+                                         updateDetails(*snap.updateAvailableVersion, snap.updateChanges));
+        adw_dialog_present(pDialog, GTK_WIDGET(pUi->pStack));
+        return;
+    }
     if (snap.flatpakBundleBehindRelease) {
         AdwDialog *pDialog = buildDialog(i18n::tr("Update available"),
                                          i18n::tr("Run \"flatpak update\" to install it."),

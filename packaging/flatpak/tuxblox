@@ -13,9 +13,10 @@ for part in TuxBloxLauncher compat libtuxblox; do
     ln -sfn "/app/tuxblox/$part" "$TUXBLOX_ROOT/$part"
 done
 
-# A real copy, not a link: a link into /app resolves nowhere outside the sandbox
-[ "/app/tuxblox/studio-mcp" -nt "$TUXBLOX_ROOT/studio-mcp" ] \
-    && cp -f /app/tuxblox/studio-mcp "$TUXBLOX_ROOT/studio-mcp" || :
+# A real copy, not a link: a link into /app resolves nowhere outside the sandbox. Compared by
+# content, because OSTree gives every file in /app an mtime of 0 and no newer test ever fires.
+cmp -s /app/tuxblox/studio-mcp "$TUXBLOX_ROOT/studio-mcp" \
+    || cp -f /app/tuxblox/studio-mcp "$TUXBLOX_ROOT/studio-mcp" 2>/dev/null || :
 
 [ -d "$TUXBLOX_ROOT/licenses" ] || cp -a /app/share/licenses/net.tuxblox.TuxBlox "$TUXBLOX_ROOT/licenses" || :
 

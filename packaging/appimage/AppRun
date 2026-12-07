@@ -16,10 +16,12 @@ for part in TuxBloxLauncher compat libtuxblox; do
     [ -L "$TUXBLOX_ROOT/$part" ] && rm -f "$TUXBLOX_ROOT/$part"
 done
 
-# A real copy at a stable path, for the same reason
-mkdir -p "$HOME/.tuxblox"
-[ "$HERE/usr/tuxblox/studio-mcp" -nt "$HOME/.tuxblox/studio-mcp" ] \
-    && cp -f "$HERE/usr/tuxblox/studio-mcp" "$HOME/.tuxblox/studio-mcp" || :
+# A real copy at a stable path, for the same reason. Every step can fail without stopping the
+# launcher: an editor losing the gateway is a smaller problem than TuxBlox not starting.
+if [ -n "$HOME" ] && mkdir -p "$HOME/.tuxblox" 2>/dev/null; then
+    cmp -s "$HERE/usr/tuxblox/studio-mcp" "$HOME/.tuxblox/studio-mcp" \
+        || cp -f "$HERE/usr/tuxblox/studio-mcp" "$HOME/.tuxblox/studio-mcp" 2>/dev/null || :
+fi
 
 [ -d "$TUXBLOX_ROOT/licenses" ] || cp -a "$HERE/usr/share/licenses" "$TUXBLOX_ROOT/licenses" || :
 

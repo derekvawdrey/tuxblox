@@ -82,6 +82,8 @@ struct AppSnapshot {
     std::vector<ComponentChange> updateChanges;
     bool flatpakBundleBehindRelease = false;
     bool updateAwaitingRestart = false;
+    // An update exists but this install cannot apply it: a Flatpak, or an image somewhere read-only
+    bool updateNeedsExternalAction = false;
 
     std::optional<unsigned long long> clientCacheBytes;
     std::string clientCacheError;

@@ -214,8 +214,17 @@ bool App::openRegistryEditor() {
 }
 
 std::string App::mcpGatewayPath() const {
-    const std::string path = installDir_ + "/studio-mcp";
     std::error_code ignored;
+    // An AppImage exports the gateway to the native install's folder, because an editor outside the
+    // image has to be able to run it and the image's own mount does not outlive the session.
+    if (packagedForm() == PackagedForm::AppImage) {
+        const char* home = std::getenv("HOME");
+        if (home != nullptr && home[0] != '\0') {
+            const std::string exported = std::string(home) + "/.tuxblox/studio-mcp";
+            if (fs::exists(exported, ignored)) return exported;
+        }
+    }
+    const std::string path = installDir_ + "/studio-mcp";
     return fs::exists(path, ignored) ? path : std::string();
 }
 
@@ -846,6 +855,7 @@ void App::updateCheckThreadMain() {
             std::lock_guard<std::mutex> lock(mutex_);
             snapshot_.updateAvailableVersion = *namedRelease;
             snapshot_.updateChanges = result.changes;
+            snapshot_.updateNeedsExternalAction = true;
             snapshot_.update = {UpdatePhase::UpToDate, 1.0};
             return;
         }
@@ -864,6 +874,7 @@ void App::updateCheckThreadMain() {
             snapshot_.updateAvailableVersion = *namedRelease;
             snapshot_.updateChanges = result.changes;
             snapshot_.flatpakBundleBehindRelease = bundleBehind;
+            snapshot_.updateNeedsExternalAction = isPackaged();
             snapshot_.update = {UpdatePhase::UpToDate, 1.0};
         }
     }

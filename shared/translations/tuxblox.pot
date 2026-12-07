@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TuxBlox\n"
 "Report-Msgid-Bugs-To: cherry@tuxblox.net\n"
-"POT-Creation-Date: 2026-12-07 21:00+0300\n"
+"POT-Creation-Date: 2026-12-07 21:35+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -212,6 +212,10 @@ msgstr ""
 #, c++-format
 msgid ""
 "Could not fetch the package list (Roblox may have removed this version): {0}"
+msgstr ""
+
+#, c++-format
+msgid "Could not make room for the update: {0}"
 msgstr ""
 
 #, c++-format
@@ -1085,6 +1089,10 @@ msgid "TuxBlox Installer"
 msgstr ""
 
 msgid "TuxBlox Uninstalled"
+msgstr ""
+
+msgid ""
+"TuxBlox cannot replace itself where it is kept. Download it again to update."
 msgstr ""
 
 msgid "TuxBlox could not be installed"

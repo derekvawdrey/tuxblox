@@ -81,22 +81,6 @@ UiStackResult ensureUiStack(const std::string& version) {
         return fail(i18n::tr("TuxBlox could not work out where to unpack its interface. Run this installer with --headless instead."), e.what());
     }
 
-    if constexpr (kAppImageBuild) {
-        const char* appDir = std::getenv("APPDIR");
-        if (appDir == nullptr || appDir[0] == '\0') {
-            return fail(i18n::tr("This AppImage was started without APPDIR, so it cannot find its own interface. Run it with --headless instead."));
-        }
-        UiStackResult r;
-        r.ok = true;
-        r.uiBinaryPath = std::string(appDir) + "/usr/" + UiBinaryName;
-        std::error_code ec;
-        fs::create_directories(dir, ec);
-        std::string detail;
-        r.stackArchivePath = writeStackArchive(dir, payload, detail);
-        uiCachePruneOthers(dir);
-        return r;
-    }
-
     if (!payload.hasUiBinary()) {
         return fail(i18n::tr("This copy of the installer has no interface attached to it. Download TuxBlox again, or run this installer with --headless."));
     }

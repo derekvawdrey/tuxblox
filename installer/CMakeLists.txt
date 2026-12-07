@@ -33,6 +33,10 @@ if(NOT TUXBLOX_UI_SRC)
     set(TUXBLOX_UI_SRC "${CMAKE_SOURCE_DIR}/../shared/ui/src")
 endif()
 
+if(NOT TUXBLOX_UI_PAYLOAD_SRC)
+    set(TUXBLOX_UI_PAYLOAD_SRC "${CMAKE_SOURCE_DIR}/../shared/ui/src")
+endif()
+
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/third_party/json.hpp")
     message(FATAL_ERROR "third_party/json.hpp is missing from the repository.")
 endif()
@@ -118,7 +122,7 @@ add_library(installer_core STATIC
     src/license_tree.cpp
     src/atomic_dir.cpp
     src/checksum.cpp
-    src/ui_payload.cpp
+    ${TUXBLOX_UI_PAYLOAD_SRC}/ui_payload.cpp
     src/ui_cache.cpp
     src/ui_extract.cpp
     src/install_paths.cpp
@@ -130,7 +134,7 @@ add_library(installer_core STATIC
 include(${TUXBLOX_SHARED_CRYPTO}/EmbedCaBundle.cmake)
 
 target_include_directories(installer_core PUBLIC
-    src third_party ${TUXBLOX_I18N_DIR}/src ${TUXBLOX_SHARED_INCLUDE} ${TUXBLOX_SHARED_CRYPTO} ${TUXBLOX_SHARED_RELEASE} ${TUXBLOX_SHARED_FLAGS} ${CMAKE_BINARY_DIR}/generated)
+    src third_party ${TUXBLOX_UI_PAYLOAD_SRC} ${TUXBLOX_I18N_DIR}/src ${TUXBLOX_SHARED_INCLUDE} ${TUXBLOX_SHARED_CRYPTO} ${TUXBLOX_SHARED_RELEASE} ${TUXBLOX_SHARED_FLAGS} ${CMAKE_BINARY_DIR}/generated)
 if(TUXBLOX_TEST_SETUP_URL)
     target_compile_definitions(installer_core PUBLIC TUXBLOX_TEST_SETUP_URL)
 endif()
@@ -236,7 +240,9 @@ if(TUXBLOX_UI_STACK_DEV)
     add_dependencies(TuxBloxInstaller-ui generate_logo_header generate_theme_header)
     endif()
 
-include(cmake/EmbedUiPayload.cmake)
+set(PAYLOAD_TARGET TuxBloxInstaller)
+set(PAYLOAD_SECOND_TARGET TuxBloxInstaller-ui)
+include(${TUXBLOX_SHARED_CMAKE}/EmbedUiPayload.cmake)
 
 enable_testing()
 add_subdirectory(tests)

@@ -45,16 +45,16 @@ add_custom_command(
 set(PAYLOAD_OBJECTS ${PAYLOAD_DIR}/ui_stack.o)
 set(PAYLOAD_UI_BINARY "")
 
-if(TARGET TuxBloxInstaller-ui)
+if(TARGET ${PAYLOAD_SECOND_TARGET})
     # packed, or it adds 9MB to every published copy
     add_custom_command(
         OUTPUT ${PAYLOAD_DIR}/ui_binary.o
-        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:TuxBloxInstaller-ui> ${PAYLOAD_DIR}/TuxBloxInstaller-ui
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${PAYLOAD_SECOND_TARGET}> ${PAYLOAD_DIR}/${PAYLOAD_SECOND_TARGET}
         COMMAND tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=0755
-                -czf ui_binary TuxBloxInstaller-ui
+                -czf ui_binary ${PAYLOAD_SECOND_TARGET}
         COMMAND ${PAYLOAD_OBJCOPY} -I binary -O elf64-x86-64 ${PAYLOAD_SECTION} ui_binary ui_binary.o
         WORKING_DIRECTORY ${PAYLOAD_DIR}
-        DEPENDS TuxBloxInstaller-ui
+        DEPENDS ${PAYLOAD_SECOND_TARGET}
         COMMENT "Embedding the interface program"
         VERBATIM
     )
@@ -67,7 +67,7 @@ add_custom_command(
     OUTPUT ${PAYLOAD_DIGEST_HEADER}
     COMMAND ${CMAKE_COMMAND} -DSTACK=${PAYLOAD_DIR}/ui_stack -DUI_BINARY=${PAYLOAD_UI_BINARY}
             -DOUTPUT=${PAYLOAD_DIGEST_HEADER}
-            -P ${CMAKE_SOURCE_DIR}/cmake/WriteUiPayloadDigests.cmake
+            -P ${CMAKE_CURRENT_LIST_DIR}/WriteUiPayloadDigests.cmake
     DEPENDS ${PAYLOAD_OBJECTS}
     COMMENT "Recording the interface payload checksums"
     VERBATIM
@@ -75,8 +75,8 @@ add_custom_command(
 add_custom_target(generate_ui_payload_digests DEPENDS ${PAYLOAD_DIGEST_HEADER})
 
 set_source_files_properties(${PAYLOAD_OBJECTS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
-target_sources(TuxBloxInstaller PRIVATE src/ui_payload_embedded.cpp ${PAYLOAD_OBJECTS})
-add_dependencies(TuxBloxInstaller generate_ui_payload_digests)
-if(TARGET TuxBloxInstaller-ui)
-    target_compile_definitions(TuxBloxInstaller PRIVATE TUXBLOX_HAS_UI_BINARY)
+target_sources(${PAYLOAD_TARGET} PRIVATE ${TUXBLOX_UI_PAYLOAD_SRC}/ui_payload_embedded.cpp ${PAYLOAD_OBJECTS})
+add_dependencies(${PAYLOAD_TARGET} generate_ui_payload_digests)
+if(TARGET ${PAYLOAD_SECOND_TARGET})
+    target_compile_definitions(${PAYLOAD_TARGET} PRIVATE TUXBLOX_HAS_UI_BINARY)
 endif()

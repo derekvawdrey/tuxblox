@@ -349,9 +349,17 @@ void test_a_flatpak_bundle_is_judged_on_component_versions_not_the_release() {
     release.components["studio-mcp"].version = "2.1.0";
     assert(!flatpakBundleBehind(release, dir.string()));
 
-    // compat is fetched by the launcher itself, so it never makes the bundle look stale.
+    // compat is bundled now, so it can be behind like any other part.
     release.components["studio-mcp"].version = "2.2.0";
+    writeVersionStub(dir / "compat" / "main", "0.0.0.0", "4.0.0");
     release.components["compat"].version = "99.0.0";
+    assert(flatpakBundleBehind(release, dir.string()));
+
+    release.components["compat"].version = "4.0.0";
+    assert(!flatpakBundleBehind(release, dir.string()));
+
+    // A release that names no compat is no evidence, not a stale bundle.
+    release.components.erase("compat");
     assert(!flatpakBundleBehind(release, dir.string()));
 
     // A part the release does not name, and one that cannot be asked, are both no evidence.

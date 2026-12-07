@@ -104,7 +104,6 @@ App::~App() {
     if (terminateThread_.joinable()) terminateThread_.join();
     if (updateThread_.joinable()) updateThread_.join();
     if (updateApplyThread_.joinable()) updateApplyThread_.join();
-    if (runtimeInstallThread_.joinable()) runtimeInstallThread_.join();
     if (uninstallThread_.joinable()) uninstallThread_.join();
     if (wipePrefixThread_.joinable()) wipePrefixThread_.join();
     if (uninstallRobloxThread_.joinable()) uninstallRobloxThread_.join();
@@ -545,13 +544,6 @@ void App::requestStopSessions(LaunchTarget target) {
 
 namespace {
 
-bool layerInstalled(const std::string& installDir) {
-    for (const ComponentVersion& component : readComponentVersions(installDir)) {
-        if (component.component == "compat") return !component.version.empty();
-    }
-    return false;
-}
-
 std::vector<LogCandidate> logCandidatesIn(const std::string& dir, bool fromNameOnly) {
     std::vector<LogCandidate> candidates;
     std::error_code error;
@@ -712,38 +704,6 @@ void App::requestUpdateNow() {
     updateApplyThread_ = std::thread(&App::updateApplyThreadMain, this);
 }
 
-void App::requestRuntimeInstall() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (pendingRelease_.release.empty()) return;
-    }
-    if (runtimeInstallStarted_.exchange(true)) return; // already fetching -- ignore repeat clicks
-    if (runtimeInstallThread_.joinable()) runtimeInstallThread_.join();
-    runtimeInstallThread_ = std::thread(&App::runtimeInstallThreadMain, this);
-}
-
-void App::runtimeInstallThreadMain() {
-    ReleaseFile release;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        release = pendingRelease_;
-    }
-    const EnsureCompatResult fetched = ensureCompatInstalled(
-        release, setupBaseUrl(), installDir_, &updateCancel_,
-        [&](UpdateProgress p) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            snapshot_.update = p;
-        });
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        snapshot_.runtimeMissing = !fetched.ok;
-        if (!fetched.ok && !fetched.errorMessage.empty()) {
-            snapshot_.update = {UpdatePhase::Error, 0.0, fetched.errorMessage};
-        }
-    }
-    runtimeInstallStarted_.store(false);
-}
-
 void App::updateApplyThreadMain() {
     ReleaseFile release;
     std::string releaseJson;
@@ -817,12 +777,6 @@ void App::updateCheckThreadMain() {
 
     report({UpdatePhase::CheckingManifest, 0.0});
 
-    if (isFlatpak()) {
-        const bool haveLayer = readComponentIdentity(installDir_, "compat").has_value();
-        std::lock_guard<std::mutex> lock(mutex_);
-        snapshot_.runtimeMissing = !haveLayer;
-    }
-
     std::optional<std::string> namedRelease;
     std::string releaseChannel = channel;
     try {
@@ -871,51 +825,19 @@ void App::updateCheckThreadMain() {
     }
     if (result.needsHandoff) {
         const bool bundleBehind = isFlatpak() && flatpakBundleBehind(result.release, installDir_);
-        if (isFlatpak()) {
-            ReleaseFile layer = result.release;
-            std::string layerJson = result.releaseJson;
-            const std::string wanted =
-                flatpakLayerRelease(bundleBehind, releaseVersion(), result.release.release);
-            bool fetchable = true;
-            if (wanted != result.release.release) {
-                const UpdateResult own = runUpdateCheck(setupBaseUrl(), channel, wanted,
-                    [&](UpdateProgress p) { report(p); }, &updateCancel_, installDir_);
-                fetchable = flatpakLayerResolved(own.release, wanted);
-                layer = own.release;
-                layerJson = own.releaseJson;
-            }
-            if (fetchable) {
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    pendingRelease_ = layer;
-                    pendingReleaseJson_ = layerJson;
-                }
-                const EnsureCompatResult fetched = ensureCompatInstalled(
-                    layer, setupBaseUrl(), installDir_, &updateCancel_,
-                    [&](UpdateProgress p) { report(p); });
-                std::lock_guard<std::mutex> lock(mutex_);
-                snapshot_.runtimeMissing = !fetched.ok;
-                if (!fetched.ok && !fetched.errorMessage.empty()) {
-                    snapshot_.update = {UpdatePhase::Error, 0.0, fetched.errorMessage};
-                }
-            } else {
-                std::lock_guard<std::mutex> lock(mutex_);
-                snapshot_.runtimeMissing = !layerInstalled(installDir_);
-                snapshot_.update = {UpdatePhase::Error, 0.0,
-                                    i18n::trf("Could not find release {0}.", {wanted})};
-            }
-            if (!bundleBehind) {
-                std::lock_guard<std::mutex> lock(mutex_);
-                if (!snapshot_.runtimeMissing) snapshot_.update = {UpdatePhase::UpToDate, 1.0};
-                return;
-            }
+        // A Flatpak carries every component, so there is nothing for it to fetch and nothing to
+        // hand over to: it only reports that flatpak has a newer bundle.
+        if (isFlatpak() && !bundleBehind) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            snapshot_.update = {UpdatePhase::UpToDate, 1.0};
+            return;
         }
-        if (!isFlatpak() && (autoUpdate || result.forced) && !bundleBehind) {
+        if (!isFlatpak() && (autoUpdate || result.forced)) {
             if (!prepareInstallerHandoff(result.release, result.releaseJson)) return;
             needsInstallerHandoff_.store(true);
         } else if (bundleBehind && result.release.components.count("flatpak") == 0) {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (!snapshot_.runtimeMissing) snapshot_.update = {UpdatePhase::UpToDate, 1.0};
+            snapshot_.update = {UpdatePhase::UpToDate, 1.0};
         } else {
             std::lock_guard<std::mutex> lock(mutex_);
             if (!isFlatpak()) {
@@ -925,7 +847,7 @@ void App::updateCheckThreadMain() {
             snapshot_.updateAvailableVersion = *namedRelease;
             snapshot_.updateChanges = result.changes;
             snapshot_.flatpakBundleBehindRelease = bundleBehind;
-            if (!snapshot_.runtimeMissing) snapshot_.update = {UpdatePhase::UpToDate, 1.0};
+            snapshot_.update = {UpdatePhase::UpToDate, 1.0};
         }
     }
 }

@@ -75,8 +75,6 @@ private:
     GtkWidget *pUpdateStatus_ = nullptr;
     GtkWidget *pUpdateBar_ = nullptr;
     GtkWidget *pError_ = nullptr;
-    GtkWidget *pRuntimeRetry_ = nullptr;
-    static void onRuntimeRetry(GtkButton *pButton, gpointer data);
     GtkLabel *pUpdateState_ = nullptr;
     GtkWidget *pUpdateStateSep_ = nullptr;
     std::string updateStateClass_;

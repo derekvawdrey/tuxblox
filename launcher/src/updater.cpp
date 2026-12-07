@@ -52,113 +52,6 @@ double downloadProgressFraction(uint64_t now, uint64_t total, uint64_t manifestS
     return effectiveTotal > 0 ? static_cast<double>(now) / static_cast<double>(effectiveTotal) : 0.0;
 }
 
-EnsureCompatResult ensureCompatInstalled(const ReleaseFile& release, const std::string& baseUrl,
-                                          const std::string& dir,
-                                          const std::atomic<bool>* cancel,
-                                          const UpdateProgressFn& onProgress) {
-    auto report = [&](UpdatePhase phase, double fraction, const std::string& err = "") {
-        if (onProgress) onProgress({phase, fraction, err});
-    };
-
-    const auto entry = release.components.find("compat");
-    if (entry == release.components.end() || !entry->second.x86_64.has_value()) {
-        const std::string err =
-            i18n::trf("Release {0} publishes no compatibility layer.", {release.release});
-        report(UpdatePhase::Error, 0.0, err);
-        return {false, err};
-    }
-    const ComponentBytes& wanted = *entry->second.x86_64;
-
-    // Either answer means the copy on disk is the one this release names, and re-fetching it would
-    // cost a gigabyte for nothing. A stamped layer says which release it was published in; one from
-    // a release published before stamping says its own component version instead, and older layers
-    // answer --component-version with nothing at all, so the identity is the only thing to go on.
-    // Comparing against the release alone made every launch re-download the whole layer.
-    const std::string have = readComponentIdentity(dir, "compat").value_or("");
-    if (!have.empty() && (have == release.release || have == entry->second.version)) {
-        return {true, ""};
-    }
-
-    report(UpdatePhase::FetchingCompat, 0.0);
-    const std::string target = dir + "/compat";
-    const std::string archive = target + ".tar.zst.incoming";
-
-    auto download = [&](const std::string& from) {
-        return downloadFile(from, archive, [&](uint64_t now, uint64_t total) {
-            // The unpack is the last tenth, so the bar keeps moving through it.
-            report(UpdatePhase::FetchingCompat,
-                   0.9 * downloadProgressFraction(now, total, wanted.size));
-        }, cancel);
-    };
-
-    DownloadOutcome outcome;
-    for (const std::string& from : componentUrls(componentBaseUrls(baseUrl), release, "compat", hostArch())) {
-        outcome = download(from);
-        if (outcome.result != DownloadResult::Failed) break;
-    }
-    if (outcome.result == DownloadResult::Cancelled) {
-        std::error_code ignored;
-        fs::remove(archive, ignored);
-        report(UpdatePhase::Idle, 0.0);
-        return {false, ""};
-    }
-    if (outcome.result == DownloadResult::Failed) {
-        std::error_code ignored;
-        fs::remove(archive, ignored);
-        const std::string err =
-            i18n::trf("Downloading the compatibility layer failed: {0}", {outcome.errorMessage});
-        report(UpdatePhase::Error, 0.0, err);
-        return {false, err};
-    }
-
-    std::string actual;
-    try {
-        actual = sha256File(archive);
-    } catch (const std::exception&) {
-        actual.clear();
-    }
-    if (actual != wanted.sha256) {
-        std::error_code ignored;
-        fs::remove(archive, ignored);
-        const std::string err = i18n::tr("The downloaded compatibility layer did not match what the "
-                                          "release says it should be, so it was discarded.");
-        report(UpdatePhase::Error, 0.0, err);
-        return {false, err};
-    }
-
-    // Unpacked beside the old copy and swapped in, so a crash leaves either the old layer or none,
-    // never half of one. Nothing else under the install root is touched.
-    const std::string staging = target + ".unpacking";
-    std::error_code ec;
-    fs::remove_all(staging, ec);
-    try {
-        extractTarZst(archive, staging, [&](uint64_t now, uint64_t total) {
-            const double frac = total > 0 ? static_cast<double>(now) / static_cast<double>(total) : 0.0;
-            report(UpdatePhase::FetchingCompat, 0.9 + 0.1 * frac);
-        });
-    } catch (const std::exception& e) {
-        fs::remove_all(staging, ec);
-        fs::remove(archive, ec);
-        const std::string err = i18n::trf("Unpacking the compatibility layer failed: {0}", {e.what()});
-        report(UpdatePhase::Error, 0.0, err);
-        return {false, err};
-    }
-    fs::remove(archive, ec);
-
-    fs::remove_all(target, ec);
-    fs::rename(staging, target, ec);
-    if (ec) {
-        fs::remove_all(staging, ec);
-        const std::string err = i18n::trf("Putting the compatibility layer in place failed: {0}",
-                                           {ec.message()});
-        report(UpdatePhase::Error, 0.0, err);
-        return {false, err};
-    }
-
-    report(UpdatePhase::UpToDate, 1.0);
-    return {true, ""};
-}
-
 bool flatpakBundleBehind(const ReleaseFile& release, const std::string& installDir) {
     for (const char* name : {"launcher", "studio-mcp", "compat"}) {
         const auto entry = release.components.find(name);
@@ -168,15 +61,6 @@ bool flatpakBundleBehind(const ReleaseFile& release, const std::string& installD
         if (compareDottedVersions(*have, entry->second.version) < 0) return true;
     }
     return false;
-}
-
-std::string flatpakLayerRelease(bool bundleBehind, const std::string& ownRelease,
-                                 const std::string& channelRelease) {
-    return bundleBehind && !ownRelease.empty() ? ownRelease : channelRelease;
-}
-
-bool flatpakLayerResolved(const ReleaseFile& answered, const std::string& wanted) {
-    return !answered.release.empty() && answered.release == wanted;
 }
 
 EnsureInstallerResult ensureInstallerBinary(const ReleaseFile& release, const std::string& baseUrl,

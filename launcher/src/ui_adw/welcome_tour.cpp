@@ -77,9 +77,6 @@ struct Tour {
     GtkWidget *pBack = nullptr;
     GtkWidget *pSkip = nullptr;
     GtkButton *pNext = nullptr;
-    GtkLabel *pRuntimeStatus = nullptr;
-    GtkButton *pRuntimeButton = nullptr;
-    GtkWidget *pRuntimeBar = nullptr;
     GtkLabel *pStudioMeta = nullptr;
     GtkButton *pStudioButton = nullptr;
     GtkWidget *pStudioBar = nullptr;
@@ -180,60 +177,6 @@ void onDownloadStudio(GtkButton *, gpointer data) {
     pTour->pApp->requestInstallVersion(LaunchTarget::Studio, VersionSelectMode::Latest, "live", "");
 }
 
-void onRuntimeInstall(GtkButton *, gpointer data) {
-    static_cast<Tour *>(data)->pApp->requestRuntimeInstall();
-}
-
-void appendRuntimeCard(Tour &tour, GtkWidget *pBox) {
-    GtkWidget *pCaption = caption(i18n::tr("Runtime"));
-    gtk_widget_set_margin_top(pCaption, 22);
-    gtk_widget_set_margin_bottom(pCaption, 9);
-    gtk_box_append(GTK_BOX(pBox), pCaption);
-
-    GtkWidget *pName = gtk_label_new(i18n::tr("TuxBlox runtime"));
-    gtk_label_set_xalign(GTK_LABEL(pName), 0.0f);
-
-    GtkWidget *pStatus = bodyLabel("", "caption");
-    gtk_widget_add_css_class(pStatus, "dim-label");
-    tour.pRuntimeStatus = GTK_LABEL(pStatus);
-
-    tour.pRuntimeBar = gtk_progress_bar_new();
-    gtk_widget_set_margin_top(tour.pRuntimeBar, 6);
-    gtk_widget_set_visible(tour.pRuntimeBar, FALSE);
-
-    GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    gtk_widget_set_hexpand(pText, TRUE);
-    gtk_box_append(GTK_BOX(pText), pName);
-    gtk_box_append(GTK_BOX(pText), pStatus);
-    gtk_box_append(GTK_BOX(pText), tour.pRuntimeBar);
-
-    GtkWidget *pInstall = gtk_button_new_with_label(i18n::tr("Install"));
-    gtk_widget_add_css_class(pInstall, "suggested-action");
-    gtk_widget_set_valign(pInstall, GTK_ALIGN_CENTER);
-    tour.pRuntimeButton = GTK_BUTTON(pInstall);
-    g_signal_connect(pInstall, "clicked", G_CALLBACK(onRuntimeInstall), &tour);
-
-    GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_widget_set_margin_start(pRow, 14);
-    gtk_widget_set_margin_end(pRow, 14);
-    gtk_widget_set_margin_top(pRow, 12);
-    gtk_widget_set_margin_bottom(pRow, 12);
-    gtk_box_append(GTK_BOX(pRow), pText);
-    gtk_box_append(GTK_BOX(pRow), pInstall);
-
-    GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_add_css_class(pCard, "card");
-    gtk_box_append(GTK_BOX(pCard), pRow);
-    gtk_box_append(GTK_BOX(pBox), pCard);
-
-    GtkWidget *pHelp = bodyLabel(
-        i18n::tr("TuxBlox needs its compatibility layer before it can start Roblox. It is "
-                 "downloaded once and kept up to date for you."), "caption");
-    gtk_widget_add_css_class(pHelp, "dim-label");
-    gtk_widget_set_margin_top(pHelp, 10);
-    gtk_box_append(GTK_BOX(pBox), pHelp);
-}
-
 GtkWidget *buildWelcomePage(Tour &tour) {
     GtkWidget *pBox = pageBox();
 
@@ -293,7 +236,6 @@ GtkWidget *buildWelcomePage(Tour &tour) {
     }
     gtk_box_append(GTK_BOX(pBox), pTiles);
 
-    if (isFlatpak()) appendRuntimeCard(tour, pBox);
 
     GtkWidget *pStudioCaption = caption("Roblox Studio");
     gtk_widget_set_margin_top(pStudioCaption, 22);
@@ -439,35 +381,11 @@ void scrollTo(Tour &tour, int index) {
     if (pPage != nullptr) adw_carousel_scroll_to(tour.pCarousel, pPage, TRUE);
 }
 
-void applyRuntime(Tour &tour) {
-    if (tour.pRuntimeStatus == nullptr) return;
-    const AppSnapshot snap = tour.pApp->snapshot();
-    const bool fetching = snap.update.phase == UpdatePhase::FetchingCompat;
-    gtk_widget_set_visible(tour.pRuntimeBar, fetching);
-    if (fetching) {
-        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(tour.pRuntimeBar), snap.update.fraction);
-    }
-    gtk_widget_set_visible(GTK_WIDGET(tour.pRuntimeButton), !fetching);
-    if (fetching) {
-        setLabelText(tour.pRuntimeStatus, i18n::tr("Downloading…"));
-    } else if (snap.runtimeMissing) {
-        setLabelText(tour.pRuntimeStatus, snap.update.errorMessage.empty()
-                                              ? i18n::tr("Not installed yet")
-                                              : snap.update.errorMessage);
-        setButtonLabel(tour.pRuntimeButton, "Try again");
-    } else {
-        setLabelText(tour.pRuntimeStatus, i18n::tr("Installed"));
-        gtk_widget_set_visible(GTK_WIDGET(tour.pRuntimeButton), FALSE);
-    }
-}
-
 void applyFooter(Tour &tour) {
     const int at = currentPage(tour);
     const bool last = at >= tourSkipTarget();
     gtk_widget_set_visible(tour.pBack, at > 0);
-    const bool mayAdvance = tourMayAdvance(tourPageAt(at), tour.pApp->snapshot().runtimeMissing);
-    gtk_widget_set_visible(tour.pSkip, !last && mayAdvance);
-    gtk_widget_set_sensitive(GTK_WIDGET(tour.pNext), mayAdvance);
+    gtk_widget_set_visible(tour.pSkip, !last);
     setButtonLabel(tour.pNext, last ? "Get started" : "Next");
 }
 
@@ -510,7 +428,6 @@ void onNext(GtkButton *, gpointer data) {
 gboolean onTourTick(gpointer data) {
     auto *pTour = static_cast<Tour *>(data);
     const AppSnapshot snap = pTour->pApp->snapshot();
-    applyRuntime(*pTour);
     applyFooter(*pTour);
     const bool installed = !snap.versions.studio.activeHash.empty();
     const bool busy = snap.versionInstall.target == LaunchTarget::Studio &&

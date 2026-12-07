@@ -108,16 +108,6 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
     gtk_widget_set_margin_top(pError_, 12);
     gtk_box_append(GTK_BOX(pBox), pError_);
 
-    if (isFlatpak()) {
-        pRuntimeRetry_ = gtk_button_new_with_label(i18n::tr("Install the runtime"));
-        gtk_widget_add_css_class(pRuntimeRetry_, "tbx-btn-primary");
-        gtk_widget_set_halign(pRuntimeRetry_, GTK_ALIGN_CENTER);
-        gtk_widget_set_margin_top(pRuntimeRetry_, 10);
-        gtk_widget_set_visible(pRuntimeRetry_, FALSE);
-        g_signal_connect(pRuntimeRetry_, "clicked", G_CALLBACK(onRuntimeRetry), this);
-        gtk_box_append(GTK_BOX(pBox), pRuntimeRetry_);
-    }
-
     GtkWidget *pSpacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_set_vexpand(pSpacer, TRUE);
     gtk_box_append(GTK_BOX(pBox), pSpacer);
@@ -423,10 +413,6 @@ void HomePage::setCard(Card &card, bool installed, int sessions, bool stopping, 
                              !(cardStateNow.launchStops && stopping) && !cardStateNow.launchDisabled);
 }
 
-void HomePage::onRuntimeRetry(GtkButton *, gpointer data) {
-    static_cast<HomePage *>(data)->app_.requestRuntimeInstall();
-}
-
 void HomePage::setUpdateState(const std::string &text, const std::string &styleClass) {
     setLabelText(pUpdateState_, text);
     gtk_widget_set_visible(pUpdateStateSep_, !text.empty());
@@ -444,45 +430,30 @@ void HomePage::update(const AppSnapshot &snap) {
     setCard(studio_, !snap.versions.studio.activeHash.empty(), snap.sessions.studio, snap.stoppingStudio,
             studioPending);
 
-    const bool runtimeBusy = isFlatpak() && snap.update.phase == UpdatePhase::FetchingCompat;
-    const bool runtimeBlocked = isFlatpak() && (snap.runtimeMissing || runtimeBusy);
-
-    const bool applying = snap.update.phase == UpdatePhase::PreparingUpdater || runtimeBusy;
+    const bool applying = snap.update.phase == UpdatePhase::PreparingUpdater;
     gtk_widget_set_visible(pUpdateStatus_, applying);
     gtk_widget_set_visible(pUpdateBar_, applying);
-    gtk_widget_set_visible(pCards_, !applying && !runtimeBlocked);
-    gtk_widget_set_visible(GTK_WIDGET(pTitle_), applying || runtimeBlocked);
+    gtk_widget_set_visible(pCards_, !applying);
+    gtk_widget_set_visible(GTK_WIDGET(pTitle_), applying);
 
-    if (!applying && !runtimeBlocked) {
+    if (!applying) {
         setPanel(snap);
     } else {
         gtk_widget_set_visible(pPanel_, FALSE);
     }
 
-    if (pRuntimeRetry_ != nullptr) {
-        gtk_widget_set_visible(pRuntimeRetry_, runtimeBlocked && !runtimeBusy);
-    }
-
     if (applying) {
-        setLabelText(pTitle_, runtimeBusy ? i18n::tr("Updating the runtime")
-                                          : i18n::tr("Updating TuxBlox"));
-        setLabelText(GTK_LABEL(pUpdateStatus_),
-                     runtimeBusy ? i18n::tr("Downloading the compatibility layer")
-                                 : i18n::tr("Preparing updater"));
+        setLabelText(pTitle_, i18n::tr("Updating TuxBlox"));
+        setLabelText(GTK_LABEL(pUpdateStatus_), i18n::tr("Preparing updater"));
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(pUpdateBar_), snap.update.fraction);
         setUpdateState(i18n::tr("Updating"), "tbx-amber-text");
         showError(pError_, "");
         return;
     }
 
-    if (runtimeBlocked) {
-        setLabelText(pTitle_, i18n::tr("The runtime is not ready"));
-    }
-
     if (snap.update.phase == UpdatePhase::Error) {
         showError(pError_, snap.update.errorMessage);
-        setUpdateState(snap.runtimeMissing ? i18n::tr("The runtime is not installed")
-                                           : i18n::tr("Update check failed"), "tbx-crashed");
+        setUpdateState(i18n::tr("Update check failed"), "tbx-crashed");
         return;
     }
 

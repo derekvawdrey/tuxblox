@@ -81,7 +81,6 @@ struct AppSnapshot {
     bool internalBuild = false;
     std::vector<ComponentChange> updateChanges;
     bool flatpakBundleBehindRelease = false;
-    bool runtimeMissing = false;
 
     std::optional<unsigned long long> clientCacheBytes;
     std::string clientCacheError;
@@ -144,7 +143,6 @@ public:
 
     void requestUpdateNow();
 
-    void requestRuntimeInstall();
 
     void dismissUpdateNotification();
 
@@ -155,7 +153,6 @@ public:
 private:
     void updateCheckThreadMain();
     void updateApplyThreadMain();
-    void runtimeInstallThreadMain();
     bool prepareInstallerHandoff(const ReleaseFile& release, const std::string& releaseJson);
     void uninstallThreadMain();
     void wipePrefixThreadMain();
@@ -185,7 +182,6 @@ private:
     ReleaseFile pendingRelease_;
     std::string pendingReleaseJson_;
     std::atomic<bool> updateApplyStarted_{false};
-    std::atomic<bool> runtimeInstallStarted_{false};
     std::atomic<bool> updateCancel_{false};
     std::atomic<bool> uninstallCancel_{false};
     std::atomic<bool> versionInstallCancel_{false};
@@ -210,7 +206,6 @@ private:
     std::thread terminateThread_;
     std::thread updateThread_;
     std::thread updateApplyThread_;
-    std::thread runtimeInstallThread_;
     std::thread uninstallThread_;
     std::thread versionInstallThread_;
     std::thread wipePrefixThread_;

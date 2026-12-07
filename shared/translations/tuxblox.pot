@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TuxBlox\n"
 "Report-Msgid-Bugs-To: cherry@tuxblox.net\n"
-"POT-Creation-Date: 2026-12-06 00:27+0300\n"
+"POT-Creation-Date: 2026-12-07 20:40+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -215,10 +215,6 @@ msgid ""
 msgstr ""
 
 #, c++-format
-msgid "Could not find release {0}."
-msgstr ""
-
-#, c++-format
 msgid "Could not move the finished version into place: {0}"
 msgstr ""
 
@@ -312,13 +308,6 @@ msgstr ""
 msgid "Downloading the Roblox client"
 msgstr ""
 
-msgid "Downloading the compatibility layer"
-msgstr ""
-
-#, c++-format
-msgid "Downloading the compatibility layer failed: {0}"
-msgstr ""
-
 #, c++-format
 msgid "Downloading updater failed: {0}"
 msgstr ""
@@ -329,9 +318,6 @@ msgstr ""
 
 #, c++-format
 msgid "Downloading {0} failed: {1}"
-msgstr ""
-
-msgid "Downloading…"
 msgstr ""
 
 msgid "Enable Discord Rich Presence"
@@ -488,9 +474,6 @@ msgstr ""
 msgid "Info"
 msgstr ""
 
-msgid "Install"
-msgstr ""
-
 msgid "Install & Launch"
 msgstr ""
 
@@ -498,12 +481,6 @@ msgid "Install TuxBlox updates without asking"
 msgstr ""
 
 msgid "Install a new Roblox version when one is out"
-msgstr ""
-
-msgid "Install the runtime"
-msgstr ""
-
-msgid "Installed"
 msgstr ""
 
 #, c++-format
@@ -648,9 +625,6 @@ msgstr ""
 msgid "Not installed"
 msgstr ""
 
-msgid "Not installed yet"
-msgstr ""
-
 msgid "Not now"
 msgstr ""
 
@@ -742,10 +716,6 @@ msgid "Privacy Policy"
 msgstr ""
 
 #, c++-format
-msgid "Putting the compatibility layer in place failed: {0}"
-msgstr ""
-
-#, c++-format
 msgid "Putting the interface libraries in place failed: {0}"
 msgstr ""
 
@@ -773,10 +743,6 @@ msgstr ""
 msgid ""
 "Release {0} is not published on the '{1}' channel. Leave --release off to "
 "install the newest release instead. ({2})"
-msgstr ""
-
-#, c++-format
-msgid "Release {0} publishes no compatibility layer."
 msgstr ""
 
 #, c++-format
@@ -890,9 +856,6 @@ msgstr ""
 
 #, c++-format
 msgid "Running · {0}"
-msgstr ""
-
-msgid "Runtime"
 msgstr ""
 
 msgid "Save"
@@ -1025,11 +988,6 @@ msgstr ""
 msgid "The client's files are deleted. Launching installs it again."
 msgstr ""
 
-msgid ""
-"The downloaded compatibility layer did not match what the release says it "
-"should be, so it was discarded."
-msgstr ""
-
 msgid "The flags need to be in curly brackets, like {\"FlagName\": \"true\"}."
 msgstr ""
 
@@ -1037,12 +995,6 @@ msgid "The log could not be saved"
 msgstr ""
 
 msgid "The new language will be used the next time TuxBlox starts."
-msgstr ""
-
-msgid "The runtime is not installed"
-msgstr ""
-
-msgid "The runtime is not ready"
 msgstr ""
 
 #, c++-format
@@ -1185,15 +1137,7 @@ msgstr ""
 msgid "TuxBlox is not supported on your system"
 msgstr ""
 
-msgid ""
-"TuxBlox needs its compatibility layer before it can start Roblox. It is "
-"downloaded once and kept up to date for you."
-msgstr ""
-
 msgid "TuxBlox needs:"
-msgstr ""
-
-msgid "TuxBlox runtime"
 msgstr ""
 
 msgid ""
@@ -1243,10 +1187,6 @@ msgid "Unknown language: {0}. This build has {1}."
 msgstr ""
 
 #, c++-format
-msgid "Unpacking the compatibility layer failed: {0}"
-msgstr ""
-
-#, c++-format
 msgid "Unpacking the interface libraries failed: {0}"
 msgstr ""
 
@@ -1280,9 +1220,6 @@ msgid "Updating"
 msgstr ""
 
 msgid "Updating TuxBlox"
-msgstr ""
-
-msgid "Updating the runtime"
 msgstr ""
 
 #, c++-format

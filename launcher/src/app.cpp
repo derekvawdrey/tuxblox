@@ -20,6 +20,7 @@
 #include "mac_client.h"
 #include "i18n.h"
 #include "release_stamp.h"
+#include "packaged_form.h"
 #include "version.h"
 #include <cstdlib>
 #include "roblox_log_capture.h"
@@ -816,7 +817,7 @@ void App::updateCheckThreadMain() {
 
     report({UpdatePhase::CheckingManifest, 0.0});
 
-    if constexpr (kFlatpakBuild) {
+    if (isFlatpak()) {
         const bool haveLayer = readComponentIdentity(installDir_, "compat").has_value();
         std::lock_guard<std::mutex> lock(mutex_);
         snapshot_.runtimeMissing = !haveLayer;
@@ -869,8 +870,8 @@ void App::updateCheckThreadMain() {
         snapshot_.internalBuild = result.internal;
     }
     if (result.needsHandoff) {
-        const bool bundleBehind = kFlatpakBuild && flatpakBundleBehind(result.release, installDir_);
-        if (kFlatpakBuild) {
+        const bool bundleBehind = isFlatpak() && flatpakBundleBehind(result.release, installDir_);
+        if (isFlatpak()) {
             ReleaseFile layer = result.release;
             std::string layerJson = result.releaseJson;
             const std::string wanted =
@@ -909,7 +910,7 @@ void App::updateCheckThreadMain() {
                 return;
             }
         }
-        if (!kFlatpakBuild && (autoUpdate || result.forced) && !bundleBehind) {
+        if (!isFlatpak() && (autoUpdate || result.forced) && !bundleBehind) {
             if (!prepareInstallerHandoff(result.release, result.releaseJson)) return;
             needsInstallerHandoff_.store(true);
         } else if (bundleBehind && result.release.components.count("flatpak") == 0) {
@@ -917,7 +918,7 @@ void App::updateCheckThreadMain() {
             if (!snapshot_.runtimeMissing) snapshot_.update = {UpdatePhase::UpToDate, 1.0};
         } else {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (!kFlatpakBuild) {
+            if (!isFlatpak()) {
                 pendingRelease_ = result.release;
                 pendingReleaseJson_ = result.releaseJson;
             }

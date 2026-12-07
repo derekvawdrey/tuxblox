@@ -192,7 +192,7 @@ void SettingsPage::buildLauncher() {
               i18n::tr("Automatically close this window whenever Roblox starts"),
               &Settings::minimizeToBackground);
 
-    if constexpr (!kFlatpakBuild) {
+    if (!isFlatpak()) {
         toggleRow(card, i18n::tr("Automatic updates"), i18n::tr("Install TuxBlox updates without asking"),
                   &Settings::autoUpdate);
 
@@ -519,7 +519,7 @@ void SettingsPage::seed(const Settings &settings) {
     for (size_t i = 0; i < languageTags_.size(); ++i) {
         if (settings.language == languageTags_[i]) gtk_drop_down_set_selected(GTK_DROP_DOWN(pLanguage_), i);
     }
-    if constexpr (!kFlatpakBuild) {
+    if (!isFlatpak()) {
         for (size_t i = 0; i < G_N_ELEMENTS(Channels); ++i) {
             if (settings.channel == Channels[i]) gtk_drop_down_set_selected(GTK_DROP_DOWN(pChannel_), i);
         }

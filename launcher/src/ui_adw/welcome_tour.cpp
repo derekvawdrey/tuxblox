@@ -18,6 +18,7 @@
 #include "adw_look.h"
 #include "app.h"
 #include "i18n.h"
+#include "packaged_form.h"
 #include "version.h"
 #include "open_url.h"
 #include "tuxblox_logo_png.h"
@@ -292,7 +293,7 @@ GtkWidget *buildWelcomePage(Tour &tour) {
     }
     gtk_box_append(GTK_BOX(pBox), pTiles);
 
-    if constexpr (kFlatpakBuild) appendRuntimeCard(tour, pBox);
+    if (isFlatpak()) appendRuntimeCard(tour, pBox);
 
     GtkWidget *pStudioCaption = caption("Roblox Studio");
     gtk_widget_set_margin_top(pStudioCaption, 22);

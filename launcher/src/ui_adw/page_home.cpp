@@ -28,6 +28,7 @@
 #include "install_identity.h"
 #include "release_stamp.h"
 #include "release_file.h"
+#include "packaged_form.h"
 #include "version.h"
 #include "widgets.h"
 
@@ -107,7 +108,7 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
     gtk_widget_set_margin_top(pError_, 12);
     gtk_box_append(GTK_BOX(pBox), pError_);
 
-    if constexpr (kFlatpakBuild) {
+    if (isFlatpak()) {
         pRuntimeRetry_ = gtk_button_new_with_label(i18n::tr("Install the runtime"));
         gtk_widget_add_css_class(pRuntimeRetry_, "tbx-btn-primary");
         gtk_widget_set_halign(pRuntimeRetry_, GTK_ALIGN_CENTER);
@@ -443,8 +444,8 @@ void HomePage::update(const AppSnapshot &snap) {
     setCard(studio_, !snap.versions.studio.activeHash.empty(), snap.sessions.studio, snap.stoppingStudio,
             studioPending);
 
-    const bool runtimeBusy = kFlatpakBuild && snap.update.phase == UpdatePhase::FetchingCompat;
-    const bool runtimeBlocked = kFlatpakBuild && (snap.runtimeMissing || runtimeBusy);
+    const bool runtimeBusy = isFlatpak() && snap.update.phase == UpdatePhase::FetchingCompat;
+    const bool runtimeBlocked = isFlatpak() && (snap.runtimeMissing || runtimeBusy);
 
     const bool applying = snap.update.phase == UpdatePhase::PreparingUpdater || runtimeBusy;
     gtk_widget_set_visible(pUpdateStatus_, applying);
@@ -491,7 +492,7 @@ void HomePage::update(const AppSnapshot &snap) {
     if (checking) {
         setUpdateState(i18n::tr("Checking…"), "tbx-footer");
     } else if (snap.updateAvailableVersion) {
-        setUpdateState(kFlatpakBuild ? i18n::tr("Update available") : "", "tbx-amber-text");
+        setUpdateState(isFlatpak() ? i18n::tr("Update available") : "", "tbx-amber-text");
     } else {
         setUpdateState(i18n::tr("Up to date"), "tbx-running");
     }

@@ -29,6 +29,7 @@
 #include "desktop_notify.h"
 #include "dialog.h"
 #include "i18n.h"
+#include "packaged_form.h"
 #include "version.h"
 #include "page.h"
 #include "update_changes.h"
@@ -346,7 +347,7 @@ void prepareContent(WindowUi &ui) {
     GtkWidget *pStack = gtk_stack_new();
     ui.pStack = GTK_STACK(pStack);
 
-    if constexpr (!kFlatpakBuild) {
+    if (!isFlatpak()) {
         GtkWidget *pUpdate = gtk_button_new();
         gtk_button_set_child(GTK_BUTTON(pUpdate), iconImage(kAssetDownload, kAssetDownloadLen, 14));
         gtk_widget_add_css_class(pUpdate, "update-button");

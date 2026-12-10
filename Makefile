@@ -1128,7 +1128,7 @@ $(ROSEMARY): $(ROSEMARY_SRC) $(COMPAT) | $(PODMAN)
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
 	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G \
 	    -v $(ROOT)/compat/rosemary:/src:Z -v $(CARGO_DIR):/cargo:z \
-	    -v $(ROOT)/compat/VERSION:/src/VERSION:ro \
+	    -v $(ROOT)/compat/VERSION:/VERSION:ro \
 	    -v $(FFMPEG_INCLUDE):/ffmpeg-include:ro -w /src \
 	    tuxblox-builder cargo build --release --locked --bin rosemary
 	install -m 755 compat/rosemary/target/release/rosemary $@

@@ -28,6 +28,7 @@
 #include "wingdi.h"
 #include "winuser.h"
 #include "dwmapi.h"
+#include "ntuser.h"
 #include "wine/debug.h"
 
 WINE_DEFAULT_DEBUG_CHANNEL(dwmapi);
@@ -105,6 +106,24 @@ HRESULT WINAPI DwmInvalidateIconicBitmaps(HWND hwnd)
 HRESULT WINAPI DwmSetWindowAttribute(HWND hwnd, DWORD attributenum, LPCVOID attribute, DWORD size)
 {
     static BOOL once;
+
+    if (attributenum == DWMWA_WINDOW_CORNER_PREFERENCE)
+    {
+        UINT radius;
+
+        if (!attribute || size != sizeof(DWORD))
+            return E_INVALIDARG;
+
+        switch (*(const DWORD *)attribute)
+        {
+        case DWMWCP_ROUND:      radius = 8; break;
+        case DWMWCP_ROUNDSMALL: radius = 4; break;
+        /* shortcut: DWMWCP_DEFAULT stays square, upgrade when an app wants the system default */
+        default:                radius = 0; break;
+        }
+
+        return NtUserSetWindowCornerRadius(hwnd, radius) ? S_OK : E_HANDLE;
+    }
 
     if (!once++) FIXME("(%p, %lx, %p, %lx) stub\n", hwnd, attributenum, attribute, size);
 

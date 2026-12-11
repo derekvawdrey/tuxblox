@@ -69,12 +69,11 @@ const std::array<std::string, 6> RobloxProcesses = {
     "StudioMCP.exe",
 };
 
-const std::array<std::string, 9> HelpOutput = {
+const std::array<std::string, 8> HelpOutput = {
     "Options:",
     "--help                  Show this help message",
     "--version               Show the TuxBlox release this was published in",
     "--component-version     Show the layer's own version",
-    "--immediate             Run TuxBlox without draining the prefix, must be used with the \"run\" argument",
     "--destroy               Destroys the prefix",
     "--allow-root            Allow running as root, which is not recommended",
     "\nArguments:",
@@ -207,27 +206,19 @@ CommandLine parseCommandLine(int argc, char *argv[]) {
             return parsed;
         }
 
-        // The release is what --version answers; this is the layer's own number.
         if (argument == "--component-version") {
             std::cout << TuxBloxVersion << std::endl;
             parsed.handled = true;
             return parsed;
         }
 
-        if (argument == "--immediate") {
-            parsed.runImmediately = true;
-        } else if (argument == "--verify-integrity") {
-            // The integrity check is no longer optional, but the flag is still accepted: an unknown argument ends the option list and becomes the executable to launch, so a launcher that still passes this would otherwise be told to run it.
+        if (argument == "--immediate" || argument == "--verify-integrity") {
         } else if (argument == "--allow-root") {
             parsed.allowRoot = true;
         } else if (argument == "--destroy") {
             parsed.mode = RunMode::Destroy;
-        } else if (argument == "run") {
+        } else if (argument == "run" || argument == "runinprefix") {
             parsed.mode = RunMode::Run;
-        } else if (argument == "runinprefix") {
-            tuxblox::log("The \"runinprefix\" option is deprecated, use \"run --immediate\" instead.");
-            parsed.mode = RunMode::Run;
-            parsed.runImmediately = true;
         } else {
             break;
         }
@@ -331,28 +322,22 @@ int runMain(int argc, char *argv[]) {
 
     std::vector<std::string> target = command.target;
 
-    // Before the drive is set up and before anything is launched: Roblox runs
-    // one Player session at a time, and a new Player that finds the old one
-    // still running closes itself within 50 ms instead of starting. Studio is
-    // untouched -- several Studio sessions are expected to be open at once.
     if (command.mode == RunMode::Run && !target.empty()) {
         tuxblox::replaceRunningSession(prefixDir, tuxblox::imageNameOf(target.front()),
                                        installDir(argv[0]) / "main", pPrefixDir);
     }
 
-    if (!command.runImmediately) {
-        // Marked in use with no session left means the last run was cut off mid-write rather than
-        // closed, so TuxBlox's own files in the drive are rebuilt before anything starts. Installed
-        // Roblox versions, logs, shortcuts and documents are kept.
-        if (tuxblox::driveNeedsRepair(pPrefixDir, tuxblox::otherSessionsInDrive(
-                                                      session.layerBinary, session.tuxbloxPrefix))) {
+    const bool ownsPrefix =
+        !tuxblox::otherSessionsInDrive(session.layerBinary, session.tuxbloxPrefix);
+
+    if (ownsPrefix) {
+        if (tuxblox::driveNeedsRepair(pPrefixDir, !ownsPrefix)) {
             tuxblox::log("The virtual drive was not closed properly last time, so it is being repaired first.");
             prefix.rebuildTrackedFiles();
         }
 
         prefix.setup(session);
 
-        // setup() may have just renamed the drive's account folder, and whoever asked for this launch worked the path out before that happened.
         const std::string account = tuxblox::prefixAccountName(prefixDir, tuxblox::accountName());
         for (std::string& entry : target) {
             entry = tuxblox::retargetAfterAccountRename(entry, prefixDir, account);

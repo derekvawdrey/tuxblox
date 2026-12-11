@@ -195,6 +195,7 @@ configure_file(${CMAKE_SOURCE_DIR}/cmake/version.h.in ${CMAKE_BINARY_DIR}/genera
 target_include_directories(installer_core PUBLIC ${CMAKE_BINARY_DIR}/generated)
 
 include(cmake/FetchLogo.cmake)
+include(cmake/EmbedTheme.cmake)
 
 add_executable(TuxBloxInstaller
     src/main.cpp
@@ -232,7 +233,7 @@ if(TUXBLOX_UI_STACK_DEV)
     set_target_properties(TuxBloxInstaller-ui PROPERTIES
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "$ORIGIN/lib/x86_64-linux-gnu:$ORIGIN/lib")
-    add_dependencies(TuxBloxInstaller-ui generate_logo_header)
+    add_dependencies(TuxBloxInstaller-ui generate_logo_header generate_theme_header)
     endif()
 
 include(cmake/EmbedUiPayload.cmake)

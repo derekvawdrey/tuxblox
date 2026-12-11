@@ -222,29 +222,21 @@ int main(int argc, char** argv) {
             showUninstallResult(ok, failureText, uiBinaryPath);
         }
 
-        // Last, and from this process rather than one living inside it: the interface was unpacked here, and the folder goes with the install.
         try {
             std::error_code cacheEc;
             std::filesystem::remove_all(uiCacheRoot(), cacheEc);
+            const std::string home = homeCacheRoot();
+            if (!home.empty()) std::filesystem::remove_all(home, cacheEc);
         } catch (const std::exception&) {
-            // Nowhere to unpack to means nothing was ever unpacked, so there is nothing to remove.
         }
         return ok ? 0 : 1;
     }
 
     setUserAgent(UserAgentProduct::Installer, reportedVersion(kTuxBloxVersion), options.channel);
 
-    // An update run reads the flags for the channel it was told to use. A fresh install
-    // has no recorded release -- resolving one is what it is about to do -- so it asks
-    // nobody and every flag answers from the values compiled into this installer.
     initInstallerFlags(options.dir.empty() ? installDir() : options.dir, options.channel);
     App app(options.channel, releaseSourceFor(options), options.dir);
 
-    // Started only where the install actually runs. A graphical run hands over to the interface
-    // and never installs anything itself, and starting the pipeline here would race it: the
-    // pipeline reads the handoff file the launcher wrote and deletes it as scratch within
-    // microseconds, while this thread is still unpacking the interface. The interface then starts
-    // with --release-file naming a file that is already gone, and an update dies on "cannot read".
     if (options.headless) {
         app.start();
         if (!runConsoleInstall(app)) {

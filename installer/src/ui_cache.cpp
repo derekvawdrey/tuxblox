@@ -46,6 +46,12 @@ std::string uiCacheRoot() {
     return (fs::path(home) / ".cache" / "tuxblox").string();
 }
 
+std::string homeCacheRoot() {
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || home[0] == '\0') return std::string();
+    return (fs::path(home) / ".cache" / "tuxblox").string();
+}
+
 std::string uiCacheDir(const std::string& version, const std::string& sha256) {
     return (fs::path(uiCacheRoot()) / ("ui-" + version + "-" + sha256.substr(0, 12))).string();
 }

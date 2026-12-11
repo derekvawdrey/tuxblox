@@ -88,11 +88,87 @@ enum class RunMode {
 
 struct CommandLine {
     RunMode mode = RunMode::None;
-    bool runImmediately = false;
     bool allowRoot = false;
     bool handled = false;
     std::vector<std::string> target;
 };
+
+bool windowsTarget(const std::string& target) {
+    std::string extension = std::filesystem::path(target).extension().string();
+    for (char& character : extension) {
+        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+    }
+    return extension == ".exe";
+}
+
+void createRosemaryPrefix(const std::filesystem::path& rosemary,
+                          const std::filesystem::path& prefix,
+                          const std::filesystem::path& bundle) {
+    const pid_t child = ::fork();
+    if (child < 0) {
+        return;
+    }
+    if (child == 0) {
+        ::execl(rosemary.c_str(), rosemary.c_str(), "prefix", "create", prefix.c_str(),
+                "--bundle", bundle.c_str(), static_cast<char *>(nullptr));
+        ::_exit(127);
+    }
+
+    int status = 0;
+    while (::waitpid(child, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        tuxblox::log("The shipped Darwin base could not be unpacked, falling back to fetching it.");
+    }
+}
+
+// Roblox fills the guest's temporary folder and never clears it.
+void linkGuestTempDir(const std::filesystem::path& prefix) {
+    const char *pHome = std::getenv("HOME");
+    const std::string cache =
+        tuxblox::robloxCacheDir("player", pHome != nullptr ? pHome : "");
+    if (cache.empty()) {
+        return; // no home folder: the prefix keeps its own
+    }
+
+    // the guest's /tmp links here, and the runtime reads it.
+    const std::filesystem::path guestTemp = prefix / "root/private/tmp";
+    tuxblox::makeDirs(guestTemp.parent_path());
+    tuxblox::makeDirs(cache);
+    tuxblox::linkHostFolder(guestTemp, cache);
+}
+
+int execRosemary(const std::filesystem::path& layerDir, const std::string& tuxbloxPrefix,
+                 const std::vector<std::string>& target) {
+    const std::filesystem::path rosemary = layerDir / "rosemary";
+    const std::filesystem::path prefix = std::filesystem::path(tuxbloxPrefix) / "prefix";
+    ::setenv("ROSEMARY_PREFIX", prefix.c_str(), 1);
+    ::setenv("ROSEMARY_PREFIX_SETUP", "download", 1);
+
+    tuxblox::setWebviewRelocationEnv((layerDir / "files/lib/tuxblox-webview").string());
+
+    std::error_code error;
+    const std::filesystem::path bundle = layerDir / "minidarwin-x86_64.bundle";
+    if (!std::filesystem::is_regular_file(prefix / ".rosemary/state.yaml", error) &&
+        std::filesystem::exists(bundle, error)) {
+        createRosemaryPrefix(rosemary, prefix, bundle);
+    }
+    linkGuestTempDir(prefix);
+
+    std::vector<std::string> arguments{rosemary.string(), "run"};
+    arguments.insert(arguments.end(), target.begin(), target.end());
+
+    std::vector<char *> raw;
+    raw.reserve(arguments.size() + 1);
+    for (std::string& argument : arguments) {
+        raw.push_back(const_cast<char *>(argument.c_str()));
+    }
+    raw.push_back(nullptr);
+
+    ::execv(rosemary.c_str(), raw.data());
+    tuxblox::log("Could not start the macOS runtime: " + std::string(std::strerror(errno)));
+    return 1;
+}
 
 std::filesystem::path installDir(const char *pArgv0) {
     std::error_code error;

@@ -67,18 +67,6 @@ const std::array<std::string, 6> RobloxProcesses = {
     "StudioMCP.exe",
 };
 
-const std::array<std::string, 8> HelpOutput = {
-    "Options:",
-    "--help                  Show this help message",
-    "--version               Show the TuxBlox release this was published in",
-    "--component-version     Show the layer's own version",
-    "--destroy               Destroys the prefix",
-    "--allow-root            Allow running as root, which is not recommended",
-    "\nArguments:",
-    "run <executable>        Runs the specified executable"
-};
-
-
 enum class RunMode {
     None,
     Run,
@@ -179,24 +167,12 @@ std::filesystem::path installDir(const char *pArgv0) {
     return std::filesystem::absolute(std::filesystem::path(pArgv0).parent_path(), error);
 }
 
-void printHelp() {
-    for (const std::string& line : HelpOutput) {
-        std::cout << line << std::endl;
-    }
-}
-
 CommandLine parseCommandLine(int argc, char *argv[]) {
     CommandLine parsed;
 
     int index = 1;
     for (; index < argc; index++) {
         const std::string_view argument = argv[index];
-
-        if (argument == "--help") {
-            printHelp();
-            parsed.handled = true;
-            return parsed;
-        }
 
         if (argument == "--version") {
             std::cout << tuxblox::reportedVersion(TuxBloxVersion) << std::endl;
@@ -210,8 +186,7 @@ CommandLine parseCommandLine(int argc, char *argv[]) {
             return parsed;
         }
 
-        if (argument == "--immediate" || argument == "--verify-integrity") {
-        } else if (argument == "--allow-root") {
+        if (argument == "--allow-root") {
             parsed.allowRoot = true;
         } else if (argument == "--destroy") {
             parsed.mode = RunMode::Destroy;
@@ -250,7 +225,7 @@ int runMain(int argc, char *argv[]) {
     }
 
     if (command.mode == RunMode::None) {
-        tuxblox::log("An option must be specified. Run --help for more details.");
+        tuxblox::log("An option must be specified.");
         return 1;
     }
 

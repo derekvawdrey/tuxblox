@@ -92,6 +92,10 @@ std::string registryValue(const std::string &regFilePath, const std::string &key
     return std::string();
 }
 
+const char *robloxEnvironmentKey(LaunchTarget target) {
+    return environmentKey(target);
+}
+
 std::string robloxRecordedVersion(const std::string &installDir, LaunchTarget target) {
     return registryValue(userRegPath(installDir), environmentKey(target), "version");
 }

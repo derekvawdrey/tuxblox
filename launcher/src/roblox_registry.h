@@ -23,6 +23,8 @@ namespace tuxblox {
 
 std::string registryValue(const std::string &regFilePath, const std::string &key, const std::string &name);
 
+const char *robloxEnvironmentKey(LaunchTarget target);
+
 std::string robloxRecordedVersion(const std::string &installDir, LaunchTarget target);
 
 std::string robloxRecordedChannel(const std::string &installDir, LaunchTarget target);

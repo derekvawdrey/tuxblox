@@ -127,7 +127,7 @@ installer: bump-build record-provenance $(INSTALLER)
 
 ASSETS_DIR := $(BUILD)/assets
 ASSET_SIZES := 1024 512 256 128 64 32
-ASSET_SVGS := $(wildcard assets/*.svg)
+ASSET_FILES := $(shell $(FIND) assets -type f 2>/dev/null)
 TUXBLOX_ICONS := $(foreach s,$(ASSET_SIZES),$(ASSETS_DIR)/tuxblox/$(s)x$(s).png)
 
 assets: $(TUXBLOX_ICONS)
@@ -928,7 +928,7 @@ $(UI): $(UI_SUBMODULES) Makefile | $(PODMAN)
 	mv $(UI_DIST)/out/ui-stack-*.tar.zst $(UI_DIST)/
 	rm -rf $(UI_DIST)/out
 
-$(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(TUXBLOX_ICONS) | $(PODMAN)
+$(INSTALLER): $(INSTALLER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLOX_ICONS) | $(PODMAN)
 	@cd installer && if [ -f build/CMakeCache.txt ] && ! grep -q '^CMAKE_CACHEFILE_DIR:INTERNAL=/src/build$$' build/CMakeCache.txt; then rm -rf build; fi
 	@mkdir -p $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e JOBS="$(JOBS)" \
@@ -975,7 +975,7 @@ $(STUDIO_MCP): $(STUDIO_MCP_SRC) $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) | $(PODMA
 	rm -rf $(ART)/studio-mcp && mv studio-mcp/build $(ART)/studio-mcp
 	cp $(ART)/studio-mcp/studio-mcp $@
 
-$(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_SVGS) $(TUXBLOX_ICONS) | $(PODMAN)
+$(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLOX_ICONS) | $(PODMAN)
 	@cd launcher && if [ -f build/CMakeCache.txt ] && ! grep -q '^CMAKE_CACHEFILE_DIR:INTERNAL=/src/build$$' build/CMakeCache.txt; then \
 	    echo ":: Dropping stale host-configured launcher/build"; rm -rf build; fi
 	@cd launcher && if [ -f build/CMakeCache.txt ] && ! grep -q '^CMAKE_GENERATOR:INTERNAL=Ninja$$' build/CMakeCache.txt; then \
@@ -1107,11 +1107,12 @@ FFMPEG_INCLUDE := $(ROOT)/build/.artifacts/proton/dst-ffmpeg-x86_64/include
 # Ordered after $(COMPAT) because staging the Wine layer replaces the whole directory.
 # The image's default cc is gcc-14, which has no libgcc_s.so.
 $(ROSEMARY): $(ROSEMARY_SRC) $(COMPAT) | $(PODMAN)
-	@mkdir -p $(CARGO_DIR) $(dir $@)
+	@mkdir -p $(CARGO_DIR) $(dir $@) $(CCACHE_DIR)
 	podman run --rm --userns=keep-id -e CARGO_HOME=/cargo -e CARGO_TERM_COLOR=never \
 	    -e CC=x86_64-linux-gnu-gcc-10 \
 	    -e RUSTFLAGS="-C linker=x86_64-linux-gnu-gcc-10" \
 	    -e TUXBLOX_RELEASE="$(RELEASE)" -e TUXBLOX_CHANNEL="$(CHANNEL)" \
+	    -v $(CCACHE_DIR):/ccache:z -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=30G \
 	    -v $(ROOT)/compat/rosemary:/src:Z -v $(CARGO_DIR):/cargo:z \
 	    -v $(ROOT)/compat/VERSION:/src/VERSION:ro \
 	    -v $(FFMPEG_INCLUDE):/ffmpeg-include:ro -w /src \

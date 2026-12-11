@@ -30,14 +30,17 @@
 #include <vector>
 
 #include <signal.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "release_stamp.h"
 #include "support/flag_startup.h"
 #include "prefix/prefix.h"
 #include "support/account_name.h"
+#include "support/host_folders.h"
 #include "launch/proton.h"
 #include "launch/session.h"
+#include "launch/webview_env.h"
 #include "support/log_limit.h"
 #include "support/util.h"
 

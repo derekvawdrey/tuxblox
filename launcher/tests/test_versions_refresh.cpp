@@ -107,8 +107,8 @@ int main() {
     // lives. Deleting out of the drive would leave it installed and claim it was gone.
     {
         const fs::path macInstall = work / "mac";
-        const fs::path root = macInstall / "runtime" / "player";
-        const fs::path contents = root / "version-aabbccdd11223344" / "RobloxPlayer.app" / "Contents";
+        const fs::path root = macInstall / "runtime" / "prefix" / "root" / "Applications";
+        const fs::path contents = root / "Roblox.app" / "Contents";
         fs::create_directories(contents / "MacOS");
         std::ofstream(contents / "MacOS" / "RobloxPlayer") << "not a mach-o";
         std::ofstream(contents / "Info.plist")
@@ -117,11 +117,11 @@ int main() {
 
         tuxblox::App macApp(macInstall.string(), (work / "launcher").string());
         assert(macApp.snapshot().versions.player.installed.size() == 1);
-        assert(macApp.snapshot().versions.player.activeHash == "version-aabbccdd11223344");
+        assert(macApp.snapshot().versions.player.activeHash == "0.749.0.7491426");
 
-        macApp.requestDeleteVersion(tuxblox::LaunchTarget::Player, "version-aabbccdd11223344");
+        macApp.requestDeleteVersion(tuxblox::LaunchTarget::Player, "0.749.0.7491426");
         assert(macApp.snapshot().versions.player.installed.empty());
-        assert(!fs::exists(root / "version-aabbccdd11223344"));
+        assert(!fs::exists(root / "Roblox.app"));
         printf("  removing the Player reached the macOS client\n");
     }
 

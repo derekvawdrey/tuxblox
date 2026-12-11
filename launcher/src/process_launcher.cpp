@@ -28,6 +28,7 @@
 #include "downloader.h"
 #include "install_paths.h"
 #include "prefix_session.h"
+#include "roblox_deploy.h"
 #include "versions_manifest.h"
 #include <atomic>
 #include <chrono>
@@ -269,7 +270,7 @@ std::string resolveOrBootstrapExePath(LaunchTarget target, const std::string& in
 
     const bool isPlayer = target == LaunchTarget::Player;
     const std::string cacheDir = installDir + (isPlayer ? "/RobloxPlayer" : "/RobloxStudio");
-    const std::string installerName = isPlayer ? "RobloxPlayerInstaller.exe" : "RobloxStudioInstaller.exe";
+    const std::string installerName = robloxInstallerName(target);
     const std::string installerPath = cacheDir + "/" + installerName;
     const std::string url = std::string("https://setup.rbxcdn.com/") + installerName;
 
@@ -330,17 +331,14 @@ bool launchRegistryEditor(const std::string& installDir) {
     cargv.reserve(argv.size() + 1);
     for (const std::string& argument : argv) cargv.push_back(const_cast<char*>(argument.c_str()));
     cargv.push_back(nullptr);
-    // Either app gives the same two variables; only Studio's adds a setting for its web panels.
-    const std::vector<std::string> env = launchEnvVars(installDir, LaunchTarget::Player);
+    const std::vector<std::string> env = launchEnvVars(installDir, LaunchTarget::Player, loadSettings(installDir).vsync,
+                                                   loadSettings(installDir).parallelShaderCompile);
 
-    // Two forks and a session of its own, so closing the window leaves it running and no child is
-    // left for this process to collect.
     const pid_t outer = fork();
     if (outer < 0) return false;
     if (outer == 0) {
         if (fork() == 0) {
             setsid();
-            // In the child, single-threaded: setenv() is not safe beside the launcher's own threads.
             for (const std::string& pair : env) {
                 const size_t equals = pair.find('=');
                 if (equals != std::string::npos) {
@@ -366,47 +364,50 @@ static std::string menuBar(const std::string& asked) {
     return std::string();
 }
 
-// Rosemary's own mode names; anything else leaves it at its default.
-static std::string presentationMode(const std::string& asked) {
+std::string reportedRefreshRate(int64_t asked, bool vsync) {
+    if (asked > 0) return std::to_string(asked);
+    if (vsync) return std::string();
+    return "1000000";
+}
+
+std::string metalPresentationMode(const std::string& asked, bool vsync) {
     if (asked == "immediate") return "immediate";
     if (asked == "mailbox") return "mailbox";
     if (asked == "vsync") return "fifo";
     if (asked == "avsync") return "fifo_relaxed";
-    return std::string();
+    return vsync ? "fifo" : "mailbox";
 }
 
-// The layer resolves the client's prefix and its Darwin base, so neither belongs here.
 static void macClientEnv(LaunchTarget target, const std::string& installDir,
                          std::vector<std::string>& env) {
     const Settings settings = loadSettings(installDir);
-    // The Player must see an Intel Mac so it downloads the x86-64 build the backend runs directly.
     env.push_back("ROSEMARY_PROC_TRANSLATED=0");
-    // shortcut: the client's webview comes up blank on the GPU path whichever EGL vendor is pinned, so it stays on software until that is understood.
     env.push_back("TUXBLOX_WEBVIEW_GPU=0");
-    // The desktop draws the window, never the client.
+    // the desktop draws the window, never the client.
     env.push_back("ROSEMARY_DECORATIONS=server");
     env.push_back(std::string("ROSEMARY_PLAIN_CTRL_CLICK=") +
-                  (flagBool("FFlagPlainCtrlClick") ? "1" : "0"));
-    if (const int64_t hz = flagInt("FIntReportedRefreshRate"); hz > 0) {
-        env.push_back("ROSEMARY_SCREEN_REFRESH_RATE=" + std::to_string(hz));
+                  (flagBool("tbxFlagPlainCtrlClick") ? "1" : "0"));
+    if (const std::string hz = reportedRefreshRate(flagInt("tbxIntReportedRefreshRate"), settings.vsync);
+        !hz.empty()) {
+        env.push_back("ROSEMARY_SCREEN_REFRESH_RATE=" + hz);
     }
-    const std::string mode = presentationMode(flagString("FStringMetalPresentationMode"));
-    if (!mode.empty()) {
-        env.push_back("ROSEMARY_METAL_PRESENTATION_MODE=" + mode);
+    env.push_back("ROSEMARY_METAL_PRESENTATION_MODE=" +
+                  metalPresentationMode(flagString("tbxStringMetalPresentationMode"), settings.vsync));
+    if (!settings.vsync) {
+        const int64_t rate = flagInt("tbxIntUncappedDisplayLinkRate");
+        env.push_back("ROSEMARY_DISPLAY_LINK_RATE=" + std::to_string(rate > 0 ? rate : 10000));
     }
 
-    // The census reads a log announcement, which is a channel, so it is always on.
     std::string channels = "logfile";
     if (settings.debugLogging) channels += ",prefix,webkit,metal,import,library";
-    const std::string debugChannels = flagString("DFStringRosemaryDebug");
+    const std::string debugChannels = flagString("tbxStringRosemaryDebug");
     if (!debugChannels.empty()) channels += "," + debugChannels;
     env.push_back("ROSEMARY_DEBUG=" + channels);
 
-    // Only a Wayland session has an XWayland to prefer over itself.
-    if (flagBool("DFFlagPreferXWayland") && std::getenv("WAYLAND_DISPLAY") != nullptr) {
+    if (flagBool("tbxFlagPreferXWayland") && std::getenv("WAYLAND_DISPLAY") != nullptr) {
         env.push_back("SDL_VIDEODRIVER=x11");
     }
-    std::string askedMenu = flagString("DFStringMenuBar");
+    std::string askedMenu = flagString("tbxStringMenuBar");
     if (askedMenu.empty() && target == LaunchTarget::Player) askedMenu = "hidden";
     const std::string menu = menuBar(askedMenu);
     if (!menu.empty()) {
@@ -482,11 +483,9 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
         return {false, i18n::tr("could not resolve or download the Roblox executable"), "", false};
     }
 
-    // Applied in the child (via TrackedProcess::start's env overlay) rather
-    // than here in the parent -- see Finding 6, 2026-07-28 final review:
-    // setenv()/getenv() are not thread-safe in glibc, and this (parent)
-    // process has other threads that may call getenv() concurrently.
-    std::vector<std::string> env = launchEnvVars(installDir_, target);
+    const Settings launchSettings = loadSettings(installDir_);
+    std::vector<std::string> env =
+        launchEnvVars(installDir_, target, launchSettings.vsync, launchSettings.parallelShaderCompile);
     for (const std::string& kv : flagEnvVars(installDir_)) env.push_back(kv);
     env.insert(env.end(), extraEnv.begin(), extraEnv.end());
     if (macClient) macClientEnv(target, installDir_, env);
@@ -494,8 +493,8 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
     std::vector<std::string> argv = {compatBinaryPath(installDir_), "run"};
     if (allowRoot()) argv.push_back("--allow-root");
     if (macClient) {
-        // clientLaunchArgs leads with "run", which is already here.
-        const std::vector<std::string> guest = macclient::clientLaunchArgs(exePath, uri);
+        const std::vector<std::string> guest =
+            macclient::clientLaunchArgs(macclient::guestExecutable(target), uri);
         argv.insert(argv.end(), guest.begin() + 1, guest.end());
     } else {
         argv.push_back(exePath);

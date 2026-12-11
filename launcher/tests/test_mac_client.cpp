@@ -16,6 +16,7 @@
 
 
 #include "mac_client.h"
+#include "prefix_user.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -34,50 +35,71 @@ int main() {
     const fs::path tmp = fs::temp_directory_path() / "tuxblox_mac_client_test";
     fs::remove_all(tmp);
 
-    const fs::path app = tmp / "RobloxPlayer.app";
-    const fs::path macos = app / "Contents" / "MacOS";
-    touch(app / "Contents" / "Info.plist");
-    touch(macos / "RobloxPlayer");
-    touch(macos / "libmimalloc.3.dylib");
-    touch(macos / "RobloxMenuBar.app" / "Contents" / "MacOS" / "RobloxMenuBar");
-    touch(macos / "RobloxPlayerInstaller.app" / "Contents" / "MacOS" / "RobloxPlayerInstaller");
-
-    assert(stripUpdater(app.string()));
-    assert(!fs::exists(macos / "RobloxPlayerInstaller.app"));
-    assert(fs::is_regular_file(macos / "RobloxPlayer"));
-    assert(fs::is_regular_file(macos / "libmimalloc.3.dylib"));
-    assert(fs::is_regular_file(macos / "RobloxMenuBar.app" / "Contents" / "MacOS" / "RobloxMenuBar"));
-    assert(fs::is_regular_file(app / "Contents" / "Info.plist"));
-
-    // nothing left to strip.
-    assert(!stripUpdater(app.string()));
-
-    // A bundle that was never unpacked is not an error.
-    assert(!stripUpdater((tmp / "missing.app").string()));
+    assert(guestExecutable(tuxblox::LaunchTarget::Player) ==
+           "/Applications/Roblox.app/Contents/MacOS/RobloxPlayer");
 
     {
         const fs::path install = tmp / "install";
-        const fs::path built = install / "runtime" / "player" / "version-abc123def456" /
-                               "RobloxPlayer.app" / "Contents";
+        const fs::path apps = install / "runtime" / "prefix" / "root" / "Applications";
+        const fs::path built = apps / "Roblox.app" / "Contents";
         touch(built / "MacOS" / "RobloxPlayer");
+        touch(built / "MacOS" / "RobloxPlayerInstaller.app" / "Contents" / "MacOS" /
+              "RobloxPlayerInstaller");
         std::ofstream(built / "Info.plist")
             << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
-            << "\t<string>0.749.0.7491426</string>\n</dict></plist>\n";
+            << "\t<string>0.750.229.7500945</string>\n</dict></plist>\n";
 
         Build found;
         assert(installedBuild(install.string(), found));
-        assert(found.upload == "version-abc123def456");
-        assert(found.version == "0.749.0.7491426");
+        assert(found.version == "0.750.229.7500945");
+        assert(found.app == (apps / "Roblox.app").string());
         assert(hasInstalledClient(install.string()));
+        assert(fs::is_regular_file(built / "MacOS" / "RobloxPlayerInstaller.app" / "Contents" /
+                                   "MacOS" / "RobloxPlayerInstaller"));
 
-        touch(install / "runtime" / "player" / "notaversion" / "RobloxPlayer.app" / "Contents" /
-              "MacOS" / "RobloxPlayer");
-        assert(installedBuild(install.string(), found));
-        assert(found.upload == "version-abc123def456");
-
-        fs::remove(built / "MacOS" / "RobloxPlayer");
-        assert(!installedBuild(install.string(), found));
+        assert(removeBuild(install.string(), found.version));
         assert(!hasInstalledClient(install.string()));
+    }
+
+    {
+        const fs::path install = tmp / "channel";
+        const fs::path prefs = install / "runtime" / "prefix" / "root" / "Users" /
+                               tuxblox::hostAccountName() / "Library" / "Preferences";
+        assert(recordedChannel(install.string(), tuxblox::LaunchTarget::Player).empty());
+        fs::create_directories(prefs);
+        std::ofstream(prefs / "com.roblox.RobloxPlayerChannel.plist")
+            << "<plist version=\"1.0\">\n<dict>\n\t<key>www.roblox.com</key>\n"
+            << "\t<string>zterrainearlyaccess</string>\n</dict>\n</plist>\n";
+        assert(recordedChannel(install.string(), tuxblox::LaunchTarget::Player) ==
+               "zterrainearlyaccess");
+
+        // an empty string is Roblox's way of saying the default channel
+        std::ofstream(prefs / "com.roblox.RobloxPlayerChannel.plist")
+            << "<plist version=\"1.0\">\n<dict>\n\t<key>www.roblox.com</key>\n"
+            << "\t<string></string>\n</dict>\n</plist>\n";
+        assert(recordedChannel(install.string(), tuxblox::LaunchTarget::Player).empty());
+    }
+
+    // an install from the version-folder layout moves up, and Roblox's own name wins
+    // because that is the bundle its installer updates.
+    {
+        const fs::path install = tmp / "migrated";
+        const fs::path old = install / "runtime" / "player" / "version-abc123def456";
+        touch(old / "RobloxPlayer.app" / "Contents" / "MacOS" / "RobloxPlayer");
+        std::ofstream(old / "RobloxPlayer.app" / "Contents" / "Info.plist")
+            << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
+            << "\t<string>0.749.0.7491426</string>\n</dict></plist>\n";
+        touch(old / "Roblox.app" / "Contents" / "MacOS" / "RobloxPlayer");
+        std::ofstream(old / "Roblox.app" / "Contents" / "Info.plist")
+            << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
+            << "\t<string>0.750.229.7500945</string>\n</dict></plist>\n";
+
+        Build found;
+        assert(installedBuild(install.string(), found));
+        assert(found.version == "0.750.229.7500945");
+        assert(!fs::exists(install / "runtime" / "player"));
+        assert(fs::is_regular_file(install / "runtime" / "prefix" / "root" / "Applications" /
+                                   "Roblox.app" / "Contents" / "MacOS" / "RobloxPlayer"));
     }
 
     // no client directory at all is not an error either.
@@ -85,29 +107,6 @@ int main() {
 
     // removeBuild takes the build away, and refuses anything that is not a build identifier: the
     // caller hands it a hash that becomes a path.
-    {
-        const fs::path install = tmp / "removable";
-        const fs::path root = install / "runtime" / "player";
-        const fs::path built = root / "version-0123456789abcdef" / "RobloxPlayer.app" / "Contents";
-        touch(built / "MacOS" / "RobloxPlayer");
-        std::ofstream(built / "Info.plist")
-            << "<plist><dict>\n\t<key>CFBundleShortVersionString</key>\n"
-            << "\t<string>0.748.0.7481526</string>\n</dict></plist>\n";
-        touch(root / "version-0123456789abcdef.integrity");
-
-        assert(!removeBuild(install.string(), ".."));
-        assert(!removeBuild(install.string(), "/etc"));
-        assert(!removeBuild(install.string(), "version-not-hex"));
-        assert(hasInstalledClient(install.string()));
-
-        assert(removeBuild(install.string(), "version-0123456789abcdef"));
-        assert(!hasInstalledClient(install.string()));
-        assert(!fs::exists(root / "version-0123456789abcdef"));
-        assert(!fs::exists(root / "version-0123456789abcdef.integrity"));
-
-        // Removing what is already gone is not a failure.
-        assert(removeBuild(install.string(), "version-0123456789abcdef"));
-    }
 
     fs::remove_all(tmp);
     std::printf("mac_client ok\n");

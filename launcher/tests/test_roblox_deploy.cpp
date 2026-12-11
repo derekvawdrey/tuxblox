@@ -22,14 +22,15 @@
 int main() {
     using namespace tuxblox;
 
-    // robloxBinaryType(): Roblox's own binaryType strings.
     assert(std::string(robloxBinaryType(LaunchTarget::Player)) == "WindowsPlayer");
     assert(std::string(robloxBinaryType(LaunchTarget::Studio)) == "WindowsStudio64");
 
-    // parseClientVersionHash(): fixture modeling the publicly documented
-    // clientsettings.roblox.com/v2/client-version/{binaryType} response
-    // shape (field name "clientVersionUpload") -- NOT re-verified against a
-    // live response in this repo, see this task's open-questions note.
+    assert(std::string(robloxInstallerName(LaunchTarget::Player)) == "RobloxPlayerInstaller.exe");
+    assert(std::string(robloxInstallerName(LaunchTarget::Studio)) == "RobloxStudioInstaller.exe");
+    assert(setupCdnUrl("setup.rbxcdn.com", "live", "version-7f4fdf0456f844a4",
+                       robloxInstallerName(LaunchTarget::Studio)) ==
+           "https://setup.rbxcdn.com/version-7f4fdf0456f844a4-RobloxStudioInstaller.exe");
+
     {
         const std::string fixture = R"({
           "version": "0.601.1.6060000",

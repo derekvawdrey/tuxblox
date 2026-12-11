@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "prefix_session.h"
+#include "mac_client.h"
 #include "launch_paths.h"
 #include <algorithm>
 #include <cctype>
@@ -270,9 +271,9 @@ std::vector<int> macClientPidsIn(const std::string& procRoot, const std::string&
     const bool studio = target == LaunchTarget::Studio;
     const fs::path runtime = fs::path(installDir) / "runtime";
     const std::string wantPrefix = (runtime / "prefix").string();
-    const std::string wantDir = (runtime / (studio ? "studio" : "player")).string();
-    const std::string wantExe = studio ? "RobloxStudio.app/Contents/MacOS/RobloxStudio"
-                                       : "RobloxPlayer.app/Contents/MacOS/RobloxPlayer";
+    // cmdline carries the guest path now
+    const std::string wantExe = macclient::guestExecutable(target);
+    const std::string wantBundle = macclient::guestBundle(target) + std::string(1, '\0');
 
     const int self = static_cast<int>(getpid());
     std::error_code ec;
@@ -287,16 +288,17 @@ std::vector<int> macClientPidsIn(const std::string& procRoot, const std::string&
 
         // cmdline is world-readable, environ is not.
         const std::string cmdline = readWholeFile(entry.path() / "cmdline");
-        if (cmdline.find(wantDir) == std::string::npos) continue;
-        if (cmdline.find(wantExe) == std::string::npos) continue;
-        // Studio carries a protocol handler of the same name inside itself.
+        if (cmdline.find(wantExe) == std::string::npos &&
+            cmdline.find(wantBundle) == std::string::npos) {
+            continue;
+        }
+        if (cmdline.find("RobloxCrashHandler") != std::string::npos) continue;
         if (studio && cmdline.find("MacOS/RobloxStudio.app/") != std::string::npos) continue;
 
-        // Every guest inherits the marker.
+        // every guest inherits the marker.
         const std::string blob = readWholeFile(entry.path() / "environ");
         if (envValueFromEnviron(blob, "TUXBLOX_MAC_CLIENT") != "1") continue;
-        const std::string prefix = envValueFromEnviron(blob, "ROSEMARY_PREFIX");
-        if (!prefix.empty() && prefix != wantPrefix) continue;
+        if (envValueFromEnviron(blob, "ROSEMARY_PREFIX") != wantPrefix) continue;
         pids.push_back(pid);
     }
     return pids;

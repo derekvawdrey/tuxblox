@@ -39,22 +39,79 @@ int main() {
 
     assert(compatBinaryPath("/x/tuxblox") == "/x/tuxblox/compat/main");
 
-    // launchEnvVars(): Player gets the shared Proton vars, no DXVK_CONFIG override.
     {
         auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Player);
         assert(contains(env, "TUXBLOX_PREFIX=/x/tuxblox/runtime"));
         assert(contains(env, "TUXBLOX_LOG_DIR=/x/tuxblox/logs"));
-        // DXVK_ASYNC is deliberately absent: the bundled DXVK is 3.0.1, which
-        // dropped async pipeline compilation, so setting it did nothing. Assert
-        // it stays gone rather than silently creeping back in.
         assert(!contains(env, "DXVK_ASYNC=1"));
         assert(!contains(env, "DXVK_CONFIG=dxgi.enableDummyCompositionSwapchain=True"));
     }
 
-    // launchEnvVars(): Studio additionally gets the composition-swapchain override.
     {
-        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Studio);
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Studio, false);
         assert(contains(env, "DXVK_CONFIG=dxgi.enableDummyCompositionSwapchain=True"));
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Studio, true);
+        assert(contains(env,
+                        "DXVK_CONFIG=dxgi.enableDummyCompositionSwapchain=True;dxgi.syncInterval=1"));
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Player, true);
+        assert(!contains(env, "DXVK_CONFIG=dxgi.syncInterval=1"));
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Player, true, true);
+        assert(contains(env, "ROSEMARY_SHADER_THREADS=" + std::to_string(shaderCompileThreads())));
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Player, true, false);
+        assert(contains(env, "ROSEMARY_SHADER_THREADS=1"));
+    }
+
+    {
+        setenv("HOME", "/home/someone", 1);
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Player, true, true);
+        assert(contains(env, "ROSEMARY_SHADER_CACHE=/home/someone/.cache/tuxblox/shadercache/player"));
+        assert(shaderCachePath(LaunchTarget::Studio) ==
+               "/home/someone/.cache/tuxblox/shadercache/studio");
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Studio, false, false);
+        assert(contains(env,
+                        "DXVK_CONFIG=dxgi.enableDummyCompositionSwapchain=True;dxvk.numCompilerThreads=1"));
+    }
+
+    {
+        auto env = launchEnvVars("/x/tuxblox", LaunchTarget::Studio, false, true);
+        assert(!contains(env,
+                         "DXVK_CONFIG=dxgi.enableDummyCompositionSwapchain=True;dxvk.numCompilerThreads=1"));
+    }
+
+    {
+        assert(metalPresentationMode("", true) == "fifo");
+        assert(metalPresentationMode("", false) == "mailbox");
+
+        assert(metalPresentationMode("vsync", false) == "fifo");
+        assert(metalPresentationMode("immediate", true) == "immediate");
+        assert(metalPresentationMode("mailbox", true) == "mailbox");
+        assert(metalPresentationMode("avsync", true) == "fifo_relaxed");
+
+        assert(metalPresentationMode("nonsense", true) == "fifo");
+        assert(metalPresentationMode("nonsense", false) == "mailbox");
+    }
+
+    {
+        assert(reportedRefreshRate(0, true).empty());
+        assert(reportedRefreshRate(0, false) == "1000000");
+
+        assert(reportedRefreshRate(240, true) == "240");
+        assert(reportedRefreshRate(240, false) == "240");
     }
 
     {
@@ -63,7 +120,6 @@ int main() {
         assert(getenv("TUXBLOX_PREFIX") == nullptr);
     }
 
-    // Short-lived process: exits on its own, poll() must detect that.
     {
         TrackedProcess p;
         assert(p.start({"sh", "-c", "exit 0"}));

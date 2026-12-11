@@ -263,9 +263,9 @@ int main() {
         const fs::path macInstall = macTmp / "install";
         const fs::path macApps = macTmp / "applications";
         const fs::path macIcons = macTmp / "icons" / "hicolor";
-        const fs::path macRoot = macInstall / "runtime" / "player";
+        const fs::path macRoot = macInstall / "runtime" / "prefix" / "root" / "Applications";
 
-        const fs::path app = macRoot / "version-abc123" / "RobloxPlayer.app";
+        const fs::path app = macRoot / "Roblox.app";
         writeAll(app / "Contents" / "MacOS" / "RobloxPlayer", "MZ");
 
         auto bigEndian = [](uint32_t value) {

@@ -55,8 +55,9 @@ void recordInRegistry(const fs::path &root, const std::string &hash) {
          << "\"version\"=\"" << hash << "\"\n";
 }
 
-void installMacPlayer(const fs::path &root, const std::string &upload, const std::string &version) {
-    const fs::path app = root / "runtime" / "player" / upload / "RobloxPlayer.app";
+void installMacPlayer(const fs::path &root, const std::string &, const std::string &version) {
+    const fs::path app =
+        root / "runtime" / "prefix" / "root" / "Applications" / "Roblox.app";
     fs::create_directories(app / "Contents" / "MacOS");
     std::ofstream(app / "Contents" / "MacOS" / "RobloxPlayer") << "stub";
     std::ofstream plist(app / "Contents" / "Info.plist");
@@ -187,7 +188,7 @@ void the_player_comes_from_the_mac_client_not_the_drive() {
 
     const VersionsManifest m = loadInstalledVersions(root.string());
     assert(m.player.installed.size() == 1);
-    assert(m.player.activeHash == "version-b1d67a8b6a484cff");
+    assert(m.player.activeHash == "0.749.0.7491426");
     assert(m.player.installed.front().versionString == "0.749.0.7491426");
     assert(!lists(m.player, "version-leftoverwindows"));
     fs::remove_all(root);

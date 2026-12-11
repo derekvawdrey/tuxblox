@@ -14,13 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-// Portions derived from Valve's Proton:
-// Copyright (c) 2018-2022, Valve Corporation. All rights reserved.
-// Licensed under the 3-clause BSD license; see
-// third_party_licenses/proton/LICENSE.proton for the full text.
 
 #include <array>
+#include <cctype>
+#include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -288,26 +287,18 @@ int runMain(int argc, char *argv[]) {
 
     const std::string invocation = tuxblox::joinCommandLine({argv, argv + argc});
 
-    // From the binary's own stamp: staging writes the release into every component, so each one says
-    // which release it is part of without reading anything beside it.
     const std::string& release = tuxblox::releaseVersion();
     tuxblox::log("Runtime version " + TuxBloxVersion +
                  (release.empty() ? "" : " (release " + release + ")"));
-    // Named up front because it is what ties a line in this log to the processes it started: every
-    // one of them carries it, and it is how a session tells its own Roblox from one beside it.
     tuxblox::log("Session ID is " + tuxblox::currentSessionId());
 
-    // Started here so the answer is on its way while the prefix and the executable are
-    // resolved. Only a later flag read can wait, and a run the launcher did not start --
-    // which is every `main run something.exe` by hand -- asks nobody at all.
-    // parent_path(), like recordedRelease() above: installDir() is the folder holding
-    // this binary, which is <root>/compat, and flags.json lives beside settings.json.
     tuxblox::initLayerFlags(installDir(argv[0]).parent_path().string());
 
-    // The Roblox client's signature is checked by the compatibility layer itself, as the process
-    // starts, rather than here. Here only covered a launch that came through this program, and the
-    // layer can be reached without it: by running a loader directly, or by loading ntdll and
-    // calling into it. Checking where every launch arrives covers all of them.
+    if (command.mode == RunMode::Run && !windowsTarget(command.target.front())) {
+        sigprocmask(SIG_UNBLOCK, &stopSignal, nullptr);
+        return execRosemary(installDir(argv[0]), pPrefixDir, command.target);
+    }
+
 
     tuxblox::Proton proton(installDir(argv[0]));
     proton.cleanupLegacyDist();

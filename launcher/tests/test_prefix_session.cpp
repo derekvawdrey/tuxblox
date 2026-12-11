@@ -323,49 +323,46 @@ int main() {
 
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 200) == 100);
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 201) == 101);
-        // The whole point of the page: two Studio sessions must not resolve to one layer.
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 200) !=
                layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 201));
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 999) == -1);
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 202) == -1);
-        // Walking up from an orphan terminates rather than looping.
+        // walking up from an orphan terminates rather than looping.
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Studio, 203) == -1);
         // A Player session is never matched to a Studio layer.
         assert(layerProcessForSessionIn(sessRoot.string(), install, LaunchTarget::Player, 200) == -1);
     }
 
-    // No WINEPREFIX to match on, so the marker and the prefix identify it.
     {
         const fs::path macRoot = tmp / "proc_mac";
         fs::create_directories(macRoot);
         const std::string install = tmp.string();
         const std::string rosemary = (tmp / "runtime" / "prefix").string();
-        const fs::path macos = tmp / "runtime" / "player" / "version-a" / "RobloxPlayer.app" /
-                               "Contents" / "MacOS";
-        const std::string player = (macos / "RobloxPlayer").string();
-        const std::string studio = (tmp / "runtime" / "studio" / "version-b" /
-                                    "RobloxStudio.app" / "Contents" / "MacOS" / "RobloxStudio").string();
+        const std::string macos = "/Applications/Roblox.app/Contents/MacOS";
+        const std::string player = macos + "/RobloxPlayer";
+        const std::string studio = "/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio";
 
         makeMacProcEntry(macRoot, "40", player, rosemary, true);
-        // The marker alone is not enough: every guest rosemary starts inherits it.
         makeMacProcEntry(macRoot, "41", player, rosemary, false);
-        makeMacProcEntry(macRoot, "42",
-                         (macos / "RobloxMenuBar.app" / "Contents" / "MacOS" / "RobloxMenuBar").string(),
+        makeMacProcEntry(macRoot, "42", macos + "/RobloxMenuBar.app/Contents/MacOS/RobloxMenuBar",
                          rosemary, true);
         makeMacProcEntry(macRoot, "43", player, (tmp / "other" / "prefix").string(), true);
         makeMacProcEntry(macRoot, "44", studio, rosemary, true);
-        // Studio carries a protocol handler of the same name inside itself.
         makeMacProcEntry(macRoot, "45",
                          studio + ".app/Contents/MacOS/RobloxStudio", rosemary, true);
 
-        assert((macClientPidsIn(macRoot.string(), install, LaunchTarget::Player) ==
-                std::vector<int>{40}));
+        makeMacProcEntry(macRoot, "46", "/Applications/Roblox.app", rosemary, true);
+        makeMacProcEntry(macRoot, "47", macos + "/RobloxCrashHandler", rosemary, true);
+
+        std::vector<int> macPlayerPids =
+            macClientPidsIn(macRoot.string(), install, LaunchTarget::Player);
+        std::sort(macPlayerPids.begin(), macPlayerPids.end());
+        assert((macPlayerPids == std::vector<int>{40, 46}));
         assert((macClientPidsIn(macRoot.string(), install, LaunchTarget::Studio) ==
                 std::vector<int>{44}));
         // A missing /proc root is "nothing running", not an error.
         assert(macClientPidsIn((tmp / "nope").string(), install, LaunchTarget::Player).empty());
 
-        // Both backends add up, so a card can say Stop.
         makeProcEntry(macRoot, "46", "C:\\x\\RobloxPlayerBeta.exe", wanted);
         PrefixSessions both = installSessionsIn(macRoot.string(), install);
         assert(both.player == 2);

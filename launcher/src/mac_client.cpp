@@ -20,6 +20,7 @@
 #include "install_paths.h"
 #include "downloader.h"
 #include "mac_signature.h"
+#include "prefix_user.h"
 #include "roblox_deploy.h"
 #include "tar_extract.h"
 
@@ -43,16 +44,18 @@ namespace {
 struct Kind {
     const char* dir;
     const char* identifier;
-    const char* app;
+    const char* installedApp;
+    const char* zipApp;
     const char* exe;
     const char* zip;
     const char* binaryType;
 };
 
-constexpr Kind kPlayer{"player", "com.roblox.RobloxPlayer", "RobloxPlayer.app",
-                       "RobloxPlayer", "RobloxPlayer.zip", "MacPlayer"};
-constexpr Kind kStudio{"studio", "com.Roblox.RobloxStudio", "RobloxStudio.app",
-                       "RobloxStudio", "RobloxStudioApp.zip", "MacStudio"};
+constexpr Kind kPlayer{"player",        "com.roblox.RobloxPlayer", "Roblox.app", "RobloxPlayer.app",
+                       "RobloxPlayer",  "RobloxPlayer.zip",        "MacPlayer"};
+constexpr Kind kStudio{"studio",        "com.Roblox.RobloxStudio", "RobloxStudio.app",
+                       "RobloxStudio.app", "RobloxStudio",         "RobloxStudioApp.zip",
+                       "MacStudio"};
 
 const Kind& kindFor(LaunchTarget target) {
     return target == LaunchTarget::Studio ? kStudio : kPlayer;
@@ -90,65 +93,76 @@ void writeAtomically(const fs::path& path, const std::string& contents) {
     fs::rename(temp, path);
 }
 
-std::string manifestFor(const fs::path& app) {
-    std::vector<std::string> lines;
-    const fs::path contents = app / "Contents";
-    fs::recursive_directory_iterator it(contents), end;
-    for (; it != end; ++it) {
-        if (!it->is_regular_file()) continue;
-        const std::string rel = fs::relative(it->path(), contents).generic_string();
-        if (rel.rfind("MacOS/ClientSettings/", 0) == 0) continue;
-        lines.push_back(sha256File(it->path().string()) + "  " + rel);
-    }
-    std::sort(lines.begin(), lines.end());
-    std::string out;
-    for (const std::string& line : lines) out += line + "\n";
-    return out;
-}
-
-Build buildAt(const fs::path& root, const std::string& upload, const std::string& version,
-              const Kind& kind) {
-    const fs::path dir = root / upload;
-    const fs::path app = dir / kind.app;
-    return Build{upload, version, dir.string(), app.string(),
+Build buildAt(const fs::path& root, const Kind& kind) {
+    const fs::path app = root / kind.installedApp;
+    const std::string version = bundleVersion(app);
+    return Build{version, version, root.string(), app.string(),
                  (app / "Contents" / "MacOS" / kind.exe).string()};
 }
 
-} // namespace
-
-bool stripUpdater(const std::string& app) {
-    const std::string suffix = "Installer.app";
+// a version folder would strand the installer's update
+void adoptOlderLayout(const fs::path& old, const fs::path& root, const Kind& kind) {
     std::error_code ec;
-    std::vector<fs::path> found;
-    fs::directory_iterator it(fs::path(app) / "Contents" / "MacOS", ec), end;
-    for (; !ec && it != end; it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (name.size() > suffix.size() &&
-            name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
-            found.push_back(it->path());
+    if (fs::exists(root / kind.installedApp, ec) || !fs::is_directory(old, ec)) return;
+    fs::directory_iterator dir(old, ec), end;
+    if (ec) return;
+    for (; dir != end; dir.increment(ec)) {
+        if (ec) return;
+        if (!validUpload(dir->path().filename().string())) continue;
+        for (const char* name : {kind.installedApp, kind.zipApp}) {
+            const fs::path app = dir->path() / name;
+            if (!fs::is_regular_file(app / "Contents" / "MacOS" / kind.exe, ec) || ec) continue;
+            fs::create_directories(root, ec);
+            fs::rename(app, root / kind.installedApp, ec);
+            if (ec) continue;
+            fs::remove_all(old, ec);
+            return;
+        }
     }
-    // removing during the walk invalidates the iterator.
-    for (const fs::path& path : found) fs::remove_all(path, ec);
-    return !found.empty();
 }
+
+} // namespace
 
 bool servesTarget(LaunchTarget target) {
     return target == LaunchTarget::Player;
 }
 
-bool removeBuild(const std::string& installDir, const std::string& upload, LaunchTarget target) {
-    if (!validUpload(upload)) return false;
+bool removeBuild(const std::string& installDir, const std::string&, LaunchTarget target) {
     const fs::path root(clientRoot(installDir, target));
     std::error_code ec;
-    fs::remove_all(root / upload, ec);
-    if (ec) return false;
-    fs::remove(root / (upload + ".integrity"), ec);
-    return true;
+    fs::remove_all(root / kindFor(target).installedApp, ec);
+    return !ec;
 }
 
-std::string clientRoot(const std::string& installDir, LaunchTarget target) {
-    return (fs::path(installDir) / "runtime" / kindFor(target).dir).string();
+std::string clientRoot(const std::string& installDir, LaunchTarget) {
+    return (fs::path(installDir) / "runtime" / "prefix" / "root" / "Applications").string();
 }
+
+std::string recordedChannel(const std::string& installDir, LaunchTarget) {
+    const fs::path plist = fs::path(installDir) / "runtime" / "prefix" / "root" / "Users" /
+                           hostAccountName() / "Library" / "Preferences" /
+                           "com.roblox.RobloxPlayerChannel.plist";
+    std::ifstream in(plist);
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.find("<key>www.roblox.com</key>") == std::string::npos) continue;
+        if (!std::getline(in, line)) break;
+        const size_t open = line.find("<string>");
+        const size_t close = line.rfind("</string>");
+        if (open == std::string::npos || close == std::string::npos || close < open + 8) break;
+        return line.substr(open + 8, close - open - 8);
+    }
+    return std::string();
+}
+
+std::string guestBundle(LaunchTarget target) {
+    return std::string("/Applications/") + kindFor(target).installedApp;
+}
+
+std::string guestExecutable(LaunchTarget target) {
+    return guestBundle(target) + "/Contents/MacOS/" + kindFor(target).exe;
+}
+
 
 bool validUpload(const std::string& upload) {
     if (upload.rfind("version-", 0) != 0 || upload.size() <= 8) return false;
@@ -169,24 +183,12 @@ std::string setupUrl(const std::string& host, const std::string& channel,
 bool installedBuild(const std::string& installDir, Build& out, LaunchTarget target) {
     const fs::path root(clientRoot(installDir, target));
     const Kind& kind = kindFor(target);
+    adoptOlderLayout(fs::path(installDir) / "runtime" / kind.dir, root, kind);
+    const Build build = buildAt(root, kind);
     std::error_code ec;
-    fs::directory_iterator dir(root, ec), end;
-    if (ec) return false;
-
-    bool found = false;
-    for (; dir != end; dir.increment(ec)) {
-        if (ec) return false;
-        const std::string upload = dir->path().filename().string();
-        if (!validUpload(upload)) continue;
-        const Build build = buildAt(root, upload, bundleVersion(dir->path() / kind.app), kind);
-        std::error_code exeEc;
-        if (!fs::is_regular_file(build.exe, exeEc) || exeEc) continue;
-        if (found && fs::last_write_time(build.dir, exeEc) <= fs::last_write_time(out.dir, exeEc))
-            continue;
-        out = build;
-        found = true;
-    }
-    return found;
+    if (!fs::is_regular_file(build.exe, ec) || ec) return false;
+    out = build;
+    return true;
 }
 
 bool hasInstalledClient(const std::string& installDir, LaunchTarget target) {
@@ -194,23 +196,11 @@ bool hasInstalledClient(const std::string& installDir, LaunchTarget target) {
     return installedBuild(installDir, build, target);
 }
 
+// Roblox updates the bundle, so recorded hashes go stale
 bool integrityIntact(const std::string& installDir, LaunchTarget target) {
     Build build;
     if (!installedBuild(installDir, build, target)) return false;
-    const fs::path root(clientRoot(installDir, target));
-    std::ifstream saved(root / (build.upload + ".integrity"));
-    if (!saved) return false;
-    std::set<std::string> expected;
-    std::string line;
-    while (std::getline(saved, line))
-        if (!line.empty()) expected.insert(line);
-
-    std::set<std::string> actual;
-    std::istringstream now(manifestFor(build.app));
-    while (std::getline(now, line))
-        if (!line.empty()) actual.insert(line);
-
-    return expected == actual;
+    return verifyAppSignature(build.app, kindFor(target).identifier).empty();
 }
 
 namespace {
@@ -268,7 +258,7 @@ bool stageAndVerify(const fs::path& root, const std::string& upload, const std::
         return false;
     }
 
-    const fs::path app = staging / kind.app;
+    const fs::path app = staging / kind.zipApp;
     staged = Build{upload, version, staging.string(), app.string(),
                    (app / "Contents" / "MacOS" / kind.exe).string()};
     auto refuse = [&](const std::string& why) {
@@ -280,35 +270,23 @@ bool stageAndVerify(const fs::path& root, const std::string& upload, const std::
         return refuse("the downloaded bundle has no Info.plist");
     const std::string reason = verifyAppSignature(staged.app, kind.identifier);
     if (!reason.empty()) return refuse("client signature refused: " + reason);
-    stripUpdater(staged.app);
     return true;
 }
 
-bool installVerified(const fs::path& root, const Build& staged, std::string& error) {
+bool installVerified(const fs::path& root, const Build& staged, const Kind& kind,
+                     std::string& error) {
     std::error_code ec;
+    const fs::path dest = root / kind.installedApp;
     try {
-        writeAtomically(root / (staged.upload + ".integrity"), manifestFor(staged.app));
-        fs::remove_all(root / staged.upload, ec);
-        fs::rename(staged.dir, root / staged.upload);
+        fs::create_directories(root, ec);
+        fs::remove_all(dest, ec);
+        fs::rename(staged.app, dest);
     } catch (const std::exception& e) {
         error = std::string("cannot install the verified client: ") + e.what();
         return false;
     }
-    fs::remove_all(root / (staged.upload + ".zip"), ec);
+    fs::remove_all(staged.dir, ec);
     return true;
-}
-
-void removeStaleBuilds(const fs::path& root, const std::string& upload) {
-    std::error_code ec;
-    fs::directory_iterator dir(root), end;
-    for (; dir != end; dir.increment(ec)) {
-        if (ec) break;
-        const std::string name = dir->path().filename().string();
-        if (name == upload || name == upload + ".integrity") continue;
-        if (name.rfind("version-", 0) == 0 || name.find(".zip") != std::string::npos ||
-            name.find(".partial") != std::string::npos || name.find(".integrity") != std::string::npos)
-            fs::remove_all(dir->path(), ec);
-    }
 }
 
 } // namespace
@@ -321,52 +299,47 @@ EnsureResult ensureCurrent(const std::string& installDir, const std::string& cha
     const fs::path root(clientRoot(installDir, target));
     std::string error;
 
+    Build current;
+    if (!force && installedBuild(installDir, current, target) &&
+        integrityIntact(installDir, target)) {
+        result.ok = true;
+        result.build = current;
+        return result;
+    }
     std::string upload, version;
     if (!fetchVersion(channel, upload, version, error, kind)) {
         result.error = error;
         return result;
     }
 
-    Build current;
-    if (!force && installedBuild(installDir, current, target) && current.upload == upload &&
-        current.version == version && integrityIntact(installDir, target)) {
-        // only after the manifest matched.
-        if (stripUpdater(current.app)) {
-            try {
-                writeAtomically(root / (current.upload + ".integrity"), manifestFor(current.app));
-            } catch (const std::exception&) {
-                // A stale manifest just reinstalls next launch.
-            }
-        }
-        result.ok = true;
-        result.build = current;
-        return result;
-    }
-
     std::error_code ec;
-    fs::create_directories(root, ec);
+    const fs::path stage = fs::path(installDir) / "runtime" / "client-download";
+    fs::create_directories(stage, ec);
     if (ec) {
-        result.error = "cannot create the client directory";
+        result.error = "cannot create the download directory";
         return result;
     }
 
-    if (!downloadZip(root, channel, upload, onProgress, error, target, cancel)) {
+    if (!downloadZip(stage, channel, upload, onProgress, error, target, cancel)) {
+        fs::remove_all(stage, ec);
         result.error = error;
         return result;
     }
     Build staged;
-    if (!stageAndVerify(root, upload, version, staged, error, kind)) {
+    if (!stageAndVerify(stage, upload, version, staged, error, kind)) {
+        fs::remove_all(stage, ec);
         result.error = error;
         return result;
     }
-    if (!installVerified(root, staged, error)) {
+    if (!installVerified(root, staged, kind, error)) {
+        fs::remove_all(stage, ec);
         result.error = error;
         return result;
     }
-    removeStaleBuilds(root, upload);
+    fs::remove_all(stage, ec);
 
     result.ok = true;
-    result.build = buildAt(root, upload, version, kind);
+    result.build = buildAt(root, kind);
     return result;
 }
 

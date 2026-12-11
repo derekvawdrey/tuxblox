@@ -68,7 +68,12 @@ std::vector<std::string> clientLaunchArgs(const std::string& executable,
 
 std::string guestPathFor(const std::string& hostPath);
 
-bool stripUpdater(const std::string& app);
+std::string recordedChannel(const std::string& installDir, LaunchTarget target);
+
+std::string guestExecutable(LaunchTarget target);
+
+std::string guestBundle(LaunchTarget target);
+
 bool validUpload(const std::string& upload);
 std::string setupUrl(const std::string& host, const std::string& channel,
                      const std::string& upload,

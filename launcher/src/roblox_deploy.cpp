@@ -184,6 +184,10 @@ const char* robloxBinaryType(LaunchTarget target) {
     return target == LaunchTarget::Player ? "WindowsPlayer" : "WindowsStudio64";
 }
 
+const char* robloxInstallerName(LaunchTarget target) {
+    return target == LaunchTarget::Player ? "RobloxPlayerInstaller.exe" : "RobloxStudioInstaller.exe";
+}
+
 std::string fetchClientVersionJson(const std::string& binaryType, const std::string& channel,
                                     const std::atomic<bool>* cancel) {
     std::string url = "https://clientsettings.roblox.com/v2/client-version/" + binaryType;

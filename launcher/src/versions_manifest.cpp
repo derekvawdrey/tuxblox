@@ -62,8 +62,9 @@ std::string newestVersion(const std::string& installDir, const std::vector<std::
 void scanMacClient(const std::string& installDir, AppVersions& av, LaunchTarget target) {
     macclient::Build build;
     if (!macclient::installedBuild(installDir, build, target)) return;
-    av.installed.push_back({build.upload, build.version, robloxRecordedChannel(installDir, target)});
-    av.activeHash = build.upload;
+    av.installed.push_back(
+        {build.version, build.version, macclient::recordedChannel(installDir, target)});
+    av.activeHash = build.version;
     av.bootstrapped = true;
 }
 

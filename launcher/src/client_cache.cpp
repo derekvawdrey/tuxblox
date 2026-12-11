@@ -18,6 +18,7 @@
 
 #include "prefix_user.h"
 
+#include <cstdlib>
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -27,11 +28,12 @@ namespace tuxblox {
 namespace {
 
 constexpr const char* kCacheFolder = "rbx-storage";
+constexpr const char* kScratchFolder = "rbxcache";
 
 } // namespace
 
 std::string clientCachePath(const std::string& installDir) {
-    // The layer relocates the data: ask the drive.
+    // the layer relocates the data: ask the drive.
     return robloxDataDir(installDir) + "/" + kCacheFolder;
 }
 
@@ -72,6 +74,24 @@ bool clearClientCache(const std::string& path) {
     // Named so a wrong argument cannot empty something else.
     if (fs::path(path).filename() != kCacheFolder) return false;
     if (!fs::is_directory(path, ec)) return false;
+
+    for (const auto& entry : fs::directory_iterator(path, ec)) {
+        if (ec) return false;
+        fs::remove_all(entry.path(), ec);
+    }
+    return fs::is_empty(path, ec) && !ec;
+}
+
+std::string robloxScratchPath() {
+    const char* home = std::getenv("HOME");
+    if (home == nullptr || home[0] == '\0') return std::string();
+    return (fs::path(home) / ".cache" / "tuxblox" / kScratchFolder).string();
+}
+
+bool clearRobloxScratch(const std::string& path) {
+    std::error_code ec;
+    if (path.empty() || fs::path(path).filename() != kScratchFolder) return false;
+    if (!fs::is_directory(path, ec)) return true;
 
     for (const auto& entry : fs::directory_iterator(path, ec)) {
         if (ec) return false;

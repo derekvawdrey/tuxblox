@@ -101,36 +101,23 @@ struct LaunchOutcome {
 
 std::string resolveOrBootstrapExePath(LaunchTarget target, const std::string& installDir);
 
-// Opens the virtual drive's registry editor and leaves it alone: it is a tool for looking at the
-// drive rather than a session, so nothing follows it and it is not one of the sessions listed in
-// the window. Joins the drive the way a second Roblox does, so it neither sets the drive up nor
-// waits for anybody else's Roblox to close. False when the drive has not been built yet.
 bool launchRegistryEditor(const std::string& installDir);
 
-// Path of the crash/stdout log for one launch:
-// <installDir>/logs/<Studio|Player>-<YYYYMMDDTHHMMSSZ>-<pid>.log
-//
-// The timestamp is UTC so a filename reads the same for everyone. The pid is
-// there because several instances can run at once and two launches in the same
-// second would otherwise dup2() into the same file.
 std::string launchLogPath(const std::string& installDir, LaunchTarget target);
+
+std::string metalPresentationMode(const std::string& asked, bool vsync);
+
+std::string reportedRefreshRate(int64_t asked, bool vsync);
 
 class ProcessLauncher {
 public:
     explicit ProcessLauncher(std::string installDir);
 
     bool pollIsRunning(LaunchTarget target);
-    // `extraEnv` ("KEY=VALUE" strings, built by the caller -- see
-    // settings::launchEnvPairs) is everything a launch takes from Settings:
-    // the graphics-card selection, the switches the compatibility layer
-    // reads, and the user's own Environment Variables last. It is appended
-    // on top of launchEnvVars() and reaches only this "proton run" child,
-    // same as the rest of the vector -- never the launcher's own process.
     LaunchOutcome launch(LaunchTarget target, const std::string& uri = "",
                           const std::vector<std::string>& extraEnv = {});
     void stop(LaunchTarget target);
 
-    // See TrackedProcess::takeExitEvent().
     std::optional<ExitEvent> takeExitEvent(LaunchTarget target);
 
 private:

@@ -24,51 +24,24 @@
 
 namespace tuxblox {
 
-// "WindowsPlayer" / "WindowsStudio64" -- Roblox's own binaryType strings,
-// used both in the clientsettings API path and in DeployHistory.txt lines.
 const char* robloxBinaryType(LaunchTarget target);
 
-// Blank means the default channel, and channel names are lowercase only.
-// Every function here that takes a channel normalizes it this way first.
+const char* robloxInstallerName(LaunchTarget target);
+
 std::string normalizeChannel(const std::string& channel);
 
-// Fetches https://clientsettings.roblox.com/v2/client-version/{binaryType}
-// (channel segment "/channel/{channel}" appended unless the channel is the
-// default one). Raw curl GET, same pattern as manifest.cpp's
-// fetchManifestJson. Throws std::runtime_error on any transport/HTTP error.
-// Roblox restricts its private channels: anything but "live" answers HTTP
-// 401 without an account that has permission for it.
 std::string fetchClientVersionJson(const std::string& binaryType, const std::string& channel,
                                     const std::atomic<bool>* cancel = nullptr);
 
-// Extracts the version hash from a clientsettings v2 response body (field
-// "clientVersionUpload" -- see this module's .cpp for the verification
-// caveat). Throws std::runtime_error if the field is missing or the body
-// isn't valid JSON.
 std::string parseClientVersionHash(const std::string& json);
 
-// The version number from a clientsettings v2 response body (field "version", e.g.
-// "0.747.0.7471481"). Throws std::runtime_error if it is missing or the body is not
-// valid JSON, the same contract as parseClientVersionHash().
 std::string parseClientVersionNumber(const std::string& json);
 
-// Fetches the raw DeployHistory.txt body for a channel.
+// fetches the raw DeployHistory.txt body for a channel.
 std::string fetchDeployHistory(const std::string& channel, const std::atomic<bool>* cancel = nullptr);
 
-// Generic HTTP GET returning the response body as text -- exposed publicly
-// (not just used internally by the two functions above) because Task 6
-// (App's install thread) also uses this directly to fetch
-// {hash}-rbxPkgManifest.txt, which has no dedicated wrapper function of its
-// own since its URL varies per-hash/per-mirror in a way the two fetchers
-// above don't need to handle. Throws std::runtime_error on any
-// transport/HTTP error.
 std::string fetchText(const std::string& url, const std::atomic<bool>* cancel = nullptr);
 
-// Scans `deployHistoryText` for lines matching binaryType, finds the entry
-// for `currentHash`, and returns the hash of the entry immediately before
-// it in the log (same binary type only). Returns std::nullopt if
-// currentHash isn't found, or has no earlier entry -- both expected
-// outcomes (a purged/unknown hash, or the very first deploy), not errors.
 std::optional<std::string> previousVersionFromDeployHistory(const std::string& deployHistoryText,
                                                               const std::string& binaryType,
                                                               const std::string& currentHash);

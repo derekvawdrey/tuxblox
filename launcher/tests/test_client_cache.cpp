@@ -87,6 +87,35 @@ void clearing_something_that_is_not_there_is_refused() {
     assert(!clearClientCache("/does/not/exist/rbx-storage"));
 }
 
+void the_scratch_path_ignores_the_xdg_cache_variable() {
+    setenv("HOME", "/home/someone", 1);
+    setenv("XDG_CACHE_HOME", "/somewhere/else", 1);
+    assert(robloxScratchPath() == "/home/someone/.cache/tuxblox/rbxcache");
+    unsetenv("XDG_CACHE_HOME");
+}
+
+void clearing_scratch_empties_both_clients() {
+    TempDir dir("scratch");
+    const fs::path scratch = fs::path(dir.path()) / "rbxcache";
+    writeFile(scratch / "player" / "ContentProvider_1" / "a", "x");
+    writeFile(scratch / "studio" / "b", "y");
+    assert(clearRobloxScratch(scratch.string()));
+    assert(fs::exists(scratch));
+    assert(fs::is_empty(scratch));
+}
+
+void clearing_scratch_that_is_not_there_succeeds() {
+    assert(clearRobloxScratch("/does/not/exist/rbxcache"));
+}
+
+void clearing_a_path_that_is_not_scratch_is_refused() {
+    TempDir dir("notscratch");
+    writeFile(fs::path(dir.path()) / "keep", "x");
+    assert(!clearRobloxScratch(dir.path()));
+    assert(!clearRobloxScratch(std::string()));
+    assert(fs::exists(fs::path(dir.path()) / "keep"));
+}
+
 } // namespace
 
 int main() {
@@ -96,6 +125,10 @@ int main() {
     clearing_leaves_the_folder_behind();
     clearing_a_path_that_is_not_a_cache_is_refused();
     clearing_something_that_is_not_there_is_refused();
+    the_scratch_path_ignores_the_xdg_cache_variable();
+    clearing_scratch_empties_both_clients();
+    clearing_scratch_that_is_not_there_succeeds();
+    clearing_a_path_that_is_not_scratch_is_refused();
     std::printf("client_cache: all tests passed\n");
     return 0;
 }

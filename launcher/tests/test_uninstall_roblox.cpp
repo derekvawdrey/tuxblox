@@ -29,12 +29,11 @@ int main() {
     using tuxblox::LaunchTarget;
 
     const std::string root = "/tmp/tuxblox_uninstall_roblox_test";
-    const std::string player = tuxblox::macclient::clientRoot(root, LaunchTarget::Player);
-    const std::string studio = tuxblox::macclient::clientRoot(root, LaunchTarget::Studio);
+    const std::string apps = tuxblox::macclient::clientRoot(root, LaunchTarget::Player);
     const std::string drive = tuxblox::prefixVersionsDir(root);
 
-    const std::set<std::string> targets{player, studio, drive};
-    assert(targets.size() == 3);
+    const std::set<std::string> targets{apps, drive};
+    assert(targets.size() == 2);
 
     const fs::path rootPath(root);
     const auto rootDepth = std::distance(rootPath.begin(), rootPath.end());

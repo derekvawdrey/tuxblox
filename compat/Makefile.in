@@ -310,6 +310,10 @@ FFMPEG_CONFIGURE_ARGS := \
 	--disable-doc \
 	--disable-inline-asm \
 	--enable-demuxer=matroska \
+	--enable-encoder=aac \
+	--enable-encoder=h264_nvenc \
+	--enable-decoder=aac \
+	--enable-decoder=h264 \
 
 FFMPEG_i386-unix_CONFIGURE_ARGS := \
 	--disable-vulkan \
@@ -322,6 +326,17 @@ FFMPEG_x86_64-unix_CONFIGURE_ARGS := \
 	--arch=x86_64 \
 	--target-os=linux
 
+## The Nvidia encoder's headers, which ffmpeg finds through pkg-config. No
+## build: libavcodec loads the driver's encoder itself at run time.
+NVCODEC_SRC := $(SRC)/submodules/nv-codec-headers
+NVCODEC_PC := $(OBJ)/ffnvcodec/ffnvcodec.pc
+
+$(NVCODEC_PC): $(NVCODEC_SRC)/ffnvcodec.pc.in
+	mkdir -p $(dir $@)
+	sed 's|@@PREFIX@@|$(NVCODEC_SRC)|' $< > $@
+
+FFMPEG_CONFIGURE_DEPS += $(NVCODEC_PC)
+
 FFMPEG_aarch64-unix_CONFIGURE_ARGS := \
 	--cross-prefix=aarch64-linux-gnu- \
 	--arch=aarch64 \
@@ -332,13 +347,10 @@ $(eval $(call rules-configure,ffmpeg,i386,unix))
 $(eval $(call rules-configure,ffmpeg,x86_64,unix))
 $(eval $(call rules-configure,ffmpeg,aarch64,unix))
 
-## Only use ffmpeg to build gst-libav; we don't ship it.
-$(OBJ)/.ffmpeg-i386-dist:
-	touch $@
-$(OBJ)/.ffmpeg-x86_64-dist:
-	touch $@
-$(OBJ)/.ffmpeg-aarch64-dist:
-	touch $@
+FFMPEG_x86_64_ENV += PKG_CONFIG_PATH="$(dir $(NVCODEC_PC))"
+FFMPEG_i386_ENV += PKG_CONFIG_PATH="$(dir $(NVCODEC_PC))"
+
+## Shipped: gst-libav links these, and the recorder's encoders live in them.
 
 ##
 ## gst-libav

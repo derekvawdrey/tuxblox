@@ -36,6 +36,8 @@ WINE_DEFAULT_DEBUG_CHANNEL(dwmapi);
 /* Size of one Windows 11 caption button at 100% scale, measured off a window of a known width. */
 #define CAPTION_BUTTON_CX 49
 #define CAPTION_BUTTON_CY 32
+#define DWM_ROUND_RADIUS 8
+#define DWM_ROUND_SMALL_RADIUS 4
 
 
 /**********************************************************************
@@ -73,9 +75,18 @@ HRESULT WINAPI DwmEnableComposition(UINT uCompositionAction)
  */
 HRESULT WINAPI DwmExtendFrameIntoClientArea(HWND hwnd, const MARGINS* margins)
 {
-    FIXME("(%p, %p) stub\n", hwnd, margins);
+    BOOL extended;
 
-    return S_OK;
+    TRACE("(%p, %p)\n", hwnd, margins);
+
+    if (!margins)
+        return E_INVALIDARG;
+
+    extended = margins->cxLeftWidth || margins->cxRightWidth ||
+               margins->cyTopHeight || margins->cyBottomHeight;
+
+    /* Frameless windows get their corners and shadow from this frame. */
+    return NtUserSetWindowCornerRadius(hwnd, extended ? DWM_ROUND_RADIUS : 0) ? S_OK : E_HANDLE;
 }
 
 /**********************************************************************
@@ -116,8 +127,8 @@ HRESULT WINAPI DwmSetWindowAttribute(HWND hwnd, DWORD attributenum, LPCVOID attr
 
         switch (*(const DWORD *)attribute)
         {
-        case DWMWCP_ROUND:      radius = 8; break;
-        case DWMWCP_ROUNDSMALL: radius = 4; break;
+        case DWMWCP_ROUND:      radius = DWM_ROUND_RADIUS; break;
+        case DWMWCP_ROUNDSMALL: radius = DWM_ROUND_SMALL_RADIUS; break;
         /* shortcut: DWMWCP_DEFAULT stays square, upgrade when an app wants the system default */
         default:                radius = 0; break;
         }

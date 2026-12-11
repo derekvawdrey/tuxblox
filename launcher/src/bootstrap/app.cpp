@@ -464,8 +464,27 @@ void App::runInstall(bool skipIfPresent) {
         }
     }
 
-    // One rename is what makes the version appear, so a half-written install
-    // is never visible under its real name.
+    {
+        const std::string installerName = robloxInstallerName(config_.app);
+        setStatus(i18n::trf("Downloading {0}", {installerName}), 98.0);
+
+        DownloadOutcome outcome{DownloadResult::Failed, "no mirror attempted"};
+        for (const auto& mirror : mirrors) {
+            outcome = downloadFile(setupCdnUrl(mirror, config_.channel, hash, installerName),
+                                   staging + "/" + installerName, [](uint64_t, uint64_t) {},
+                                   &cancelled_);
+            if (outcome.result != DownloadResult::Failed) break;
+        }
+        if (outcome.result != DownloadResult::Ok) {
+            abandon(outcome.result == DownloadResult::Cancelled
+                        ? i18n::tr("Cancelled.")
+                        : i18n::trf("Could not download {0}, so this version would not be able to "
+                                    "update itself: {1}",
+                                    {installerName, outcome.errorMessage}));
+            return;
+        }
+    }
+
     fs::rename(staging, target, error);
     if (error) {
         abandon(i18n::trf("Could not move the finished version into place: {0}", {error.message()}));

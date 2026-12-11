@@ -89,6 +89,7 @@ GtkWidget *EnginePage::buildToolbar() {
     pSearch_ = gtk_search_entry_new();
     gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(pSearch_), i18n::tr("Search settings"));
     gtk_widget_set_size_request(pSearch_, 294, -1);
+    gtk_widget_set_valign(pSearch_, GTK_ALIGN_CENTER);
     gtk_widget_set_halign(pSearch_, GTK_ALIGN_END);
     gtk_widget_set_hexpand(pSearch_, TRUE);
     g_signal_connect(pSearch_, "changed", G_CALLBACK(onSearchChanged), this);
@@ -103,13 +104,9 @@ GtkWidget *EnginePage::buildRow(Row &row) {
     const EngineSetting &setting = *row.pSetting;
 
     GtkWidget *pTitle = tbxLabel(setting.title, "tbx-row-title");
-    row.pDot = tbxDot(6, "tbx-dot-amber");
-    gtk_widget_set_valign(row.pDot, GTK_ALIGN_CENTER);
-    gtk_widget_set_visible(row.pDot, FALSE);
 
     GtkWidget *pTitleRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_append(GTK_BOX(pTitleRow), pTitle);
-    gtk_box_append(GTK_BOX(pTitleRow), row.pDot);
 
     GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
     gtk_widget_set_hexpand(pText, TRUE);
@@ -147,6 +144,7 @@ GtkWidget *EnginePage::buildRow(Row &row) {
         }
         row.pControl = gtk_drop_down_new(G_LIST_MODEL(pLabels), nullptr);
         gtk_widget_add_css_class(row.pControl, "tbx-dropdown");
+        useBundledDropdownArrow(row.pControl);
         gtk_widget_set_size_request(row.pControl, 220, -1);
         g_signal_connect(row.pControl, "notify::selected", G_CALLBACK(onChoiceChanged), &row);
         gtk_box_append(GTK_BOX(pRight), row.pControl);
@@ -163,7 +161,7 @@ GtkWidget *EnginePage::buildSections() {
     GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     rows_.reserve(engineSettings().size());
     for (const EngineSetting &setting : engineSettings()) {
-        rows_.push_back(Row{this, &setting, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, false});
+        rows_.push_back(Row{this, &setting, nullptr, nullptr, nullptr, nullptr, nullptr, false});
     }
 
     GtkWidget *pCard = nullptr;
@@ -204,10 +202,6 @@ GtkWidget *EnginePage::buildUnsavedBar() {
 
     pUnsavedBar_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(pUnsavedBar_, "tbx-unsaved-bar");
-    gtk_widget_set_margin_start(pUnsavedBar_, 24);
-    gtk_widget_set_margin_end(pUnsavedBar_, 24);
-    gtk_widget_set_margin_top(pUnsavedBar_, 10);
-    gtk_widget_set_margin_bottom(pUnsavedBar_, 10);
     gtk_box_append(GTK_BOX(pUnsavedBar_), tbxDot(7, "tbx-dot-amber"));
     gtk_box_append(GTK_BOX(pUnsavedBar_), pLabel);
     gtk_box_append(GTK_BOX(pUnsavedBar_), pCancel);
@@ -260,7 +254,6 @@ void EnginePage::applyWash() {
         const bool changed = pending.count(row.pSetting->key) != 0;
         if (changed == row.washed) continue;
         row.washed = changed;
-        gtk_widget_set_visible(row.pDot, changed);
         if (changed) {
             gtk_widget_add_css_class(row.pBox, "tbx-wash-unsaved");
         } else {

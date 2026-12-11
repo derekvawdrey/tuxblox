@@ -37,7 +37,6 @@ private:
 
     std::string installDir_;
     GtkWidget *pRoot_ = nullptr;
-    GtkLabel *pState_ = nullptr;
 };
 
 } // namespace tuxblox

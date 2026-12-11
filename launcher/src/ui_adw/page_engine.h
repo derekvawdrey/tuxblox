@@ -39,7 +39,6 @@ private:
         EnginePage *pOwner = nullptr;
         const EngineSetting *pSetting = nullptr;
         GtkWidget *pBox = nullptr;
-        GtkWidget *pDot = nullptr;
         GtkWidget *pControl = nullptr;
         GtkLabel *pValue = nullptr;
         GtkLabel *pSubtitle = nullptr;

@@ -325,7 +325,7 @@ void App::requestClearClientCache() {
     }
     clientCacheThread_ = std::thread([this] {
         const std::string path = clientCachePath(installDir_);
-        const bool cleared = clearClientCache(path);
+        const bool cleared = clearClientCache(path) && clearRobloxScratch(robloxScratchPath());
         const bool there = clientCacheExists(path);
         const unsigned long long bytes = there ? measureClientCache(path) : 0;
         {
@@ -415,7 +415,7 @@ void App::uninstallRobloxThreadMain() {
     };
 
     for (const LaunchTarget target : {LaunchTarget::Player, LaunchTarget::Studio}) {
-        clear(macclient::clientRoot(installDir_, target));
+        if (macclient::servesTarget(target)) macclient::removeBuild(installDir_, "", target);
     }
     clear(prefixVersionsDir(installDir_));
 
@@ -1296,6 +1296,29 @@ void App::versionInstallThreadMain(LaunchTarget target, VersionSelectMode mode, 
         if (!appSettings) {
             fs::remove_all(versionDir, ec);
             fail(i18n::trf("Failed to write AppSettings.xml into {0}", {versionDir}));
+            return;
+        }
+    }
+
+    {
+        static const char* kMirrors[] = {"setup.rbxcdn.com", "setup-aws.rbxcdn.com"};
+        const std::string installerName = robloxInstallerName(target);
+        report({VersionInstallPhase::DownloadingPackages, 0.96, "", target});
+
+        DownloadOutcome outcome{DownloadResult::Failed, "no mirror attempted"};
+        for (const char* mirror : kMirrors) {
+            outcome = downloadFile(setupCdnUrl(mirror, channel, hash, installerName),
+                                   versionDir + "/" + installerName, [](uint64_t, uint64_t) {},
+                                   &versionInstallCancel_);
+            if (outcome.result != DownloadResult::Failed) break;
+        }
+        if (outcome.result != DownloadResult::Ok) {
+            fs::remove_all(versionDir, ec);
+            fail(outcome.result == DownloadResult::Cancelled
+                     ? i18n::tr("Cancelled.")
+                     : i18n::trf("Couldn't download {0}, so this version would not be able to "
+                                 "update itself: {1}",
+                                 {installerName, outcome.errorMessage}));
             return;
         }
     }

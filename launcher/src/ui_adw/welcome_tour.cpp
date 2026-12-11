@@ -614,6 +614,7 @@ void presentWelcomeTour(App &app, GtkApplication *pGtkApp, std::function<void(bo
     onTourTick(pTour);
     pTour->tickId = g_timeout_add(250, onTourTick, pTour);
 
+    usePointerCursorOnControls(GTK_WIDGET(pTour->pWindow));
     gtk_window_present(pTour->pWindow);
     gtk_widget_grab_focus(pNext);
 }

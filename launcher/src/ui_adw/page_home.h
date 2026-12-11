@@ -60,7 +60,7 @@ private:
     static void onStopRowClicked(GtkButton *pButton, gpointer data);
     static void onOpenSessionsClicked(GtkButton *pButton, gpointer data);
     static gboolean onLaunchCooldownOver(gpointer data);
-    void beginLaunchCooldown();
+    void beginLaunchCooldown(const Card &card);
 
     App &app_;
     GtkWidget *pRoot_ = nullptr;
@@ -78,6 +78,7 @@ private:
     GtkWidget *pRuntimeRetry_ = nullptr;
     static void onRuntimeRetry(GtkButton *pButton, gpointer data);
     GtkLabel *pUpdateState_ = nullptr;
+    GtkWidget *pUpdateStateSep_ = nullptr;
     std::string updateStateClass_;
     Card player_{LaunchTarget::Player};
     Card studio_{LaunchTarget::Studio};

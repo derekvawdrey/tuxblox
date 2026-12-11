@@ -48,11 +48,11 @@ int main() {
 
     // installed and idle.
     CardState idlePlayer = cardState(LaunchTarget::Player, true, 0, false, false);
-    assert(idlePlayer.launchLabel == "Launch Player");
+    assert(idlePlayer.launchLabel == "Launch");
     assert(!idlePlayer.launchStops);
 
     CardState idleStudio = cardState(LaunchTarget::Studio, true, 0, false, false);
-    assert(idleStudio.launchLabel == "New instance");
+    assert(idleStudio.launchLabel == "Launch");
     assert(!idleStudio.launchStops);
 
     CardState livePlayer = cardState(LaunchTarget::Player, true, 1, false, false);
@@ -65,13 +65,13 @@ int main() {
 
     for (int sessions : {1, 2, 12}) {
         CardState studio = cardState(LaunchTarget::Studio, true, sessions, false, false);
-        assert(studio.launchLabel == "New instance");
+        assert(studio.launchLabel == "Launch");
         assert(!studio.launchStops);
         assert(!studio.launchDisabled);
     }
 
     CardState stoppingStudio = cardState(LaunchTarget::Studio, true, 3, true, false);
-    assert(stoppingStudio.launchLabel == "New instance");
+    assert(stoppingStudio.launchLabel == "Launch");
     assert(!stoppingStudio.launchStops);
 
     CardState orphan = cardState(LaunchTarget::Studio, false, 1, false, false);
@@ -88,7 +88,7 @@ int main() {
     // an idle Player offers a launch.
     {
         CardState on = cardState(LaunchTarget::Player, true, 0, false, false);
-        assert(on.launchLabel == "Launch Player");
+        assert(on.launchLabel == "Launch");
         assert(!on.launchDisabled);
     }
 

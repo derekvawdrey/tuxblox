@@ -25,6 +25,7 @@
 #include "asset_folder.h"
 #include "asset_roblox_player.h"
 #include "asset_roblox_studio.h"
+#include "asset_popout.h"
 #include "asset_save.h"
 #include "asset_search.h"
 #include "asset_stop.h"
@@ -49,9 +50,9 @@ void installPageStyles() {
     GtkCssProvider *pProvider = gtk_css_provider_new();
     gtk_css_provider_load_from_string(pProvider,
         "textview.tbx-log-view, textview.tbx-log-view text {"
-        " font-family: \"JetBrains Mono\", monospace; font-size: 11px;"
+        " font-family: \"JetBrains Mono\", monospace; font-size: 12.5px;"
         " background: none; background-color: transparent; color: @tbx_text; }\n"
-        ".tbx-log-view text selection { background-color: @tbx_green_solid; }\n");
+        ".tbx-log-view text selection { background-color: @tbx_green_solid; color: #ffffff; }\n");
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pProvider),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     g_object_unref(pProvider);
@@ -67,6 +68,57 @@ GtkWidget *iconButton(const unsigned char *pIcon, size_t length, const char *pTo
 
 bool carriesUrl(const std::string &line) {
     return line.find("http://") != std::string::npos || line.find("https://") != std::string::npos;
+}
+
+void addLogTags(GtkTextBuffer *pBuffer) {
+    gtk_text_buffer_create_tag(pBuffer, "time", "foreground", "#6b7687", nullptr);
+    gtk_text_buffer_create_tag(pBuffer, "warning", "foreground", "#e5c07b", nullptr);
+    gtk_text_buffer_create_tag(pBuffer, "error", "foreground", "#ff9b8f", nullptr);
+    gtk_text_buffer_create_tag(pBuffer, "ours", "foreground", "#9aa0aa", nullptr);
+    gtk_text_buffer_create_tag(pBuffer, "url", "foreground", "#e5c07b", nullptr);
+    gtk_text_buffer_create_tag(pBuffer, "match", "background", "#e5c07b", "foreground", "#0e0f12", nullptr);
+}
+
+void writeEntry(GtkTextBuffer *pBuffer, const LogEntry &entry, bool tidy) {
+    GtkTextIter end;
+    gtk_text_buffer_get_end_iter(pBuffer, &end);
+    if (tidy && !entry.time.empty()) {
+        gtk_text_buffer_insert_with_tags_by_name(pBuffer, &end, (entry.time + "  ").c_str(), -1, "time", nullptr);
+        gtk_text_buffer_get_end_iter(pBuffer, &end);
+    }
+
+    const char *pTag = nullptr;
+    if (entry.level == LogLevel::Error) {
+        pTag = "error";
+    } else if (entry.level == LogLevel::Warning) {
+        pTag = "warning";
+    } else if (carriesUrl(entry.raw)) {
+        pTag = "url";
+    } else if (entry.source == LogSource::TuxBlox) {
+        pTag = "ours";
+    }
+
+    std::string body = tidy ? entry.text : entry.raw;
+    const std::vector<std::string> &more = tidy ? entry.continuation : entry.rawContinuation;
+    for (const std::string &line : more) body += "\n    " + line;
+    body += "\n";
+
+    if (pTag != nullptr) {
+        gtk_text_buffer_insert_with_tags_by_name(pBuffer, &end, body.c_str(), -1, pTag, nullptr);
+    } else {
+        gtk_text_buffer_insert(pBuffer, &end, body.c_str(), -1);
+    }
+}
+
+std::string sessionVersionString(const AppSnapshot &snap, const Session &session) {
+    const AppVersions &versions =
+        session.target == LaunchTarget::Player ? snap.versions.player : snap.versions.studio;
+    for (const InstalledVersion &installed : versions.installed) {
+        if (installed.hash == versions.activeHash && !installed.versionString.empty()) {
+            return installed.versionString;
+        }
+    }
+    return std::string();
 }
 
 GtkWidget *labelledIconButton(const unsigned char *pIcon, size_t length, const std::string &label) {
@@ -208,21 +260,13 @@ GtkWidget *SessionsPage::buildFindBar() {
     gtk_widget_set_hexpand(pSpacer, TRUE);
     gtk_box_append(GTK_BOX(pBar), pSpacer);
 
-    GtkWidget *pSize = tbxLabel("", "tbx-stat-label");
-    pSize_ = GTK_LABEL(pSize);
-    gtk_widget_set_valign(pSize, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(pBar), pSize);
-
-    // Reading back through a log that is still being written should not keep yanking you to the bottom, so following stops until you ask for it again.
     pJumpToEnd_ = gtk_button_new_with_label(i18n::tr("Jump to the end"));
-    gtk_widget_add_css_class(pJumpToEnd_, "flat");
-    gtk_widget_add_css_class(pJumpToEnd_, "log-toggle");
+    gtk_widget_add_css_class(pJumpToEnd_, "tbx-btn-outline");
+    gtk_widget_add_css_class(pJumpToEnd_, "tbx-btn-sm");
     gtk_widget_set_visible(pJumpToEnd_, FALSE);
     g_signal_connect(pJumpToEnd_, "clicked", G_CALLBACK(onJumpToEnd), this);
     gtk_box_append(GTK_BOX(pBar), pJumpToEnd_);
 
-    // How wide the window is stays the reader's choice: the bar holds a button that comes and
-    // goes, and a window that grew and shrank with it was the result.
     GtkWidget *pBarScroll = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pBarScroll), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
     gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(pBarScroll), FALSE);
@@ -245,10 +289,14 @@ GtkWidget *SessionsPage::buildDetailHeader() {
     gtk_widget_set_visible(pSources, FALSE);
     gtk_label_set_ellipsize(GTK_LABEL(pSources), PANGO_ELLIPSIZE_MIDDLE);
 
+    GtkWidget *pTitleLine = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_box_append(GTK_BOX(pTitleLine), pName);
+    gtk_widget_set_valign(pMetaInline, GTK_ALIGN_BASELINE);
+    gtk_box_append(GTK_BOX(pTitleLine), pMetaInline);
+
     GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_widget_set_hexpand(pText, TRUE);
-    gtk_box_append(GTK_BOX(pText), pName);
-    gtk_box_append(GTK_BOX(pText), pMetaInline);
+    gtk_box_append(GTK_BOX(pText), pTitleLine);
     gtk_box_append(GTK_BOX(pText), pSources);
 
     GtkWidget *pState = gtk_label_new("");
@@ -257,17 +305,9 @@ GtkWidget *SessionsPage::buildDetailHeader() {
     gtk_widget_set_valign(pState, GTK_ALIGN_CENTER);
     gtk_widget_set_visible(pState, FALSE);
 
-    pStop_ = gtk_button_new_with_label(i18n::tr("Stop"));
-    gtk_widget_add_css_class(pStop_, "tbx-btn-danger");
-    gtk_widget_add_css_class(pStop_, "tbx-btn-sm");
-    gtk_widget_set_valign(pStop_, GTK_ALIGN_CENTER);
-    gtk_widget_set_visible(pStop_, FALSE);
-    g_signal_connect(pStop_, "clicked", G_CALLBACK(onStopClicked), this);
-
     GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_box_append(GTK_BOX(pRow), pText);
     gtk_box_append(GTK_BOX(pRow), pState);
-    gtk_box_append(GTK_BOX(pRow), pStop_);
     return pRow;
 }
 
@@ -361,13 +401,17 @@ GtkWidget *SessionsPage::buildActions() {
     g_signal_connect(pFolder, "clicked", G_CALLBACK(onFolderClicked), this);
     gtk_box_append(GTK_BOX(pRow), pFolder);
 
-    GtkWidget *pCopy = labelledIconButton(kAssetCopy, kAssetCopyLen, i18n::tr("Copy diagnostics"));
+    GtkWidget *pCopy = labelledIconButton(kAssetCopy, kAssetCopyLen, i18n::tr("Copy logs"));
     g_signal_connect(pCopy, "clicked", G_CALLBACK(onCopyClicked), this);
     gtk_box_append(GTK_BOX(pRow), pCopy);
 
-    GtkWidget *pSave = labelledIconButton(kAssetSave, kAssetSaveLen, i18n::tr("Save the log to a file"));
+    GtkWidget *pSave = labelledIconButton(kAssetSave, kAssetSaveLen, i18n::tr("Save to file"));
     g_signal_connect(pSave, "clicked", G_CALLBACK(onSaveClicked), this);
     gtk_box_append(GTK_BOX(pRow), pSave);
+
+    GtkWidget *pPopOut = labelledIconButton(kAssetPopout, kAssetPopoutLen, i18n::tr("Pop out"));
+    g_signal_connect(pPopOut, "clicked", G_CALLBACK(onPopOutClicked), this);
+    gtk_box_append(GTK_BOX(pRow), pPopOut);
     return pRow;
 }
 
@@ -403,12 +447,7 @@ GtkWidget *SessionsPage::buildLogPane() {
     g_signal_connect(pLineSelect, "pressed", G_CALLBACK(onLogClick), this);
     gtk_widget_add_controller(pView, GTK_EVENT_CONTROLLER(pLineSelect));
 
-    gtk_text_buffer_create_tag(pBuffer_, "time", "foreground", "#6b7687", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "warning", "foreground", "#e5c07b", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "error", "foreground", "#ff9b8f", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "ours", "foreground", "#9aa0aa", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "url", "foreground", "#e5c07b", nullptr);
-    gtk_text_buffer_create_tag(pBuffer_, "match", "background", "#e5c07b", "foreground", "#0e0f12", nullptr);
+    addLogTags(pBuffer_);
     GtkTextIter start;
     gtk_text_buffer_get_end_iter(pBuffer_, &start);
     gtk_text_buffer_create_mark(pBuffer_, "tail", &start, FALSE);
@@ -490,12 +529,25 @@ void SessionsPage::rebuildList(const SessionsView &view) {
             gtk_label_set_ellipsize(GTK_LABEL(pMeta), PANGO_ELLIPSIZE_END);
             renderedMetas_.push_back(GTK_LABEL(pMeta));
 
-            GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+            GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+            gtk_widget_set_hexpand(pText, TRUE);
+            gtk_box_append(GTK_BOX(pText), pHead);
+            gtk_box_append(GTK_BOX(pText), pMeta);
+
+            GtkWidget *pStop = iconButton(kAssetStop, kAssetStopLen, i18n::tr("Stop this session"));
+            gtk_widget_remove_css_class(pStop, "flat");
+            gtk_widget_add_css_class(pStop, "tbx-btn-danger");
+            gtk_widget_add_css_class(pStop, "tbx-icon-button");
+            gtk_widget_set_valign(pStop, GTK_ALIGN_CENTER);
+            g_object_set_data(G_OBJECT(pStop), "tuxblox-pid", GINT_TO_POINTER(entry.pid));
+            g_signal_connect(pStop, "clicked", G_CALLBACK(onRowStopClicked), this);
+
+            GtkWidget *pCard = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
             gtk_widget_add_css_class(pCard, "tbx-session-card");
             gtk_widget_set_margin_top(pCard, 3);
             gtk_widget_set_margin_bottom(pCard, 3);
-            gtk_box_append(GTK_BOX(pCard), pHead);
-            gtk_box_append(GTK_BOX(pCard), pMeta);
+            gtk_box_append(GTK_BOX(pCard), pText);
+            gtk_box_append(GTK_BOX(pCard), pStop);
             addRow(entry, pCard);
         }
     }
@@ -582,55 +634,13 @@ void SessionsPage::reconcileReader(const AppSnapshot &snap) {
 }
 
 void SessionsPage::appendEntry(const LogEntry &entry) {
-    // Left out of the buffer rather than made invisible, because a GtkTextView aborts the program when it turns a click inside an invisible paragraph back into a position.
     if (!filter_.shows(entry.category)) return;
     ++shownEntries_;
-
-    GtkTextIter end;
-    gtk_text_buffer_get_end_iter(pBuffer_, &end);
-    // Raw shows the line as written, stamp and all, so there is no separate column to put the time in.
-    if (tidy_.on && !entry.time.empty()) {
-        gtk_text_buffer_insert_with_tags_by_name(pBuffer_, &end, (entry.time + "  ").c_str(), -1, "time", nullptr);
-        gtk_text_buffer_get_end_iter(pBuffer_, &end);
-    }
-
-    const char *pTag = nullptr;
-    if (entry.level == LogLevel::Error) {
-        pTag = "error";
-    } else if (entry.level == LogLevel::Warning) {
-        pTag = "warning";
-    } else if (carriesUrl(entry.raw)) {
-        pTag = "url";
-    } else if (entry.source == LogSource::TuxBlox) {
-        pTag = "ours";
-    }
-
-    std::string body = tidy_.on ? entry.text : entry.raw;
-    // The lines that continue a message are indented under it, so a traceback reads as one thing.
-    const std::vector<std::string> &more = tidy_.on ? entry.continuation : entry.rawContinuation;
-    for (const std::string &line : more) body += "\n    " + line;
-    body += "\n";
-
-    if (pTag != nullptr) {
-        gtk_text_buffer_insert_with_tags_by_name(pBuffer_, &end, body.c_str(), -1, pTag, nullptr);
-    } else {
-        gtk_text_buffer_insert(pBuffer_, &end, body.c_str(), -1);
-    }
+    writeEntry(pBuffer_, entry, tidy_.on);
 }
 
 void SessionsPage::applyFilter() {
     showEntries();
-    refreshCount();
-}
-
-void SessionsPage::refreshCount() {
-    // Saying only what got through would read as a log that is missing lines, so when the filter hides any it says so.
-    const std::string count = shownEntries_ == entries_.size()
-                                  ? i18n::trn("{} entry", "{} entries", static_cast<long long>(entries_.size()))
-                                  : i18n::trf("{0} of {1} entries", {std::to_string(shownEntries_),
-                                                                    std::to_string(entries_.size())});
-    gtk_label_set_text(pSize_, (count + " \xC2\xB7 " +
-                                std::to_string(gtk_text_buffer_get_char_count(pBuffer_) / 1024) + " KB").c_str());
 }
 
 void SessionsPage::showEntries() {
@@ -692,7 +702,6 @@ void SessionsPage::refreshHeader(const AppSnapshot &snap) {
         gtk_label_set_text(pName_, session.target == LaunchTarget::Player ? "Roblox Player" : "Roblox Studio");
         gtk_label_set_text(pState_, session.running ? i18n::tr("Running") : i18n::tr("Ended"));
         gtk_widget_set_visible(GTK_WIDGET(pState_), !session.running);
-        gtk_widget_set_visible(pStop_, session.running);
 
         std::string meta;
         if (!session.endedReason.empty()) {
@@ -733,16 +742,15 @@ void SessionsPage::refreshHeader(const AppSnapshot &snap) {
     gtk_label_set_text(pStatCpu_, "--");
     gtk_label_set_text(pPeak_, "");
     gtk_widget_set_visible(GTK_WIDGET(pState_), FALSE);
-    gtk_widget_set_visible(pStop_, FALSE);
     chartSamples_.clear();
     gtk_widget_queue_draw(pChart_);
 }
 
 void SessionsPage::update(const AppSnapshot &snap) {
+    pumpPopOuts();
     const SessionsView all = sessionsView(snap.sessionList, std::time(nullptr));
     const SessionsView &shown = all;
 
-    // Only when the sessions themselves change. Their ages change every second, and rewriting one label is not a reason to throw every row away and take the selection with it.
     const std::vector<RenderedRow> shape = shapeOf(shown);
     const bool sameShape = shape.size() == renderedShape_.size() && shown.emptyMessage == renderedEmpty_ &&
                            std::equal(shape.begin(), shape.end(), renderedShape_.begin(),
@@ -790,7 +798,6 @@ void SessionsPage::update(const AppSnapshot &snap) {
     }
     if (!renderedQuery_.empty()) applyFind();
 
-    refreshCount();
 
     if (follow_.on && !readerScrolledAway_) scrollToTail();
 }
@@ -819,11 +826,6 @@ void SessionsPage::onFilterToggled(GtkCheckButton *pCheck, gpointer data) {
     pSelf->applyFilter();
 }
 
-void SessionsPage::onStopClicked(GtkButton *, gpointer data) {
-    auto *pSelf = static_cast<SessionsPage *>(data);
-    pSelf->app_.requestStopSession(pSelf->selectedPid_);
-}
-
 void SessionsPage::onRowStopClicked(GtkButton *pButton, gpointer data) {
     auto *pSelf = static_cast<SessionsPage *>(data);
     pSelf->app_.requestStopSession(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(pButton), "tuxblox-pid")));
@@ -839,19 +841,264 @@ void SessionsPage::onCopyClicked(GtkButton *, gpointer data) {
     g_free(pText);
 }
 
-void SessionsPage::onSaveClicked(GtkButton *, gpointer data) {
+void SessionsPage::onSaveClicked(GtkButton *pButton, gpointer data) {
     auto *pSelf = static_cast<SessionsPage *>(data);
+    GtkFileDialog *pDialog = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(pDialog, i18n::tr("Save to file"));
+    gtk_file_dialog_set_initial_name(
+        pDialog, ("TuxBlox-session-" + std::to_string(pSelf->selectedPid_) + ".log").c_str());
+    gtk_file_dialog_save(pDialog, GTK_WINDOW(gtk_widget_get_root(GTK_WIDGET(pButton))), nullptr, onSaveChosen,
+                         pSelf);
+    g_object_unref(pDialog);
+}
+
+void SessionsPage::onSaveChosen(GObject *pSource, GAsyncResult *pResult, gpointer data) {
+    auto *pSelf = static_cast<SessionsPage *>(data);
+    GError *pError = nullptr;
+    GFile *pFile = gtk_file_dialog_save_finish(GTK_FILE_DIALOG(pSource), pResult, &pError);
+    if (pFile == nullptr) {
+        const bool dismissed = pError != nullptr && g_error_matches(pError, GTK_DIALOG_ERROR,
+                                                                   GTK_DIALOG_ERROR_DISMISSED);
+        if (!dismissed) {
+            showNotice(GTK_WIDGET(pSelf->pLog_), i18n::tr("The log could not be saved"),
+                       pError != nullptr ? pError->message : "");
+        }
+        g_clear_error(&pError);
+        return;
+    }
+
+    char *pPath = g_file_get_path(pFile);
     GtkTextIter start;
     GtkTextIter end;
     gtk_text_buffer_get_bounds(pSelf->pBuffer_, &start, &end);
     char *pText = gtk_text_buffer_get_text(pSelf->pBuffer_, &start, &end, FALSE);
 
-    const std::string target = std::string(g_get_home_dir()) + "/TuxBlox-session-" +
-                               std::to_string(pSelf->selectedPid_) + ".log";
-    std::ofstream(target) << pText;
+    bool wrote = false;
+    if (pPath != nullptr) {
+        std::ofstream out(pPath);
+        out << pText;
+        wrote = out.good();
+    }
+    if (!wrote) {
+        showNotice(GTK_WIDGET(pSelf->pLog_), i18n::tr("The log could not be saved"),
+                   i18n::tr("Check that you can write to that folder and try again."));
+    }
+
     g_free(pText);
-    gtk_label_set_text(pSelf->pSources_, i18n::trf("Saved to {0}", {target}).c_str());
-    gtk_widget_set_visible(GTK_WIDGET(pSelf->pSources_), TRUE);
+    g_free(pPath);
+    g_object_unref(pFile);
+}
+
+void SessionsPage::onPopOutClicked(GtkButton *pButton, gpointer data) {
+    auto *pSelf = static_cast<SessionsPage *>(data);
+    const AppSnapshot snap = pSelf->app_.snapshot();
+    const Session *pSession = nullptr;
+    for (const Session &session : snap.sessionList) {
+        if (session.pid == pSelf->selectedPid_) pSession = &session;
+    }
+    if (pSession == nullptr) return;
+
+    for (const std::unique_ptr<PopOut> &open : pSelf->popOuts_) {
+        if (open->pid != pSession->pid) continue;
+        gtk_window_present(open->pWindow);
+        return;
+    }
+
+    auto popOut = std::make_unique<PopOut>();
+    popOut->pid = pSession->pid;
+    popOut->pBuffer = gtk_text_buffer_new(nullptr);
+    addLogTags(popOut->pBuffer);
+    GtkTextIter popOutEnd;
+    gtk_text_buffer_get_end_iter(popOut->pBuffer, &popOutEnd);
+    gtk_text_buffer_create_mark(popOut->pBuffer, "tail", &popOutEnd, FALSE);
+
+    GtkWidget *pView = gtk_text_view_new_with_buffer(popOut->pBuffer);
+    popOut->pView = GTK_TEXT_VIEW(pView);
+    gtk_widget_add_css_class(pView, "tbx-log-view");
+    gtk_text_view_set_editable(popOut->pView, FALSE);
+    gtk_text_view_set_cursor_visible(popOut->pView, FALSE);
+    gtk_text_view_set_wrap_mode(popOut->pView, GTK_WRAP_WORD_CHAR);
+    gtk_text_view_set_left_margin(popOut->pView, 14);
+    gtk_text_view_set_right_margin(popOut->pView, 14);
+    gtk_text_view_set_top_margin(popOut->pView, 12);
+    gtk_text_view_set_bottom_margin(popOut->pView, 12);
+
+    GtkWidget *pScroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(pScroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(pScroll), pView);
+    gtk_widget_set_vexpand(pScroll, TRUE);
+    gtk_widget_add_css_class(pScroll, "tbx-page");
+
+    GtkWidget *pFind = gtk_search_entry_new();
+    popOut->pFindEntry = pFind;
+    gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(pFind), i18n::tr("Find in log"));
+    gtk_widget_set_size_request(pFind, 220, -1);
+    g_signal_connect(pFind, "changed", G_CALLBACK(onPopOutFindChanged), popOut.get());
+
+    GtkWidget *pPrevious = iconButton(kAssetChevronUp, kAssetChevronUpLen, i18n::tr("Previous match"));
+    g_object_set_data(G_OBJECT(pPrevious), "tuxblox-step", GINT_TO_POINTER(-1));
+    g_signal_connect(pPrevious, "clicked", G_CALLBACK(onPopOutFindStep), popOut.get());
+
+    GtkWidget *pNext = iconButton(kAssetChevronDown, kAssetChevronDownLen, i18n::tr("Next match"));
+    g_object_set_data(G_OBJECT(pNext), "tuxblox-step", GINT_TO_POINTER(1));
+    g_signal_connect(pNext, "clicked", G_CALLBACK(onPopOutFindStep), popOut.get());
+
+    GtkWidget *pClose = iconButton(kAssetClose, kAssetCloseLen, i18n::tr("Close"));
+    g_signal_connect(pClose, "clicked", G_CALLBACK(onPopOutFindClose), popOut.get());
+
+    GtkWidget *pFindBar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 2);
+    popOut->pFindBar = pFindBar;
+    gtk_widget_add_css_class(pFindBar, "tbx-find-panel");
+    gtk_widget_set_halign(pFindBar, GTK_ALIGN_END);
+    gtk_widget_set_valign(pFindBar, GTK_ALIGN_START);
+    gtk_widget_set_margin_end(pFindBar, 16);
+    gtk_widget_set_margin_top(pFindBar, 12);
+    gtk_widget_set_visible(pFindBar, FALSE);
+    gtk_box_append(GTK_BOX(pFindBar), pFind);
+    gtk_box_append(GTK_BOX(pFindBar), pPrevious);
+    gtk_box_append(GTK_BOX(pFindBar), pNext);
+    gtk_box_append(GTK_BOX(pFindBar), pClose);
+
+    GtkWidget *pBody = gtk_overlay_new();
+    gtk_widget_add_css_class(pBody, "tbx-page");
+    gtk_overlay_set_child(GTK_OVERLAY(pBody), pScroll);
+    gtk_overlay_add_overlay(GTK_OVERLAY(pBody), pFindBar);
+
+    const std::string name = pSession->target == LaunchTarget::Player ? "Roblox Player" : "Roblox Studio";
+    const std::string version = sessionVersionString(snap, *pSession);
+    const std::string pid = std::to_string(pSession->pid);
+    const std::string title =
+        version.empty() ? i18n::trf("Session log for {0} (PID {1})", {name, pid})
+                        : i18n::trf("Session log for {0} {1} (PID {2})", {name, version, pid});
+
+    GtkWidget *pWindow = gtk_window_new();
+    popOut->pWindow = GTK_WINDOW(pWindow);
+    gtk_window_set_title(popOut->pWindow, title.c_str());
+    gtk_window_set_default_size(popOut->pWindow, 820, 560);
+    gtk_window_set_child(popOut->pWindow, pBody);
+    g_signal_connect(pWindow, "destroy", G_CALLBACK(onPopOutClosed), pSelf);
+
+    GtkEventController *pKeys = gtk_event_controller_key_new();
+    g_signal_connect(pKeys, "key-pressed", G_CALLBACK(onPopOutKeyPressed), popOut.get());
+    gtk_widget_add_controller(pWindow, pKeys);
+
+    popOut->pReader = std::make_unique<SessionLogReader>(pSession->capturedLogPath, pSession->robloxLogPath);
+    pSelf->popOuts_.push_back(std::move(popOut));
+    pSelf->pumpPopOuts();
+    gtk_window_present(GTK_WINDOW(pWindow));
+}
+
+void SessionsPage::onPopOutClosed(GtkWindow *pWindow, gpointer data) {
+    auto *pSelf = static_cast<SessionsPage *>(data);
+    for (auto it = pSelf->popOuts_.begin(); it != pSelf->popOuts_.end(); ++it) {
+        if ((*it)->pWindow != pWindow) continue;
+        if ((*it)->tailIdle != 0) g_source_remove((*it)->tailIdle);
+        pSelf->popOuts_.erase(it);
+        return;
+    }
+}
+
+void SessionsPage::findInPopOut(PopOut &out) {
+    GtkTextIter start;
+    GtkTextIter end;
+    gtk_text_buffer_get_bounds(out.pBuffer, &start, &end);
+    gtk_text_buffer_remove_tag_by_name(out.pBuffer, "match", &start, &end);
+    out.matches.clear();
+
+    const std::string query = gtk_editable_get_text(GTK_EDITABLE(out.pFindEntry));
+    if (query.empty()) return;
+
+    GtkTextIter from = start;
+    for (;;) {
+        GtkTextIter hitStart;
+        GtkTextIter hitEnd;
+        if (!gtk_text_iter_forward_search(
+                &from, query.c_str(),
+                static_cast<GtkTextSearchFlags>(GTK_TEXT_SEARCH_CASE_INSENSITIVE | GTK_TEXT_SEARCH_VISIBLE_ONLY),
+                &hitStart, &hitEnd, nullptr)) {
+            break;
+        }
+        gtk_text_buffer_apply_tag_by_name(out.pBuffer, "match", &hitStart, &hitEnd);
+        out.matches.push_back(gtk_text_iter_get_offset(&hitStart));
+        from = hitEnd;
+    }
+    if (out.currentMatch >= out.matches.size()) out.currentMatch = 0;
+    if (!out.matches.empty()) stepPopOutFind(out, 0);
+}
+
+void SessionsPage::stepPopOutFind(PopOut &out, int step) {
+    if (out.matches.empty()) return;
+    const int count = static_cast<int>(out.matches.size());
+    out.currentMatch = static_cast<size_t>(((static_cast<int>(out.currentMatch) + step) % count + count) % count);
+
+    GtkTextIter at;
+    gtk_text_buffer_get_iter_at_offset(out.pBuffer, &at, out.matches[out.currentMatch]);
+    GtkTextMark *pMark = gtk_text_buffer_create_mark(out.pBuffer, nullptr, &at, FALSE);
+    gtk_text_view_scroll_to_mark(out.pView, pMark, 0.1, TRUE, 0.0, 0.5);
+    gtk_text_buffer_delete_mark(out.pBuffer, pMark);
+}
+
+void SessionsPage::onPopOutFindChanged(GtkEditable *, gpointer data) {
+    auto *pOut = static_cast<PopOut *>(data);
+    pOut->currentMatch = 0;
+    findInPopOut(*pOut);
+}
+
+void SessionsPage::onPopOutFindStep(GtkButton *pButton, gpointer data) {
+    stepPopOutFind(*static_cast<PopOut *>(data),
+                   GPOINTER_TO_INT(g_object_get_data(G_OBJECT(pButton), "tuxblox-step")));
+}
+
+void SessionsPage::onPopOutFindClose(GtkButton *, gpointer data) {
+    auto *pOut = static_cast<PopOut *>(data);
+    gtk_editable_set_text(GTK_EDITABLE(pOut->pFindEntry), "");
+    findInPopOut(*pOut);
+    gtk_widget_set_visible(pOut->pFindBar, FALSE);
+}
+
+gboolean SessionsPage::onPopOutKeyPressed(GtkEventControllerKey *, guint keyval, guint, GdkModifierType state,
+                                          gpointer data) {
+    if ((state & GDK_CONTROL_MASK) == 0 || (keyval != GDK_KEY_f && keyval != GDK_KEY_F)) return FALSE;
+    auto *pOut = static_cast<PopOut *>(data);
+    const bool opening = gtk_widget_get_visible(pOut->pFindBar) == FALSE;
+    gtk_widget_set_visible(pOut->pFindBar, opening);
+    if (opening) {
+        gtk_widget_grab_focus(pOut->pFindEntry);
+    } else {
+        gtk_editable_set_text(GTK_EDITABLE(pOut->pFindEntry), "");
+        findInPopOut(*pOut);
+    }
+    return TRUE;
+}
+
+void SessionsPage::pumpPopOuts() {
+    for (const std::unique_ptr<PopOut> &open : popOuts_) {
+        if (open->pReader == nullptr) continue;
+        std::vector<LogEntry> fresh = open->pReader->pump();
+        if (open->pReader->startedOver()) gtk_text_buffer_set_text(open->pBuffer, "", 0);
+        if (fresh.empty()) continue;
+        for (const LogEntry &entry : fresh) writeEntry(open->pBuffer, entry, tidy_.on);
+        if (open->pFindBar != nullptr && gtk_widget_get_visible(open->pFindBar)) findInPopOut(*open);
+        scrollPopOutToTail(*open);
+    }
+}
+
+void SessionsPage::scrollPopOutToTail(PopOut &out) {
+    GtkTextIter end;
+    gtk_text_buffer_get_end_iter(out.pBuffer, &end);
+    GtkTextMark *pTail = gtk_text_buffer_get_mark(out.pBuffer, "tail");
+    if (pTail == nullptr) return;
+    gtk_text_buffer_move_mark(out.pBuffer, pTail, &end);
+    gtk_text_view_scroll_to_mark(out.pView, pTail, 0.0, TRUE, 0.0, 1.0);
+    if (out.tailIdle == 0) out.tailIdle = g_idle_add(finishPopOutTailScroll, &out);
+}
+
+gboolean SessionsPage::finishPopOutTailScroll(gpointer data) {
+    auto *pOut = static_cast<PopOut *>(data);
+    pOut->tailIdle = 0;
+    GtkTextMark *pTail = gtk_text_buffer_get_mark(pOut->pBuffer, "tail");
+    if (pTail != nullptr) gtk_text_view_scroll_to_mark(pOut->pView, pTail, 0.0, TRUE, 0.0, 1.0);
+    return G_SOURCE_REMOVE;
 }
 
 void SessionsPage::onFolderClicked(GtkButton *, gpointer data) {

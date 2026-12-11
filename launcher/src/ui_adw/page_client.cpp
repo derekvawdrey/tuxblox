@@ -33,6 +33,7 @@ namespace {
 GtkWidget *dropDown(const char *const *ppItems) {
     GtkWidget *pDrop = gtk_drop_down_new_from_strings(ppItems);
     gtk_widget_add_css_class(pDrop, "tbx-dropdown");
+    useBundledDropdownArrow(pDrop);
     gtk_widget_set_valign(pDrop, GTK_ALIGN_CENTER);
     gtk_widget_set_size_request(pDrop, 150, -1);
     return pDrop;
@@ -98,7 +99,7 @@ GtkWidget *ClientPage::buildCard(Card &card, const char *pTitle) {
     g_signal_connect(card.pReinstall, "clicked", G_CALLBACK(onReinstall), this);
 
     card.pUninstall = gtk_button_new_with_label(i18n::tr("Uninstall"));
-    gtk_widget_add_css_class(card.pUninstall, "tbx-btn-uninstall");
+    gtk_widget_add_css_class(card.pUninstall, "tbx-btn-uninstall-solid");
     gtk_widget_add_css_class(card.pUninstall, "tbx-btn-sm");
     g_object_set_data(G_OBJECT(card.pUninstall), "tuxblox-card", &card);
     g_signal_connect(card.pUninstall, "clicked", G_CALLBACK(onUninstall), this);
@@ -126,7 +127,7 @@ GtkWidget *ClientPage::buildCard(Card &card, const char *pTitle) {
     gtk_box_append(GTK_BOX(pInner), pCaption);
     gtk_box_append(GTK_BOX(pInner), pVersion);
     gtk_box_append(GTK_BOX(pInner), pActions);
-    gtk_widget_set_margin_top(pActions, 4);
+    gtk_widget_set_margin_top(pActions, 12);
 
     GtkWidget *pCard = tbxCard();
     gtk_box_append(GTK_BOX(pCard), pInner);
@@ -149,10 +150,6 @@ GtkWidget *ClientPage::settingRow(const std::string &title, const std::string &s
 }
 
 GtkWidget *ClientPage::buildChannel() {
-    GtkWidget *pPill = tbxLabel("", "tbx-pill");
-    pChannelPill_ = GTK_LABEL(pPill);
-    gtk_widget_set_valign(pPill, GTK_ALIGN_CENTER);
-
     const char *pChoices[] = {nullptr, nullptr, nullptr, nullptr};
     pChoices[0] = i18n::tr("Allow");
     pChoices[1] = i18n::tr("Ask");
@@ -161,9 +158,6 @@ GtkWidget *ClientPage::buildChannel() {
     g_signal_connect(pChannelChoice_, "notify::selected", G_CALLBACK(onChannelChanged), this);
 
     GtkWidget *pCard = tbxCard();
-    gtk_box_append(GTK_BOX(pCard),
-                   settingRow(i18n::tr("Current channel"), i18n::tr("Set by Roblox's own installer"), pPill));
-    gtk_box_append(GTK_BOX(pCard), tbxRowSeparator());
     gtk_box_append(GTK_BOX(pCard),
                    settingRow(i18n::tr("When Roblox changes your channel"),
                               i18n::tr("Ask shows a prompt each time. Allow or Block skips it."),
@@ -252,7 +246,6 @@ void ClientPage::update(const AppSnapshot &snap) {
             }
         }
     }
-    setLabelText(pChannelPill_, channel.empty() ? i18n::tr("unknown") : channel);
 
     unsigned selected = 0;
     for (unsigned i = 0; i < 3; ++i) {

@@ -132,7 +132,8 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
         gtk_box_append(GTK_BOX(pStrip), tbxLabel("\xC2\xB7", "tbx-footer"));
         gtk_box_append(GTK_BOX(pStrip), tbxLabel(identity.channel, "tbx-footer"));
     }
-    gtk_box_append(GTK_BOX(pStrip), tbxLabel("\xC2\xB7", "tbx-footer"));
+    pUpdateStateSep_ = tbxLabel("\xC2\xB7", "tbx-footer");
+    gtk_box_append(GTK_BOX(pStrip), pUpdateStateSep_);
     GtkWidget *pState = tbxLabel("", "tbx-footer");
     pUpdateState_ = GTK_LABEL(pState);
     gtk_box_append(GTK_BOX(pStrip), pState);
@@ -156,8 +157,14 @@ GtkWidget *HomePage::buildCard(Card &card, const char *pTitle) {
     GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_hexpand(pText, TRUE);
     gtk_widget_set_valign(pText, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(pText), tbxLabel(pTitle, "tbx-title"));
+    gtk_box_append(GTK_BOX(pText), tbxLabel(pTitle, "tbx-card-title"));
     gtk_box_append(GTK_BOX(pText), pState);
+
+    const bool player = card.target == LaunchTarget::Player;
+    GtkWidget *pTile = iconImage(player ? kAssetRobloxPlayer : kAssetRobloxStudio,
+                                 player ? kAssetRobloxPlayerLen : kAssetRobloxStudioLen, 30);
+    gtk_widget_set_halign(pTile, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(pTile, GTK_ALIGN_CENTER);
 
     GtkWidget *pButtonIcon = iconImage(kAssetDownload, kAssetDownloadLen, 14);
     GtkWidget *pButtonLabel = gtk_label_new(i18n::tr("Install & Launch"));
@@ -181,6 +188,7 @@ GtkWidget *HomePage::buildCard(Card &card, const char *pTitle) {
     gtk_widget_set_margin_end(pInner, 16);
     gtk_widget_set_margin_top(pInner, 12);
     gtk_widget_set_margin_bottom(pInner, 12);
+    gtk_box_append(GTK_BOX(pInner), pTile);
     gtk_box_append(GTK_BOX(pInner), pText);
     gtk_box_append(GTK_BOX(pInner), pButton);
 
@@ -203,10 +211,6 @@ GtkWidget *HomePage::buildPanel() {
 
     GtkWidget *pHead = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 9);
     gtk_widget_add_css_class(pHead, "tbx-panel-head");
-    gtk_widget_set_margin_start(pHead, 16);
-    gtk_widget_set_margin_end(pHead, 10);
-    gtk_widget_set_margin_top(pHead, 7);
-    gtk_widget_set_margin_bottom(pHead, 7);
     gtk_box_append(GTK_BOX(pHead), tbxDot(8, "tbx-dot-green"));
     gtk_box_append(GTK_BOX(pHead), pTitle);
     gtk_box_append(GTK_BOX(pHead), pOpen);
@@ -244,17 +248,10 @@ void HomePage::setPanel(const AppSnapshot &snap) {
             first = false;
 
             const bool player = session.target == LaunchTarget::Player;
-            GtkWidget *pTile = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-            gtk_widget_add_css_class(pTile, "tbx-icon-tile");
+            GtkWidget *pTile = iconImage(player ? kAssetRobloxPlayer : kAssetRobloxStudio,
+                                         player ? kAssetRobloxPlayerLen : kAssetRobloxStudioLen, 26);
             gtk_widget_set_valign(pTile, GTK_ALIGN_CENTER);
             gtk_widget_set_halign(pTile, GTK_ALIGN_START);
-            gtk_widget_set_size_request(pTile, 36, 36);
-            GtkWidget *pIcon = iconImage(player ? kAssetRobloxPlayer : kAssetRobloxStudio,
-                                         player ? kAssetRobloxPlayerLen : kAssetRobloxStudioLen, 18);
-            gtk_widget_set_halign(pIcon, GTK_ALIGN_CENTER);
-            gtk_widget_set_valign(pIcon, GTK_ALIGN_CENTER);
-            gtk_widget_set_hexpand(pIcon, TRUE);
-            gtk_box_append(GTK_BOX(pTile), pIcon);
 
             PanelRow row;
             GtkWidget *pPresence = tbxLabel("", "tbx-row-subtitle");
@@ -292,7 +289,7 @@ void HomePage::setPanel(const AppSnapshot &snap) {
             g_object_set_data(G_OBJECT(pStop), "tuxblox-pid", GINT_TO_POINTER(session.pid));
             g_signal_connect(pStop, "clicked", G_CALLBACK(onStopRowClicked), this);
 
-            GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+            GtkWidget *pRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
             gtk_widget_add_css_class(pRow, "tbx-row");
             gtk_widget_set_margin_start(pRow, 16);
             gtk_widget_set_margin_end(pRow, 14);
@@ -333,8 +330,9 @@ void HomePage::onLaunchClicked(GtkButton *pButton, gpointer data) {
         pSelf->app_.requestStopSessions(static_cast<LaunchTarget>(target));
         return;
     }
-    pSelf->beginLaunchCooldown();
+    pSelf->beginLaunchCooldown(card);
     pSelf->app_.requestLaunch(static_cast<LaunchTarget>(target));
+    pSelf->app_.setActiveTab(Tab::Sessions);
 }
 
 void HomePage::onShowClicked(GtkButton *pButton, gpointer data) {
@@ -351,9 +349,8 @@ void HomePage::onOpenSessionsClicked(GtkButton *, gpointer data) {
     static_cast<HomePage *>(data)->app_.setActiveTab(Tab::Sessions);
 }
 
-void HomePage::beginLaunchCooldown() {
-    gtk_widget_set_sensitive(GTK_WIDGET(player_.pButton), FALSE);
-    gtk_widget_set_sensitive(GTK_WIDGET(studio_.pButton), FALSE);
+void HomePage::beginLaunchCooldown(const Card &card) {
+    gtk_widget_set_sensitive(GTK_WIDGET(card.pButton), FALSE);
     g_timeout_add(2500, onLaunchCooldownOver, this);
 }
 
@@ -431,6 +428,7 @@ void HomePage::onRuntimeRetry(GtkButton *, gpointer data) {
 
 void HomePage::setUpdateState(const std::string &text, const std::string &styleClass) {
     setLabelText(pUpdateState_, text);
+    gtk_widget_set_visible(pUpdateStateSep_, !text.empty());
     if (styleClass == updateStateClass_) return;
     if (!updateStateClass_.empty()) gtk_widget_remove_css_class(GTK_WIDGET(pUpdateState_), updateStateClass_.c_str());
     gtk_widget_add_css_class(GTK_WIDGET(pUpdateState_), styleClass.c_str());

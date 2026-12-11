@@ -55,7 +55,6 @@ std::vector<EngineSetting> build() {
     api.key = "graphics-api";
     api.section = rendering;
     api.title = i18n::tr("Graphics API");
-    api.subtitle = i18n::tr("Automatic lets Roblox choose");
     api.options = {automatic(),
                    {"Vulkan", "vulkan", {{"FFlagDebugGraphicsPreferVulkan", "True"}}},
                    {"OpenGL", "opengl", {{"FFlagDebugGraphicsPreferOpenGL", "True"}}}};
@@ -65,7 +64,6 @@ std::vector<EngineSetting> build() {
     msaa.key = "anti-aliasing";
     msaa.section = rendering;
     msaa.title = i18n::tr("Anti-aliasing");
-    msaa.subtitle = i18n::tr("Higher than 4x can hide 3D viewports in menus");
     msaa.options = {automatic(), samples(i18n::tr("Off"), "0"), samples("2x", "2"), samples("4x", "4"),
                     samples("8x", "8")};
     list.push_back(msaa);
@@ -82,7 +80,6 @@ std::vector<EngineSetting> build() {
     quality.key = "quality-level";
     quality.section = rendering;
     quality.title = i18n::tr("Graphics quality level");
-    quality.subtitle = i18n::tr("Overrides Roblox's own graphics slider");
     quality.options = {automatic()};
     for (const char *pLevel : {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}) {
         quality.options.push_back(qualityLevel(pLevel));
@@ -99,7 +96,7 @@ std::vector<EngineSetting> build() {
          "DFFlagDisableDPIScale"},
         {"alt-enter", "Handle Alt+Enter in Roblox", "Lets Roblox switch to full screen itself",
          "FFlagHandleAltEnterFullscreenManually"},
-        {"grey-sky", "Grey sky", "Replaces the skybox with a flat grey", "FFlagDebugSkyGray"},
+        {"grey-sky", "Disable the skybox", nullptr, "FFlagDebugSkyGray"},
         {"pause-voxel", "Pause voxel lighting", "Stops lighting updates for better performance",
          "DFFlagDebugPauseVoxelizer"},
     };
@@ -108,7 +105,7 @@ std::vector<EngineSetting> build() {
         setting.key = entry.pKey;
         setting.section = rendering;
         setting.title = i18n::tr(entry.pTitle);
-        setting.subtitle = i18n::tr(entry.pSubtitle);
+        if (entry.pSubtitle != nullptr) setting.subtitle = i18n::tr(entry.pSubtitle);
         setting.control = EngineControl::Toggle;
         setting.options = {{i18n::tr("Off"), "", {}}, toggled(entry.pFlag)};
         list.push_back(setting);
@@ -142,7 +139,6 @@ std::vector<EngineSetting> build() {
     movement.key = "grass-movement";
     movement.section = geometry;
     movement.title = i18n::tr("Grass movement");
-    movement.subtitle = i18n::tr("Lower values calm swaying grass");
     movement.control = EngineControl::Slider;
     movement.sliderFlag = "FIntGrassMovementReducedMotionFactor";
     movement.min = 0;

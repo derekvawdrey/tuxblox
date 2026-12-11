@@ -138,6 +138,7 @@ AdwDialog *buildChannelDialog(const std::string &current, const std::string &ask
     adw_dialog_set_title(pDialog, i18n::tr("Change Roblox channel?"));
     adw_dialog_set_content_width(pDialog, 430);
     adw_dialog_set_child(pDialog, pHandle);
+    usePointerCursorOnControls(pHandle);
     if (pDefault != nullptr) {
         adw_dialog_set_default_widget(pDialog, pDefault);
         adw_dialog_set_focus(pDialog, pDefault);
@@ -209,6 +210,7 @@ AdwDialog *buildDialog(const std::string &heading, const std::string &body, std:
     adw_dialog_set_title(pDialog, heading.c_str());
     adw_dialog_set_content_width(pDialog, 520);
     adw_dialog_set_child(pDialog, pHandle);
+    usePointerCursorOnControls(pHandle);
     GtkWidget *pDefault = pMarked != nullptr ? pMarked : pLast;
     if (pDefault != nullptr) {
         adw_dialog_set_default_widget(pDialog, pDefault);
@@ -284,6 +286,7 @@ AdwDialog *buildChangelogsDialog(const std::string &title, const std::string &ve
     adw_dialog_set_content_width(pDialog, 440);
     adw_dialog_set_content_height(pDialog, 560);
     adw_dialog_set_child(pDialog, pOuter);
+    usePointerCursorOnControls(pOuter);
     adw_dialog_set_default_widget(pDialog, pGotIt);
     adw_dialog_set_focus(pDialog, pGotIt);
     return pDialog;

@@ -132,20 +132,17 @@ Settings loadSettings(const std::string& installDir) {
         settings.envVars = j.contains("env_vars") ? j.at("env_vars").get<std::string>()
                                                    : mergeLegacyEnvVars(j);
         settings.sendCrashReports = j.at("send_crash_reports").get<bool>();
-        // Read leniently (.value(), not .at()): unlike the three fields
-        // above, a settings.json written before this field existed must
-        // NOT wholesale-reset to defaults just because "channel" is
-        // missing -- it should just default to "stable" and keep whatever
-        // else was already there.
         std::string channel = migrateChannel(j.value("channel", std::string("stable")));
         settings.channel = isKnownChannel(channel) ? channel : "stable";
-        // Read leniently, same reasoning as "channel" above.
+        // read leniently, same reasoning as "channel" above.
         settings.autoUpdate = j.value("auto_update", false);
         settings.haptics = j.value("haptics", true);
         settings.webviewGpu = j.value("webview_gpu", true);
         settings.noRollback = j.value("norollback", false);
         settings.virtualDesktop = j.value("virtual_desktop", false);
         settings.debugLogging = j.value("debug_logging", false);
+        settings.vsync = j.value("vsync", true);
+        settings.parallelShaderCompile = j.value("parallel_shader_compile", true);
         settings.minimizeToBackground = j.value("minimize_to_background", false);
         settings.autoUpdateRoblox = j.value("auto_update_roblox", true);
         settings.gpu = j.value("gpu", std::string(""));
@@ -196,6 +193,8 @@ void saveSettings(const std::string& installDir, const Settings& settings) {
         j["norollback"] = settings.noRollback;
         j["virtual_desktop"] = settings.virtualDesktop;
         j["debug_logging"] = settings.debugLogging;
+        j["vsync"] = settings.vsync;
+        j["parallel_shader_compile"] = settings.parallelShaderCompile;
         j["minimize_to_background"] = settings.minimizeToBackground;
         j["auto_update_roblox"] = settings.autoUpdateRoblox;
         j["gpu"] = settings.gpu;

@@ -58,7 +58,6 @@ private:
 
     App &app_;
     GtkWidget *pRoot_ = nullptr;
-    GtkLabel *pChannelPill_ = nullptr;
     GtkWidget *pChannelChoice_ = nullptr;
     GtkLabel *pCacheSize_ = nullptr;
     GtkWidget *pClearCache_ = nullptr;

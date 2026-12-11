@@ -120,6 +120,12 @@ LogLevel levelOf(const std::string& line) {
     return LogLevel::Plain;
 }
 
+bool echoesTheEntry(const LogEntry& entry, const std::string& line) {
+    if (line.empty() || entry.time.empty() || !entry.continuation.empty()) return false;
+    return entry.text.size() > line.size() &&
+           entry.text.compare(entry.text.size() - line.size(), line.size(), line) == 0;
+}
+
 } // namespace
 
 bool opensAnEntry(const std::string& line) {
@@ -181,6 +187,7 @@ std::vector<LogEntry> groupLogEntries(const std::vector<std::string>& lines) {
     for (const std::string& raw : lines) {
         const std::string line = toDisplayableText(raw);
         if (!entries.empty() && !opensAnEntry(line)) {
+            if (echoesTheEntry(entries.back(), line)) continue;
             entries.back().continuation.push_back(line);
             entries.back().rawContinuation.push_back(line);
             continue;

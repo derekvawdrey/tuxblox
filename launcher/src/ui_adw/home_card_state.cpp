@@ -32,7 +32,7 @@ CardState cardState(LaunchTarget target, bool installed, int sessions, bool stop
     if (!installed) {
         state.launchLabel = i18n::tr("Install & Launch");
     } else {
-        state.launchLabel = target == LaunchTarget::Player ? i18n::tr("Launch Player") : i18n::tr("New instance");
+        state.launchLabel = i18n::tr("Launch");
     }
 
     if (launchPending && !state.launchStops) {

@@ -37,39 +37,41 @@
 @define-color tbx_text_dim #8b919c;
 @define-color tbx_text_on_green #a9b3ad;
 
+window { font-family: "Inter", sans-serif; font-size: 13px; }
 window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 
-.tbx-titlebar { background-color: @tbx_titlebar; min-height: 28px; padding: 0 4px; }
-.tbx-titlebar windowcontrols button { min-width: 22px; min-height: 22px; padding: 0; margin: 0 2px; }
-.tbx-titlebar-title { font-weight: 600; color: @tbx_text_bright; }
+.tbx-titlebar { background-color: @tbx_titlebar; min-height: 44px; padding: 0 10px; border-bottom: 1px solid @tbx_rail_divider; }
+.tbx-titlebar windowcontrols button { background: none; background-color: transparent; background-image: none; border: none; box-shadow: none; min-width: 20px; min-height: 20px; padding: 0; margin: 0 0 0 10px; }
+.tbx-titlebar windowcontrols button image { background-color: @tbx_control; background-image: none; border-radius: 99px; box-shadow: none; color: @tbx_text_bright; min-width: 20px; min-height: 20px; }
+.tbx-titlebar windowcontrols button:hover image { background-color: @tbx_segment; }
+.tbx-titlebar-title { font-size: 14px; font-weight: 600; color: @tbx_text_bright; }
+.tbx-brand { font-size: 14px; font-weight: 600; }
 .tbx-mark { background-color: @tbx_green_solid; border-radius: 6px; min-width: 20px; min-height: 20px; }
 .tbx-window-button { background-color: @tbx_control; border-radius: 99px; min-width: 28px; min-height: 28px; padding: 0; }
 
-.tbx-rail { background-color: @tbx_rail; min-width: 72px; }
-.tbx-rail list { background-color: transparent; padding: 10px 8px; }
-.tbx-rail row { padding: 0; min-height: 0; background-color: transparent; }
+.tbx-rail { background-color: @tbx_rail; min-width: 71px; border-right: 1px solid @tbx_rail_divider; }
+.tbx-rail list { background-color: transparent; padding: 10px 7px 10px 8px; }
+.tbx-rail row { padding: 0; min-height: 0; margin-bottom: 4px; background-color: transparent; }
 .tbx-rail-label { font-size: 10px; font-weight: 500; }
-.tbx-rail-item { border-radius: 10px; min-height: 52px; min-width: 56px; padding: 6px 0; }
-.tbx-rail row:selected .tbx-rail-item { background-color: @tbx_rail_selected; }
-.tbx-rail row:selected .tbx-rail-item label { color: @tbx_text; }
-.tbx-rail-item label { font-size: 9px; color: @tbx_text_muted; }
-.tbx-rail-item:checked label { color: @tbx_text; }
-.tbx-rail-info { border-radius: 10px; min-height: 40px; }
-.tbx-rail-divider { background-color: @tbx_rail_divider; min-height: 1px; }
+.tbx-rail-item { border-radius: 10px; min-height: 52px; min-width: 56px; padding: 0; color: @tbx_text_muted; }
+.tbx-rail-item-square { min-height: 56px; }
+.tbx-rail row:hover .tbx-rail-item { background-color: alpha(@tbx_rail_selected, 0.55); color: @tbx_text_bright; }
+.tbx-rail row:selected .tbx-rail-item { background-color: @tbx_rail_selected; color: @tbx_text; }
 .tbx-badge { background-color: @tbx_green_solid; color: @tbx_text; border-radius: 99px; font-size: 10px; font-weight: 600; padding: 0 5px; }
 
 .tbx-caption { font-size: 11px; font-weight: 600; letter-spacing: 0.66px; color: @tbx_text_dim; text-transform: uppercase; }
-.tbx-section-heading { font-size: 11px; font-weight: 600; letter-spacing: 0.72px; color: @tbx_text_dim; text-transform: uppercase; }
+.tbx-section-heading { font-size: 12px; font-weight: 600; letter-spacing: 0.72px; color: @tbx_text_dim; text-transform: uppercase; }
 
 .tbx-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 12px; }
-.tbx-panel-head { background-color: @tbx_session_wash; border-radius: 11px 11px 0 0; }
+.tbx-panel-head { background-color: @tbx_session_wash; border-radius: 11px 11px 0 0; padding: 7px 10px 7px 16px; }
 .tbx-title { font-weight: 600; }
+.tbx-card-title { font-size: 15px; font-weight: 600; }
 .tbx-value { font-weight: 700; }
 .tbx-footer { font-size: 12px; color: @tbx_text_muted; }
 .tbx-row { min-height: 32px; }
 .tbx-row-sep { background-color: @tbx_row_sep; min-height: 1px; }
-.tbx-row-title { font-weight: 500; }
-.tbx-row-subtitle { font-size: 12px; color: @tbx_text_muted; }
+.tbx-row-title { font-size: 14px; font-weight: 500; }
+.tbx-row-subtitle { font-size: 13px; color: @tbx_text_muted; }
 
 .tbx-session-list, .tbx-session-list > row { background: none; background-color: transparent; }
 .tbx-session-list > row { padding: 0; }
@@ -83,7 +85,9 @@ window.background, .tbx-page { background-color: @tbx_page; color: @tbx_text; }
 .tbx-text { color: @tbx_text; }
 .tbx-text-muted { color: @tbx_text_muted; }
 .tbx-setting-row { min-height: 35px; padding: 10px 18px; }
-entry.search, .tbx-page entry.search { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 10px; min-height: 40px; box-shadow: none; }
+entry.search, .tbx-page entry.search { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; min-height: 32px; padding: 0px 10px; font-size: 13px; box-shadow: none; outline: none; }
+.tbx-page entry.search:focus-within { border-color: @tbx_btn_border; }
+.tbx-page entry.search image { color: @tbx_text_muted; }
 .tbx-slider-value { font-size: 13px; font-weight: 600; color: @tbx_text; }
 .tbx-slider trough { background-color: @tbx_control; min-height: 4px; }
 .tbx-slider highlight { background-color: @tbx_green; }
@@ -118,17 +122,31 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-btn-outline { background-color: transparent; border: 1px solid @tbx_btn_border; color: @tbx_text; font-weight: 500; }
 .tbx-btn-danger { background-color: transparent; border: 1px solid @tbx_red_border; color: @tbx_red; font-weight: 500; }
 .tbx-btn-light { background-color: @tbx_text; border: 1px solid @tbx_text; color: @tbx_page; font-weight: 600; }
-.tbx-btn-lg { border-radius: 9px; min-height: 36px; padding: 0 14px; }
-.tbx-btn-sm { font-size: 12px; min-height: 32px; }
+.tbx-btn-outline:hover { background-color: @tbx_control; }
+.tbx-btn-danger:hover { background-color: alpha(@tbx_uninstall, 0.25); }
+.tbx-btn-primary:hover, .tbx-btn-uninstall-solid:hover { background-image: image(alpha(white, 0.10)); }
+.tbx-btn-light:hover { background-color: @tbx_text_bright; }
+.tbx-btn-lg { border-radius: 9px; min-height: 36px; padding: 0 14px; font-size: 14px; }
+.tbx-btn-sm { font-size: 13px; min-height: 28px; }
 .tbx-icon-button { min-width: 32px; min-height: 32px; padding: 0; }
 
-.tbx-dropdown { background-color: @tbx_page; border-radius: 8px; min-height: 32px; }
-.tbx-segment-trough { background-color: @tbx_card; border-radius: 9px; min-height: 28px; padding: 2px; }
-.tbx-segment { border-radius: 7px; font-size: 12px; font-weight: 500; color: @tbx_text_muted; }
+.tbx-dropdown { background-color: @tbx_page; border: 1px solid @tbx_btn_border; border-radius: 8px; min-height: 32px; }
+.tbx-dropdown button label { font-size: 13px; font-weight: 500; color: @tbx_text; }
+.tbx-dropdown popover > contents { background-color: @tbx_card; border: 1px solid @tbx_btn_border; border-radius: 10px; padding: 4px; box-shadow: none; }
+.tbx-dropdown popover listview > row { border-radius: 6px; min-height: 30px; padding: 0 8px; font-size: 13px; color: @tbx_text; }
+.tbx-dropdown popover listview > row:hover { background-color: @tbx_control; }
+.tbx-dropdown popover listview > row:selected { background-color: @tbx_segment; font-weight: 600; }
+.tbx-dropdown popover listview > row image { color: @tbx_green; }
+
+.tbx-segment-trough { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; min-height: 26px; padding: 3px; }
+.tbx-segment { background: none; background-color: transparent; background-image: none; border: none; box-shadow: none; outline: none; border-radius: 7px; font-size: 13px; font-weight: 500; color: @tbx_text_muted; min-height: 26px; padding: 0 14px; }
+.tbx-segment:hover { background-color: @tbx_nested_row; color: @tbx_text; }
 .tbx-segment:checked { background-color: @tbx_segment; font-weight: 600; color: @tbx_text; }
 
-.tbx-unsaved-bar { background-color: @tbx_unsaved_bar; border-top: 1px solid @tbx_unsaved_bar_border; min-height: 34px; }
+.tbx-unsaved-bar { background-color: @tbx_unsaved_bar; border-top: 1px solid @tbx_unsaved_bar_border; min-height: 42px; padding: 0 24px; }
 .tbx-unsaved-bar label { color: @tbx_unsaved_text; }
+
+.tbx-find-panel { background-color: @tbx_card; border: 1px solid @tbx_btn_border; border-radius: 10px; padding: 6px; }
 
 .tbx-log { background-color: @tbx_log_surface; border: 1px solid @tbx_card_border; border-radius: 10px; font-family: "JetBrains Mono", monospace; font-size: 11px; }
 .tbx-log-own { color: @tbx_text_muted; }
@@ -143,13 +161,13 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-dialog-icon { background-color: @tbx_dialog_icon; border-radius: 99px; min-width: 40px; min-height: 40px; }
 
 .tbx-link { background: none; border: none; box-shadow: none; padding: 0 2px; }
-.tbx-link, .tbx-link label { color: @tbx_text_bright; text-decoration: underline; }
+.tbx-link, .tbx-link label { color: @tbx_blue; text-decoration: underline; }
 .tbx-running { color: @tbx_green_running; }
 .tbx-amber-text { color: @tbx_amber; }
 .tbx-crashed { color: @tbx_red; }
 .tbx-about-name { font-size: 20px; font-weight: 600; }
-.tbx-link-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; box-shadow: none; min-height: 36px; padding: 0 12px; }
-.tbx-link-card label { font-size: 13px; color: @tbx_text; }
+.tbx-link-card { background-color: @tbx_card; border: 1px solid @tbx_card_border; border-radius: 9px; box-shadow: none; min-height: 38px; padding: 0 12px; }
+.tbx-link-card label { font-size: 13px; font-weight: 500; color: @tbx_text; }
 .tbx-product-tile { background-color: @tbx_green_solid; border-radius: 14px; min-width: 56px; min-height: 56px; }
 .tbx-entry { background-color: @tbx_page; border: 1px solid @tbx_card_border; border-radius: 8px; box-shadow: none; min-height: 32px; font-family: "JetBrains Mono", monospace; font-size: 12px; }
 .tbx-chevron { background: none; border: none; box-shadow: none; min-width: 24px; min-height: 24px; padding: 0; color: @tbx_text_muted; }
@@ -157,7 +175,8 @@ switch:checked { background-color: @tbx_green_solid; }
 .tbx-danger-card .tbx-row-sep { background-color: @tbx_danger_sep; }
 .tbx-danger-card .tbx-row-subtitle { color: @tbx_danger_text; }
 .tbx-btn-uninstall-solid { background-color: @tbx_uninstall; border: 1px solid @tbx_uninstall; border-radius: 8px; box-shadow: none; color: @tbx_text; font-weight: 600; min-height: 32px; padding: 0 12px; }
-.tbx-dropdown > button { min-height: 32px; padding: 0 10px; }
+.tbx-dropdown button { min-height: 32px; padding: 0 8px; background: none; background-color: transparent; background-image: none; border: none; box-shadow: none; }
+.tbx-dropdown arrow, .tbx-dropdown button > image { -gtk-icon-size: 14px; color: @tbx_text_muted; }
 .tbx-setting-row .tbx-row-title { font-size: 13px; }
 .tbx-caption-danger { color: @tbx_red; }
 

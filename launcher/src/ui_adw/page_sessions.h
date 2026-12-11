@@ -64,15 +64,11 @@ private:
     void rebuildList(const SessionsView &view);
     void updateMetaInPlace(const SessionsView &view);
     void selectSession(int pid);
-    // The row and the log have to agree about which session is being looked at, and the list is built before the first one is picked.
     void highlightSelectedRow();
-    // Keeps the reader pointed at what the session actually has now: Roblox writes its log a moment after its process exists, and when a session ends TuxBlox folds that log into its own, so the files a reader was built with go stale underneath it.
     void reconcileReader(const AppSnapshot &snap);
     void showEntries();
     void appendEntry(const LogEntry &entry);
-    // Hides and shows whole kinds by tag, which costs nothing however long the log is.
     void applyFilter();
-    void refreshCount();
     void applyFind();
     void scrollToTail();
     void refreshHeader(const AppSnapshot &snap);
@@ -80,10 +76,11 @@ private:
     static void onRowActivated(GtkListBox *pList, GtkListBoxRow *pRow, gpointer data);
     static void onToggle(GtkButton *pButton, gpointer data);
     static void onFilterToggled(GtkCheckButton *pCheck, gpointer data);
-    static void onStopClicked(GtkButton *pButton, gpointer data);
     static void onRowStopClicked(GtkButton *pButton, gpointer data);
     static void onCopyClicked(GtkButton *pButton, gpointer data);
     static void onSaveClicked(GtkButton *pButton, gpointer data);
+    static void onSaveChosen(GObject *pSource, GAsyncResult *pResult, gpointer data);
+    static void onPopOutClicked(GtkButton *pButton, gpointer data);
     static void onFolderClicked(GtkButton *pButton, gpointer data);
     static void onFindChanged(GtkEditable *pEditable, gpointer data);
     static void onFindStep(GtkButton *pButton, gpointer data);
@@ -113,9 +110,32 @@ private:
     GtkLabel *pState_ = nullptr;
     GtkLabel *pMeta_ = nullptr;
     GtkLabel *pSources_ = nullptr;
-    GtkLabel *pSize_ = nullptr;
     GtkWidget *pJumpToEnd_ = nullptr;
-    GtkWidget *pStop_ = nullptr;
+
+    struct PopOut {
+        int pid = 0;
+        GtkWindow *pWindow = nullptr;
+        GtkTextBuffer *pBuffer = nullptr;
+        GtkTextView *pView = nullptr;
+        GtkWidget *pFindBar = nullptr;
+        GtkWidget *pFindEntry = nullptr;
+        std::vector<int> matches;
+        size_t currentMatch = 0;
+        guint tailIdle = 0;
+        std::unique_ptr<SessionLogReader> pReader;
+    };
+    std::vector<std::unique_ptr<PopOut>> popOuts_;
+    void pumpPopOuts();
+    static void onPopOutClosed(GtkWindow *pWindow, gpointer data);
+    static void findInPopOut(PopOut &out);
+    static void scrollPopOutToTail(PopOut &out);
+    static gboolean finishPopOutTailScroll(gpointer data);
+    static void stepPopOutFind(PopOut &out, int step);
+    static void onPopOutFindChanged(GtkEditable *pEditable, gpointer data);
+    static void onPopOutFindStep(GtkButton *pButton, gpointer data);
+    static void onPopOutFindClose(GtkButton *pButton, gpointer data);
+    static gboolean onPopOutKeyPressed(GtkEventControllerKey *pController, guint keyval, guint keycode,
+                                       GdkModifierType state, gpointer data);
 
     GtkTextView *pLog_ = nullptr;
     GtkTextBuffer *pBuffer_ = nullptr;

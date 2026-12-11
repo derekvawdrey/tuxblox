@@ -17,6 +17,7 @@
 #include "launcher_window.h"
 #include "adw_look.h"
 #include "asset_download.h"
+#include "asset_engine.h"
 #include "asset_fastflags.h"
 #include "asset_home.h"
 #include "asset_info.h"
@@ -115,11 +116,17 @@ void onRowActivated(GtkListBox *, GtkListBoxRow *pRow, gpointer data) {
 
 void addPage(WindowUi &ui, Tab tab, const char *pTitle, const unsigned char *pIcon, size_t iconLength, bool footer,
              std::unique_ptr<Page> page) {
-    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    GtkWidget *pBox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_widget_add_css_class(pBox, "tbx-rail-item");
-    gtk_widget_set_halign(pBox, GTK_ALIGN_CENTER);
+    if (footer) gtk_widget_add_css_class(pBox, "tbx-rail-item-square");
+    gtk_widget_set_halign(pBox, GTK_ALIGN_FILL);
 
-    GtkWidget *pIconImage = iconImage(pIcon, iconLength, 18);
+    GtkWidget *pContent = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_valign(pContent, GTK_ALIGN_CENTER);
+    gtk_widget_set_vexpand(pContent, TRUE);
+    gtk_box_append(GTK_BOX(pBox), pContent);
+
+    GtkWidget *pIconImage = iconImage(pIcon, iconLength, footer ? 22 : 18);
     gtk_widget_set_halign(pIconImage, GTK_ALIGN_CENTER);
 
     GtkWidget *pIconArea = gtk_overlay_new();
@@ -131,15 +138,16 @@ void addPage(WindowUi &ui, Tab tab, const char *pTitle, const unsigned char *pIc
         gtk_widget_set_valign(pCount, GTK_ALIGN_START);
         gtk_widget_set_visible(pCount, FALSE);
         gtk_overlay_add_overlay(GTK_OVERLAY(pIconArea), pCount);
+        gtk_widget_set_size_request(pIconArea, 38, -1);
         ui.pSessionCount = GTK_LABEL(pCount);
     }
-    gtk_box_append(GTK_BOX(pBox), pIconArea);
+    gtk_box_append(GTK_BOX(pContent), pIconArea);
 
     if (!footer) {
         GtkWidget *pLabel = gtk_label_new(pTitle);
         gtk_widget_add_css_class(pLabel, "tbx-rail-label");
         gtk_label_set_justify(GTK_LABEL(pLabel), GTK_JUSTIFY_CENTER);
-        gtk_box_append(GTK_BOX(pBox), pLabel);
+        gtk_box_append(GTK_BOX(pContent), pLabel);
     }
 
     GtkWidget *pRow = gtk_list_box_row_new();
@@ -157,6 +165,7 @@ gboolean onTick(gpointer data) {
     const AppSnapshot snap = app.snapshot();
 
     showTab(*pUi, snap.activeTab);
+    usePointerCursorOnControls(GTK_WIDGET(pUi->pWindow));
     if (pUi->pUpdateButton != nullptr) {
         gtk_widget_set_visible(pUi->pUpdateButton, snap.updateAvailableVersion.has_value());
     }
@@ -257,13 +266,12 @@ GtkWidget *buildRail(WindowUi &ui) {
 GtkWidget *buildChrome(WindowUi &ui) {
     GtkWidget *pName = gtk_label_new("TuxBlox");
     ui.pBrandName = GTK_LABEL(pName);
-    gtk_widget_add_css_class(pName, "heading");
-    GdkPaintable *pLogo = logoPaintable(kAssetTuxbloxIcon, kAssetTuxbloxIconLen, 20);
+    gtk_widget_add_css_class(pName, "tbx-brand");
+    GdkPaintable *pLogo = logoPaintable(kAssetTuxbloxIcon, kAssetTuxbloxIconLen, 22);
     GtkWidget *pLogoImage = gtk_image_new_from_paintable(pLogo);
     g_object_unref(pLogo);
-    gtk_image_set_pixel_size(GTK_IMAGE(pLogoImage), 20);
-    GtkWidget *pBrand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_widget_set_margin_start(pBrand, 5);
+    gtk_image_set_pixel_size(GTK_IMAGE(pLogoImage), 22);
+    GtkWidget *pBrand = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_box_append(GTK_BOX(pBrand), pLogoImage);
     gtk_box_append(GTK_BOX(pBrand), pName);
 
@@ -376,8 +384,8 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     addPage(*pUi, Tab::Start, i18n::tr("Home"), kAssetHome, kAssetHomeLen, false, std::make_unique<HomePage>(app, pUi->installDir));
     addPage(*pUi, Tab::Sessions, i18n::tr("Sessions"), kAssetSessions, kAssetSessionsLen, false, std::make_unique<SessionsPage>(app));
     addPage(*pUi, Tab::Client, i18n::tr("Client"), kAssetDownload, kAssetDownloadLen, false, std::make_unique<ClientPage>(app));
-    addPage(*pUi, Tab::Engine, i18n::tr("Engine"), kAssetFastflags, kAssetFastflagsLen, false, std::make_unique<EnginePage>(app));
-    addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, false, std::make_unique<SettingsPage>(app));
+    addPage(*pUi, Tab::Engine, i18n::tr("Engine"), kAssetEngine, kAssetEngineLen, false, std::make_unique<EnginePage>(app));
+    addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, true, std::make_unique<SettingsPage>(app));
     addPage(*pUi, Tab::About, i18n::tr("About"), kAssetInfo, kAssetInfoLen, true, std::make_unique<AboutPage>(pUi->installDir));
 
     GtkWidget *pOverlay = gtk_overlay_new();

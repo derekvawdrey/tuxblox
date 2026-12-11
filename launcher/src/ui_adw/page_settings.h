@@ -39,7 +39,6 @@ private:
         SettingsPage *pOwner = nullptr;
         bool Settings::*pField = nullptr;
         GtkWidget *pSwitch = nullptr;
-        GtkWidget *pDot = nullptr;
     };
 
     struct Card {
@@ -51,8 +50,7 @@ private:
     GtkWidget *buildUnsavedBar();
     GtkWidget *section(const char *pCaption, GtkWidget *pTrailing, Card &card, const char *pCaptionClass = nullptr);
     void addRow(Card &card, GtkWidget *pRow);
-    GtkWidget *settingRow(const std::string &title, const std::string &subtitle, GtkWidget *pControl,
-                          GtkWidget **ppDot);
+    GtkWidget *settingRow(const std::string &title, const std::string &subtitle, GtkWidget *pControl);
     GtkWidget *toggleRow(Card &card, const char *pTitle, const char *pSubtitle, bool Settings::*pField);
     GtkWidget *dropdown(const std::vector<std::string> &labels, GCallback onChanged);
     GtkWidget *actionRow(Card &card, const char *pTitle, const char *pSubtitle, const char *pButton,
@@ -62,7 +60,6 @@ private:
     void buildEnvironment();
     void buildController();
     void buildPrivacy();
-    void buildTroubleshooting();
     void buildAdvanced();
     void buildDangerZone();
 
@@ -93,15 +90,10 @@ private:
     std::vector<std::string> languageTags_;
 
     GtkWidget *pTheme_ = nullptr;
-    GtkWidget *pThemeDot_ = nullptr;
     GtkWidget *pLanguage_ = nullptr;
-    GtkWidget *pLanguageDot_ = nullptr;
     GtkWidget *pChannel_ = nullptr;
-    GtkWidget *pChannelDot_ = nullptr;
     GtkWidget *pGpu_ = nullptr;
-    GtkWidget *pGpuDot_ = nullptr;
     GtkWidget *pEnvironment_ = nullptr;
-    GtkWidget *pEnvironmentDot_ = nullptr;
     GtkWidget *pDiscordNested_ = nullptr;
     GtkWidget *pDiscordChevron_ = nullptr;
 

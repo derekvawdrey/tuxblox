@@ -78,7 +78,6 @@ SettingsPage::SettingsPage(App &app) : app_(app) {
     buildEnvironment();
     buildController();
     buildPrivacy();
-    buildTroubleshooting();
     buildAdvanced();
     buildDangerZone();
 
@@ -121,15 +120,9 @@ void SettingsPage::addRow(Card &card, GtkWidget *pRow) {
 }
 
 GtkWidget *SettingsPage::settingRow(const std::string &title, const std::string &subtitle,
-                                    GtkWidget *pControl, GtkWidget **ppDot) {
-    GtkWidget *pDot = tbxDot(6, "tbx-dot-amber");
-    gtk_widget_set_valign(pDot, GTK_ALIGN_CENTER);
-    gtk_widget_set_visible(pDot, FALSE);
-    if (ppDot != nullptr) *ppDot = pDot;
-
+                                    GtkWidget *pControl) {
     GtkWidget *pTitleRow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_append(GTK_BOX(pTitleRow), tbxLabel(title, "tbx-row-title"));
-    gtk_box_append(GTK_BOX(pTitleRow), pDot);
 
     GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
     gtk_widget_set_hexpand(pText, TRUE);
@@ -149,9 +142,8 @@ GtkWidget *SettingsPage::settingRow(const std::string &title, const std::string 
 GtkWidget *SettingsPage::toggleRow(Card &card, const char *pTitle, const char *pSubtitle,
                                    bool Settings::*pField) {
     GtkWidget *pSwitch = gtk_switch_new();
-    GtkWidget *pDot = nullptr;
-    GtkWidget *pRow = settingRow(pTitle, pSubtitle, pSwitch, &pDot);
-    toggles_.push_back(std::make_unique<Toggle>(Toggle{this, pField, pSwitch, pDot}));
+    GtkWidget *pRow = settingRow(pTitle, pSubtitle, pSwitch);
+    toggles_.push_back(std::make_unique<Toggle>(Toggle{this, pField, pSwitch}));
     g_signal_connect(pSwitch, "notify::active", G_CALLBACK(onToggled), toggles_.back().get());
     addRow(card, pRow);
     return pRow;
@@ -162,7 +154,8 @@ GtkWidget *SettingsPage::dropdown(const std::vector<std::string> &labels, GCallb
     for (const std::string &label : labels) gtk_string_list_append(pModel, label.c_str());
     GtkWidget *pDrop = gtk_drop_down_new(G_LIST_MODEL(pModel), nullptr);
     gtk_widget_add_css_class(pDrop, "tbx-dropdown");
-    gtk_widget_set_size_request(pDrop, 196, -1);
+    useBundledDropdownArrow(pDrop);
+    gtk_widget_set_size_request(pDrop, 200, -1);
     g_signal_connect(pDrop, "notify::selected", onChanged, this);
     return pDrop;
 }
@@ -175,7 +168,7 @@ GtkWidget *SettingsPage::actionRow(Card &card, const char *pTitle, const char *p
     gtk_widget_add_css_class(pWidget, "tbx-btn-sm");
     g_signal_connect(pWidget, "clicked", onClicked, this);
     if (ppButton != nullptr) *ppButton = GTK_BUTTON(pWidget);
-    GtkWidget *pRow = settingRow(pTitle, pSubtitle, pWidget, nullptr);
+    GtkWidget *pRow = settingRow(pTitle, pSubtitle, pWidget);
     addRow(card, pRow);
     return pRow;
 }
@@ -187,12 +180,12 @@ void SettingsPage::buildLauncher() {
     std::vector<std::string> themes;
     for (size_t i = 0; i < themeCount(); ++i) themes.push_back(i18n::tr(ThemeLabels[i]));
     pTheme_ = dropdown(themes, G_CALLBACK(onChoiceChanged));
-    addRow(card, settingRow(i18n::tr("Launcher theme"), "", pTheme_, &pThemeDot_));
+    addRow(card, settingRow(i18n::tr("Launcher theme"), "", pTheme_));
 
     std::vector<std::string> languages{i18n::tr("System language")};
     for (const i18n::LanguageInfo &language : i18n::languages()) languages.push_back(language.nativeName);
     pLanguage_ = dropdown(languages, G_CALLBACK(onChoiceChanged));
-    addRow(card, settingRow(i18n::tr("Language"), "", pLanguage_, &pLanguageDot_));
+    addRow(card, settingRow(i18n::tr("Language"), "", pLanguage_));
 
     toggleRow(card, i18n::tr("Minimize to background"),
               i18n::tr("Automatically close this window whenever Roblox starts"),
@@ -205,7 +198,8 @@ void SettingsPage::buildLauncher() {
         std::vector<std::string> channels;
         for (const char *pLabel : ChannelLabels) channels.push_back(i18n::tr(pLabel));
         pChannel_ = dropdown(channels, G_CALLBACK(onChoiceChanged));
-        addRow(card, settingRow(i18n::tr("Update channel"), "", pChannel_, &pChannelDot_));
+        gtk_widget_set_size_request(pChannel_, 160, -1);
+        addRow(card, settingRow(i18n::tr("Update channel"), "", pChannel_));
     }
 
     toggleRow(card, i18n::tr("Automatic Roblox updates"),
@@ -222,8 +216,14 @@ void SettingsPage::buildEnvironment() {
     }
     pGpu_ = dropdown(cards, G_CALLBACK(onChoiceChanged));
     gtk_widget_set_size_request(pGpu_, 252, -1);
-    addRow(card, settingRow(i18n::tr("Preferred graphics card"), "", pGpu_, &pGpuDot_));
+    addRow(card, settingRow(i18n::tr("Preferred graphics card"), "", pGpu_));
 
+    toggleRow(card, i18n::tr("Enable VSync"),
+              i18n::tr("Synchronize Roblox's frame rate limit with your monitor's refresh rate, this overrides Roblox's own frame rate setting"),
+              &Settings::vsync);
+    toggleRow(card, i18n::tr("Parallel shader compilation"),
+              i18n::tr("Compile Roblox's shaders using all the available cores on this system's processor"),
+              &Settings::parallelShaderCompile);
     toggleRow(card, i18n::tr("GPU acceleration for web pages"),
               i18n::tr("Speed up the rendering of web panels using your graphics card"),
               &Settings::webviewGpu);
@@ -235,7 +235,7 @@ void SettingsPage::buildEnvironment() {
     gtk_widget_add_css_class(pEnvironment_, "tbx-entry");
     gtk_widget_set_size_request(pEnvironment_, 252, -1);
     g_signal_connect(pEnvironment_, "changed", G_CALLBACK(onEnvironmentChanged), this);
-    addRow(card, settingRow(i18n::tr("Environment variables"), "", pEnvironment_, &pEnvironmentDot_));
+    addRow(card, settingRow(i18n::tr("Environment variables"), "", pEnvironment_));
 }
 
 void SettingsPage::buildController() {
@@ -268,11 +268,9 @@ void SettingsPage::buildPrivacy() {
     gtk_box_append(GTK_BOX(pRight), pDiscordSwitch);
     gtk_box_append(GTK_BOX(pRight), pDiscordChevron_);
 
-    GtkWidget *pDot = nullptr;
     GtkWidget *pRow = settingRow(i18n::tr("Enable Discord Rich Presence"),
-                                 i18n::tr("Show what you're playing or editing on your Discord profile"),
-                                 pRight, &pDot);
-    toggles_.push_back(std::make_unique<Toggle>(Toggle{this, &Settings::discordRpc, pDiscordSwitch, pDot}));
+                                 i18n::tr("Show what you're playing or editing on your Discord profile"), pRight);
+    toggles_.push_back(std::make_unique<Toggle>(Toggle{this, &Settings::discordRpc, pDiscordSwitch}));
     g_signal_connect(pDiscordSwitch, "notify::active", G_CALLBACK(onToggled), toggles_.back().get());
     addRow(card, pRow);
 
@@ -297,22 +295,16 @@ void SettingsPage::buildPrivacy() {
               &Settings::serverRegionNotify);
 }
 
-void SettingsPage::buildTroubleshooting() {
-    Card card;
-    section(i18n::tr("Troubleshooting"), nullptr, card);
-    toggleRow(card, i18n::tr("Debug Mode"),
-              i18n::tr("Records much more information in session logs. Turn this on if you're reporting a bug."),
-              &Settings::debugLogging);
-}
-
 void SettingsPage::buildAdvanced() {
     Card card;
     section(i18n::tr("Advanced"), nullptr, card);
+    toggleRow(card, i18n::tr("Debug Mode"),
+              i18n::tr("Records much more information in session logs. Turn this on if you're reporting a bug."),
+              &Settings::debugLogging);
     actionRow(card, i18n::tr("Open Registry Editor"), "", i18n::tr("Open"), "tbx-btn-outline",
               G_CALLBACK(onRegistryEditor), nullptr);
-    actionRow(card, i18n::tr("Copy MCP Gateway Location"),
-              i18n::tr("The path to give an MCP client, so you do not have to find it"), i18n::tr("Copy"),
-              "tbx-btn-outline", G_CALLBACK(onCopyMcpPath), nullptr);
+    actionRow(card, i18n::tr("Copy MCP Gateway Location"), "", i18n::tr("Copy"), "tbx-btn-outline",
+              G_CALLBACK(onCopyMcpPath), nullptr);
 }
 
 void SettingsPage::buildDangerZone() {
@@ -364,10 +356,6 @@ GtkWidget *SettingsPage::buildUnsavedBar() {
 
     pUnsavedBar_ = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     gtk_widget_add_css_class(pUnsavedBar_, "tbx-unsaved-bar");
-    gtk_widget_set_margin_start(pUnsavedBar_, 24);
-    gtk_widget_set_margin_end(pUnsavedBar_, 24);
-    gtk_widget_set_margin_top(pUnsavedBar_, 10);
-    gtk_widget_set_margin_bottom(pUnsavedBar_, 10);
     gtk_box_append(GTK_BOX(pUnsavedBar_), tbxDot(7, "tbx-dot-amber"));
     gtk_box_append(GTK_BOX(pUnsavedBar_), pLabel);
     gtk_box_append(GTK_BOX(pUnsavedBar_), pCancel);
@@ -422,25 +410,18 @@ void SettingsPage::onDiscordExpand(GtkButton *, gpointer data) {
 int SettingsPage::unsavedCount(const Settings &saved) {
     int count = 0;
     for (const auto &toggle : toggles_) {
-        const bool differs = pending_.*(toggle->pField) != saved.*(toggle->pField);
-        gtk_widget_set_visible(toggle->pDot, differs);
-        if (differs) ++count;
+        if (pending_.*(toggle->pField) != saved.*(toggle->pField)) ++count;
     }
 
-    const struct {
-        bool differs;
-        GtkWidget *pDot;
-    } choices[] = {
-        {pending_.theme != saved.theme, pThemeDot_},
-        {pending_.language != saved.language, pLanguageDot_},
-        {pending_.channel != saved.channel, pChannelDot_},
-        {pending_.gpu != saved.gpu, pGpuDot_},
-        {pending_.envVars != saved.envVars, pEnvironmentDot_},
+    const bool changed[] = {
+        pending_.theme != saved.theme,
+        pending_.language != saved.language,
+        pending_.channel != saved.channel,
+        pending_.gpu != saved.gpu,
+        pending_.envVars != saved.envVars,
     };
-    for (const auto &choice : choices) {
-        if (choice.pDot == nullptr) continue;
-        gtk_widget_set_visible(choice.pDot, choice.differs);
-        if (choice.differs) ++count;
+    for (bool differs : changed) {
+        if (differs) ++count;
     }
     return count;
 }

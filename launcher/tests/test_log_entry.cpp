@@ -68,13 +68,20 @@ void test_the_traceback_is_one_entry_of_four_lines() {
     assert(entries[0].continuation.size() == 3);
 }
 
+void test_a_stdout_echo_of_the_same_message_is_dropped() {
+    const std::vector<LogEntry> entries = groupLogEntries(
+        {"2026-12-04T20:42:17.190Z,254.190155,ebab0000,6,Info [FLog::CreatorOutput] Build: 25 Nov",
+         "Build: 25 Nov"});
+    assert(entries.size() == 1);
+    assert(entries[0].continuation.empty());
+}
+
 void test_the_next_timestamp_starts_a_new_entry() {
     const std::vector<LogEntry> entries = groupLogEntries(kTraceback);
     assert(entries[1].continuation.empty());
     assert(entries[1].text.find("next entry") != std::string::npos);
 }
 
-// The whole traceback is the warning, not just the line the level was written on.
 void test_the_level_covers_the_whole_entry() {
     const std::vector<LogEntry> entries = groupLogEntries(kTraceback);
     assert(entries[0].level == LogLevel::Warning);
@@ -316,6 +323,7 @@ int main() {
     test_an_ordinary_roblox_line_is_info();
     test_our_own_line_is_ours_whatever_it_says();
     test_an_entry_carries_its_category();
+    test_a_stdout_echo_of_the_same_message_is_dropped();
     test_the_filter_starts_hiding_nothing();
     test_turning_errors_off_leaves_warnings_alone();
     std::printf("log_entry: all tests passed\n");

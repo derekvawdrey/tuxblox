@@ -16,6 +16,7 @@
 
 #include "widgets.h"
 
+#include "asset_chevron_down.h"
 #include "asset_theme_tokens.h"
 
 #include "flag_startup.h"
@@ -155,6 +156,40 @@ GtkWidget *iconImage(const unsigned char *pPng, size_t length, int pixelSize) {
     g_object_unref(pIcon);
     gtk_image_set_pixel_size(GTK_IMAGE(pImage), pixelSize);
     return pImage;
+}
+
+static GtkWidget *arrowNodeIn(GtkWidget *pWidget) {
+    if (g_strcmp0(gtk_widget_get_css_name(pWidget), "arrow") == 0) return pWidget;
+    for (GtkWidget *pChild = gtk_widget_get_first_child(pWidget); pChild != nullptr;
+         pChild = gtk_widget_get_next_sibling(pChild)) {
+        GtkWidget *pFound = arrowNodeIn(pChild);
+        if (pFound != nullptr) return pFound;
+    }
+    return nullptr;
+}
+
+bool takesAClick(GtkWidget *pWidget) {
+    if (GTK_IS_BUTTON(pWidget) || GTK_IS_SWITCH(pWidget)) return true;
+    return GTK_IS_LIST_BOX_ROW(pWidget) && gtk_list_box_row_get_activatable(GTK_LIST_BOX_ROW(pWidget));
+}
+
+void usePointerCursorOnControls(GtkWidget *pRoot) {
+    if (takesAClick(pRoot) && gtk_widget_get_cursor(pRoot) == nullptr) {
+        gtk_widget_set_cursor_from_name(pRoot, "pointer");
+    }
+    for (GtkWidget *pChild = gtk_widget_get_first_child(pRoot); pChild != nullptr;
+         pChild = gtk_widget_get_next_sibling(pChild)) {
+        usePointerCursorOnControls(pChild);
+    }
+}
+
+void useBundledDropdownArrow(GtkWidget *pDropDown) {
+    GtkWidget *pArrow = arrowNodeIn(pDropDown);
+    if (pArrow == nullptr) return;
+    GtkWidget *pParent = gtk_widget_get_parent(pArrow);
+    if (!GTK_IS_BOX(pParent)) return;
+    gtk_widget_set_visible(pArrow, FALSE);
+    gtk_box_append(GTK_BOX(pParent), iconImage(kAssetChevronDown, kAssetChevronDownLen, 14));
 }
 
 GtkWidget *plainActionRow(const std::string &title, const std::string &subtitle) {

@@ -65,7 +65,7 @@ GtkWidget *linkButton(const Link &link, GCallback onClicked, gpointer data) {
 
 AboutPage::AboutPage(std::string installDir) : installDir_(std::move(installDir)) {
     GtkWidget *pColumn = gtk_box_new(GTK_ORIENTATION_VERTICAL, 18);
-    gtk_widget_set_size_request(pColumn, 450, -1);
+    gtk_widget_set_size_request(pColumn, 500, -1);
     gtk_widget_set_halign(pColumn, GTK_ALIGN_CENTER);
     gtk_widget_set_hexpand(pColumn, FALSE);
     gtk_widget_set_margin_top(pColumn, 36);
@@ -103,18 +103,12 @@ GtkWidget *AboutPage::buildHeader() {
         aboutVersions(installDir_, kTuxBloxVersion, releaseVersion(), releaseChannel());
     const InstallIdentity identity = installIdentity(versions.release, versions.channel, kTuxBloxVersion);
 
-    GtkWidget *pState = tbxLabel("", "tbx-running");
-    pState_ = GTK_LABEL(pState);
-
     GtkWidget *pVersionLine = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_box_append(GTK_BOX(pVersionLine), tbxLabel(identity.version, "tbx-row-subtitle"));
     if (!identity.channel.empty()) {
         gtk_box_append(GTK_BOX(pVersionLine), tbxLabel("\xC2\xB7", "tbx-row-subtitle"));
         gtk_box_append(GTK_BOX(pVersionLine), tbxLabel(identity.channel, "tbx-row-subtitle"));
     }
-    gtk_box_append(GTK_BOX(pVersionLine), tbxLabel("\xC2\xB7", "tbx-row-subtitle"));
-    gtk_box_append(GTK_BOX(pVersionLine), pState);
-
     GtkWidget *pNames = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_widget_set_valign(pNames, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(pNames), tbxLabel("TuxBlox", "tbx-about-name"));
@@ -180,30 +174,6 @@ void AboutPage::onLicences(GtkButton *, gpointer data) {
     openUrl(("file://" + target.string()).c_str());
 }
 
-void AboutPage::update(const AppSnapshot &snap) {
-    const char *pText = "";
-    const char *pClass = "tbx-footer";
-    switch (snap.update.phase) {
-    case UpdatePhase::UpToDate:
-        pText = snap.updateAvailableVersion ? i18n::tr("Update available") : i18n::tr("Up to date");
-        pClass = snap.updateAvailableVersion ? "tbx-amber-text" : "tbx-running";
-        break;
-    case UpdatePhase::Error:
-        pText = i18n::tr("Update check failed");
-        pClass = "tbx-crashed";
-        break;
-    case UpdatePhase::Idle:
-        break;
-    default:
-        pText = i18n::tr("Checking for updates");
-        break;
-    }
-
-    gtk_label_set_text(pState_, pText);
-    for (const char *pOther : {"tbx-running", "tbx-amber-text", "tbx-crashed", "tbx-footer"}) {
-        if (g_strcmp0(pOther, pClass) != 0) gtk_widget_remove_css_class(GTK_WIDGET(pState_), pOther);
-    }
-    gtk_widget_add_css_class(GTK_WIDGET(pState_), pClass);
-}
+void AboutPage::update(const AppSnapshot &) {}
 
 } // namespace tuxblox

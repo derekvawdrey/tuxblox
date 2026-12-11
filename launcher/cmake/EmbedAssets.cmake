@@ -85,6 +85,7 @@ embedAsset(stop asset_stop.h kAssetStop svg)
 # only copy of the artwork. GTK is handed this as a pixbuf, so it has to be a raster.
 embedAssetFile("${TUXBLOX_ASSETS_BUILD}/tuxblox/256x256.png" asset_tuxblox_icon.h kAssetTuxbloxIcon tuxblox-icon png)
 embedAsset(fastflags asset_fastflags.h kAssetFastflags svg)
+embedAsset(engine asset_engine.h kAssetEngine svg)
 embedAsset(roblox-rdd asset_roblox_rdd.h kAssetRobloxRdd svg)
 embedAsset(roblox-player asset_roblox_player.h kAssetRobloxPlayer svg)
 embedAsset(roblox-studio asset_roblox_studio.h kAssetRobloxStudio svg)
@@ -100,6 +101,7 @@ embedAsset(close asset_close.h kAssetClose svg)
 embedAsset(chevron-up asset_chevron_up.h kAssetChevronUp svg)
 embedAsset(chevron-down asset_chevron_down.h kAssetChevronDown svg)
 embedAsset(sliders asset_sliders.h kAssetSliders svg)
+embedAsset(popout asset_popout.h kAssetPopout svg)
 
 get_property(LAUNCHER_ASSET_HEADERS GLOBAL PROPERTY LAUNCHER_ASSET_HEADERS)
 

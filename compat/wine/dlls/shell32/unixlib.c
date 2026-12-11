@@ -314,7 +314,7 @@ NTSTATUS portal_pick_folder(void *args)
 {
     struct portal_pick_folder_params *params = args;
     char *initial_dir_unix = NULL, *uri = NULL;
-    WCHAR *dos_path;
+    WCHAR *dos_path, *localized;
     char *path;
     char title_utf8[256] = "Select Folder";
 
@@ -339,13 +339,12 @@ NTSTATUS portal_pick_folder(void *args)
         unescape_uri_path(path);
     }
 
-    /* ntdll_get_dos_file_name returns STATUS_NO_SUCH_FILE (nonzero) but still
-     * fills in a usable buffer when the leaf component doesn't exist yet with
-     * disposition FILE_SUPERSEDE (0) - check the output pointer, not the
-     * NTSTATUS, so a not-yet-existing target isn't mistaken for a hard
-     * failure (see the equivalent fix and longer explanation in
-     * dlls/comdlg32/unixlib.c's portal_open_file/portal_save_file). */
     ntdll_get_dos_file_name(path, &dos_path, 0);
+    if (dos_path && (localized = ntdll_localize_external_path(path, dos_path, FALSE)))
+    {
+        free(dos_path);
+        dos_path = localized;
+    }
     if (dos_path)
     {
         lstrcpynW(params->out_path, dos_path, params->out_path_len);

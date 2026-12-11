@@ -669,14 +669,8 @@ NTSTATUS portal_open_file(void *args)
                 path += 7;
                 unescape_uri_path(path);
             }
-            /* ntdll_get_dos_file_name returns STATUS_NO_SUCH_FILE (nonzero)
-             * but still fills in a usable buffer when the leaf component
-             * doesn't exist yet with disposition FILE_SUPERSEDE (0) - check
-             * the output pointer, not the NTSTATUS, so a not-yet-existing
-             * target (the common case for a save, and possible here too)
-             * isn't mistaken for a hard failure. */
             ntdll_get_dos_file_name(path, &dos_path, 0);
-            if (dos_path && (localized = ntdll_localize_external_path(path, dos_path, TRUE)))
+            if (dos_path && (localized = ntdll_localize_external_path(path, dos_path, !params->directory)))
             {
                 free(dos_path);
                 dos_path = localized;

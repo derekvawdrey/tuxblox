@@ -25,7 +25,6 @@ namespace tuxblox {
 
 namespace {
 
-// The colours of tuxblox.net, so the launcher and the website read as one product rather than two
 const char DarkPalette[] =
     "@define-color window_bg_color #0a0c11;\n"
     "@define-color window_fg_color #e9ecf1;\n"
@@ -67,7 +66,6 @@ const char DarkPalette[] =
     "@define-color destructive_bg_color #dc2626;\n"
     "@define-color destructive_fg_color #ffffff;\n";
 
-// The dark palette taken deeper, with every raised surface made see-through so the snow drawn behind the window shows through it
 const char ChristmasPalette[] =
     "@define-color window_bg_color #05070b;\n"
     "@define-color window_fg_color #e9ecf1;\n"
@@ -92,7 +90,6 @@ const char ChristmasPalette[] =
     "@define-color card_bg_color rgba(13, 18, 28, 0.44);\n"
     "@define-color card_fg_color #e9ecf1;\n"
     "@define-color card_shade_color rgba(255, 255, 255, 0.14);\n"
-    // A dialog sits over the snow and has to stay readable, so it is the one surface that is nearly solid
     "@define-color dialog_bg_color rgba(19, 23, 31, 0.97);\n"
     "@define-color dialog_fg_color #e9ecf1;\n"
     "@define-color popover_bg_color rgba(26, 31, 41, 0.97);\n"
@@ -193,7 +190,6 @@ const char* paletteStylesCss() {
 
 std::string paletteColour(const char* pCss, const char* pName) {
     if (pCss == nullptr || pName == nullptr) return "";
-    // The trailing space keeps a name from matching one it is only the beginning of.
     const std::string needle = std::string("@define-color ") + pName + " ";
     const std::string css(pCss);
     const size_t at = css.find(needle);

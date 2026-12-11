@@ -62,7 +62,6 @@ void a_missing_cache_measures_zero() {
 }
 
 void the_path_follows_the_drive_rather_than_the_install_root() {
-    // The layer relocates Roblox's data, so the cache is wherever the drive points.
     const std::string expected = robloxDataDir("/opt/tuxblox") + "/rbx-storage";
     assert(clientCachePath("/opt/tuxblox") == expected);
 }

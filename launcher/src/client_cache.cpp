@@ -71,7 +71,6 @@ unsigned long long measureClientCache(const std::string& path) {
 
 bool clearClientCache(const std::string& path) {
     std::error_code ec;
-    // Named so a wrong argument cannot empty something else.
     if (fs::path(path).filename() != kCacheFolder) return false;
     if (!fs::is_directory(path, ec)) return false;
 

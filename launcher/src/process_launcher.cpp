@@ -60,7 +60,6 @@ const char* exitCodeTitle(int exitCode) {
         case 137: return i18n::tr("Killed");
         case 139: return i18n::tr("Segmentation Fault");
         case 143: return i18n::tr("Terminated");
-        // Windows statuses, which is what a crashing Roblox exits with and so what the popup actually shows: the codes above are the host's, and findRealExitCodeInLog never returns one of them.
         case static_cast<int>(0x80000003): return i18n::tr("Breakpoint");
         case static_cast<int>(0x80000101): return i18n::tr("Assertion failed");
         case static_cast<int>(0xC0000005): return i18n::tr("Access Violation");
@@ -80,7 +79,6 @@ const char* exitCodeTitle(int exitCode) {
 void appendSessionLine(const std::string& logPath, const std::string& message) {
     if (logPath.empty()) return;
 
-    // Counted from when this watcher started, which is the session it is writing about.
     static const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     const double elapsed =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
@@ -102,6 +100,7 @@ void appendSessionLine(const std::string& logPath, const std::string& message) {
     out << std::string(head, static_cast<size_t>(length)) << message << "\n";
 }
 
+
 std::optional<int> findRealExitCodeInLog(const std::string& logPath) {
     if (logPath.empty()) return std::nullopt;
 
@@ -113,10 +112,6 @@ std::optional<int> findRealExitCodeInLog(const std::string& logPath) {
     const size_t realLen = std::strlen(kRealMarker);
     const size_t wrapperLen = std::strlen(kWrapperMarker);
 
-    // Read both markers, take the last of each: Roblox's own Windows exit code
-    // if it got far enough to report one, and otherwise the code Proton's
-    // waitpid() saw. Proton emits the second on every non-zero exit, so this
-    // only comes back empty when Proton is what failed.
     std::optional<int> real, wrapper;
     std::string line;
     while (std::getline(in, line)) {
@@ -134,7 +129,7 @@ std::optional<int> findRealExitCodeInLog(const std::string& logPath) {
         try {
             *slot = std::stoi(line.substr(markerLen));
         } catch (const std::exception&) {
-            // Malformed line -- ignore and keep whatever was found earlier.
+            // malformed line -- ignore and keep whatever was found earlier.
         }
     }
     return real ? real : wrapper;
@@ -152,8 +147,6 @@ bool TrackedProcess::start(const std::vector<std::string>& argv, const std::vect
     if (pid < 0) return false;
 
     if (pid == 0) {
-        // Own process group so stop() can SIGTERM exactly this subtree
-        // without touching a sibling target or the launcher itself.
         setpgid(0, 0);
 
         if (!logFilePath.empty()) {
@@ -165,9 +158,6 @@ bool TrackedProcess::start(const std::vector<std::string>& argv, const std::vect
             }
         }
 
-        // Applied here, in the single-threaded child, rather than in the
-        // (multi-threaded) parent -- see the comment on the header
-        // declaration and Finding 6, 2026-07-28 final review.
         for (const auto& kv : env) {
             auto pos = kv.find('=');
             if (pos != std::string::npos) {
@@ -208,8 +198,6 @@ void TrackedProcess::poll() {
         running_ = false;
         pid_ = -1;
     } else if (r < 0) {
-        // waitpid() itself failed (e.g. ECHILD) -- no meaningful exit code
-        // to report, just stop tracking it.
         running_ = false;
         pid_ = -1;
     }
@@ -236,9 +224,6 @@ void TrackedProcess::stop() {
         pidToKill = pid_;
     }
     kill(-pidToKill, SIGTERM);
-    // Wine/Windows apps under Proton often ignore SIGTERM -- give the
-    // process group ~2s to exit gracefully, then force-kill anything
-    // still alive in it.
     for (int i = 0; i < 20; ++i) {
         poll();
         if (!isRunning()) return;
@@ -298,9 +283,6 @@ bool ProcessLauncher::pollIsRunning(LaunchTarget target) {
 
 namespace {
 
-// UTC, not local time: a log filename means the same thing to whoever reads
-// it, wherever they are, which matters as soon as one is attached to a bug
-// report. Roblox names its own session logs the same way.
 std::string logTimestamp() {
     std::time_t t = std::time(nullptr);
     std::tm tmBuf{};
@@ -356,7 +338,6 @@ bool launchRegistryEditor(const std::string& installDir) {
     return true;
 }
 
-// Rosemary's own placements; anything else leaves it to pick by the decorations.
 static std::string menuBar(const std::string& asked) {
     if (asked == "intitle") return "titlebar";
     if (asked == "belowtitle") return "strip";
@@ -415,7 +396,6 @@ static void macClientEnv(LaunchTarget target, const std::string& installDir,
     }
     env.push_back(std::string("SDL_APP_ID=net.tuxblox.TuxBlox.") +
                   (target == LaunchTarget::Studio ? "Studio" : "Player"));
-    // The session census finds these by this marker, since they hold no WINEPREFIX to match on.
     env.push_back("TUXBLOX_MAC_CLIENT=1");
 }
 
@@ -426,17 +406,14 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
         return {false, i18n::tr("already running"), "", false};
     }
 
-    // Before the download, so no build is pulled from under it.
     if (target == LaunchTarget::Player) stopPrefixSessions(installDir_, LaunchTarget::Player);
 
-    // A refusal here is never a reason to fall back to an unverified bundle.
     const bool macClient = macclient::servesTarget(target);
     std::string exePath;
     bool wasBootstrapInstall = false;
     if (macClient) {
         const Settings settings = loadSettings(installDir_);
         macclient::Build keep;
-        // Install when there is nothing to run, but only update when the user asked to be updated.
         const bool keepInstalled = !settings.autoUpdateRoblox &&
                                    macclient::installedBuild(installDir_, keep, target) &&
                                    macclient::integrityIntact(installDir_, target);
@@ -455,10 +432,8 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
         }
         exePath = prepared.build.exe;
 
-        // Written now so the entry and its icon exist before the first session ends.
         exportPrefixShortcuts(installDir_, selfExePath());
 
-        // The graphics choice is Windows renderer flags; this client renders through Metal.
         const std::string flagError = macclient::writeAppSettings(
             prepared.build, renderClientAppSettings(settings.fastFlags.player));
         if (!flagError.empty()) {
@@ -471,11 +446,6 @@ LaunchOutcome ProcessLauncher::launch(LaunchTarget target, const std::string& ur
     }
     if (!macClient && exePath.empty()) {
         exePath = resolveOrBootstrapExePath(target, installDir_);
-        // resolveOrBootstrapExePath falls back to the official installer
-        // whenever resolveExePath's lnk lookup finds nothing -- detect that
-        // case the same way it does internally (no exe found via lnk), so
-        // watch_launch.cpp (Task 7) knows to register whatever version this
-        // run produces.
         const std::string driveC = installDir_ + "/runtime/pfx/drive_c";
         wasBootstrapInstall = !exePath.empty() && resolveExePath(target, driveC).empty();
     }

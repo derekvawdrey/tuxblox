@@ -129,9 +129,6 @@ int main() {
         assert(!p.isRunning());
     }
 
-    // Long-lived process with a real grandchild: stop() must reach the whole
-    // process group, not just the direct child, and must actually terminate
-    // the grandchild (verified via /proc, not just via the parent's exit).
     {
         namespace fs = std::filesystem;
         fs::path pidFile = fs::temp_directory_path() / "tuxblox_test_process_launcher_grandchild_pid";
@@ -142,7 +139,7 @@ int main() {
         assert(p.start({"sh", "-c", cmd}));
         assert(p.isRunning());
 
-        // Wait for the grandchild's pid to actually be written.
+        // wait for the grandchild's pid to actually be written.
         pid_t grandchildPid = -1;
         for (int i = 0; i < 50 && grandchildPid <= 0; ++i) {
             std::this_thread::sleep_for(50ms);
@@ -161,8 +158,6 @@ int main() {
         fs::remove(pidFile);
     }
 
-    // start() while already running is a no-op (returns false, does not
-    // replace the tracked pid).
     {
         TrackedProcess p;
         assert(p.start({"sleep", "5"}));
@@ -184,10 +179,6 @@ int main() {
         launcher.stop(LaunchTarget::Studio);
     }
 
-    // exitCodeTitle(): a sample of the table plus the unknown-code fallback --
-    // nullptr, not a made-up "Unknown exit code" string (see app.cpp's
-    // handleUnexpectedExit: an undocumented code shows as a bare "Exit Code:
-    // N", no invented description).
     {
         assert(std::string(exitCodeTitle(0)) == "OK");
         assert(std::string(exitCodeTitle(1)) == "General Error");
@@ -195,17 +186,12 @@ int main() {
         assert(std::string(exitCodeTitle(139)) == "Segmentation Fault");
         assert(exitCodeTitle(999999) == nullptr);
 
-        // The Windows statuses, which are the half of the table the crash popup
-        // actually reaches: findRealExitCodeInLog returns one of these, and the
-        // literal below is the number a report of a failed assertion carries.
         assert(std::string(exitCodeTitle(-2147483391)) == "Assertion failed");
         assert(std::string(exitCodeTitle(static_cast<int>(0x80000101))) == "Assertion failed");
         assert(std::string(exitCodeTitle(static_cast<int>(0xC0000005))) == "Access Violation");
         assert(std::string(exitCodeTitle(static_cast<int>(0xC0000409))) == "Stack Buffer Overrun");
     }
 
-    // takeExitEvent(): a process that exits on its own reports its real
-    // exit code and stopRequested == false.
     {
         TrackedProcess p;
         assert(p.start({"sh", "-c", "exit 7"}));
@@ -216,13 +202,9 @@ int main() {
         assert(ev.has_value());
         assert(ev->exitCode == 7);
         assert(!ev->stopRequested);
-        // Reported exactly once -- a second call after no new exit finds nothing.
         assert(!p.takeExitEvent().has_value());
     }
 
-    // takeExitEvent(): stop() sets stopRequested == true, even though the
-    // resulting exit code (from SIGTERM) is non-zero -- callers rely on
-    // this to avoid treating a deliberate Stop as a crash.
     {
         TrackedProcess p;
         assert(p.start({"sleep", "30"}));
@@ -237,7 +219,6 @@ int main() {
         assert(ev->stopRequested);
     }
 
-    // start()'s logFilePath redirects the child's stdout/stderr.
     {
         namespace fs = std::filesystem;
         fs::path logPath = fs::temp_directory_path() / "tuxblox_test_process_launcher_log.txt";
@@ -258,11 +239,6 @@ int main() {
         fs::remove(logPath);
     }
 
-    // resolveOrBootstrapExePath(): a pre-existing cached installer (living
-    // outside the prefix, e.g. installDir/RobloxPlayer/RobloxPlayerInstaller.exe)
-    // must be staged into runtime/pfx/drive_c/TuxBloxStaging before use --
-    // launching it via its raw host path silently fails post-Z:-removal
-    // (observed as exit code 245).
     {
         namespace fs = std::filesystem;
         fs::path installDir = fs::temp_directory_path() / "tuxblox_test_stage_install_dir";
@@ -281,10 +257,6 @@ int main() {
         fs::remove_all(installDir);
     }
 
-    // findRealExitCodeInLog(): picks up Proton's relayed
-    // "TUXBLOX_REAL_EXIT_CODE=<n>" marker line, taking the last occurrence
-    // if there are several (e.g. a stale line from an earlier launch that
-    // appended to the same log).
     {
         namespace fs = std::filesystem;
         fs::path logPath = fs::temp_directory_path() / "tuxblox_test_real_exit_code_log.txt";
@@ -300,8 +272,6 @@ int main() {
         fs::remove(logPath);
     }
 
-    // findRealExitCodeInLog(): the real code wins over the wrapper code Proton
-    // writes alongside it, whichever order the two lines land in.
     {
         namespace fs = std::filesystem;
         fs::path logPath = fs::temp_directory_path() / "tuxblox_test_real_beats_wrapper_log.txt";
@@ -316,9 +286,6 @@ int main() {
         fs::remove(logPath);
     }
 
-    // findRealExitCodeInLog(): only the wrapper code -- the process never got
-    // far enough for ntdll to report its own (killed by a signal, say). That
-    // code is what the popup shows instead of Proton's fixed 2.
     {
         namespace fs = std::filesystem;
         fs::path logPath = fs::temp_directory_path() / "tuxblox_test_wrapper_only_log.txt";
@@ -333,7 +300,6 @@ int main() {
         fs::remove(logPath);
     }
 
-    // findRealExitCodeInLog(): no marker present, or no log at all -> nullopt.
     {
         namespace fs = std::filesystem;
         fs::path logPath = fs::temp_directory_path() / "tuxblox_test_real_exit_code_log_empty.txt";
@@ -346,7 +312,7 @@ int main() {
         fs::remove(logPath);
     }
 
-    // Nothing installed at all means no path.
+    // nothing installed at all means no path.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin";
@@ -356,7 +322,6 @@ int main() {
         fs::remove_all(dir);
     }
 
-    // Nothing installed means no path at all, and the caller falls back to the bootstrap.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin2";
@@ -366,8 +331,6 @@ int main() {
         fs::remove_all(dir);
     }
 
-    // One version in the drive is the active one, with no record anywhere saying so. Studio,
-    // because the Player runs the macOS client and never resolves against the drive.
     {
         namespace fs = std::filesystem;
         fs::path dir = fs::temp_directory_path() / "tuxblox_test_process_launcher_activepin3";
@@ -383,25 +346,20 @@ int main() {
         fs::remove_all(dir);
     }
 
-    // Multi-instance: two launches from the same second must not share a log
-    // file. Both would dup2() into it and interleave their output.
     {
         const fs::path tmp = fs::temp_directory_path() / "tuxblox_launch_logname_test";
         fs::remove_all(tmp);
         fs::create_directories(tmp / "logs");
 
-        // launchLogPath() is the seam under test -- it must vary per process.
         const std::string a = launchLogPath(tmp.string(), LaunchTarget::Studio);
         assert(a.find("/logs/Studio-") != std::string::npos);
         assert(a.rfind(".log") == a.size() - 4);
-        // The pid is the uniquifier, so the same process gets the same name and
-        // a different process would not. Assert the pid is actually present.
         assert(a.find("-" + std::to_string(getpid()) + ".log") != std::string::npos);
 
         const std::string p = launchLogPath(tmp.string(), LaunchTarget::Player);
         assert(p.find("/logs/Player-") != std::string::npos);
 
-        // Timestamp is UTC in the compact ISO-8601 form: Studio-20260912T143107Z-<pid>.log
+        // timestamp is UTC in the compact ISO-8601 form: Studio-20260912T143107Z-<pid>.log
         const std::string stamp = a.substr(a.find("/logs/Studio-") + 13, 16);
         assert(stamp.size() == 16);
         assert(stamp[8] == 'T');
@@ -414,9 +372,6 @@ int main() {
         fs::remove_all(tmp);
     }
 
-    // appendSessionLine(): what the launcher writes onto the end of a session log is read back as
-    // one of TuxBlox's own lines, not as Roblox's. The two halves live in different files, so this
-    // is the only thing that holds the written shape and the parsed shape together.
     {
         fs::path tmp = fs::temp_directory_path() / "tuxblox_test_append_session_line";
         fs::remove_all(tmp);
@@ -436,11 +391,9 @@ int main() {
         assert(lines.size() == 2);
 
         const std::vector<LogEntry> entries = groupLogEntries(lines);
-        // Two entries, not one: ours has to open its own rather than trail the line above it.
         assert(entries.size() == 2);
         assert(entries[1].source == LogSource::TuxBlox);
         assert(entries[1].text == "TuxBlox: Exit Code: 0");
-        // And it carries a time of its own, read out of the stamp the same way Roblox's is.
         assert(entries[1].time.size() == 12 && entries[1].time[2] == ':');
 
         fs::remove_all(tmp);

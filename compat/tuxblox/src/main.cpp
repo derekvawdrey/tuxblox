@@ -51,16 +51,14 @@
 
 namespace {
 
-// Version variables
+// version variables
 const std::string TuxBloxVersion = TUXBLOX_VERSION;
 
 const std::array<std::string, 6> RobloxProcesses = {
-    // Clients
+    // clients
     "RobloxPlayerBeta.exe",
     "RobloxStudioBeta.exe",
 
-    // Installers
-    // The installers are no longer used in favor of the new custom bootstrapper, still kept here just in case
     "RobloxPlayerInstaller.exe",
     "RobloxStudioInstaller.exe",
 
@@ -238,15 +236,11 @@ int runMain(int argc, char *argv[]) {
         return 0;
     }
 
-    // Blocked from the start, so a stop that arrives while the virtual drive is
-    // still being set up waits for the loop that knows how to act on it instead
-    // of ending this process where it stands.
     sigset_t stopSignal;
     sigemptyset(&stopSignal);
     sigaddset(&stopSignal, SIGUSR1);
     sigprocmask(SIG_BLOCK, &stopSignal, nullptr);
 
-    // After --help and --version, which the launcher asks of every binary on startup and must keep answering whatever user runs them.
     if (::geteuid() == 0) {
         if (!command.allowRoot) {
             tuxblox::log("Refusing to run as root. Re-run as a normal user, or pass --allow-root if you have a specific reason.");
@@ -350,29 +344,14 @@ int runMain(int argc, char *argv[]) {
 
     const int rc = session.run(target);
 
-    // Every session waits here, whether or not it has company: Roblox relaunches itself, so the
-    // process waited on above is not always the one still running, and a session that left at this
-    // point would go on being reported as running with nothing left watching it. Only the last
-    // session out goes on to close the drive, because whoever closes after it will be the last out.
-    //
-    // A stop that arrives while the drive is draining ends the run as a success: the user asked for it, so it is not a failure to report.
     if (session.waitForPrefixDrain(tuxblox::PrefixDrainTimeoutSeconds)) {
         return 0;
     }
 
-    // TuxBlox exit codes:
-    //   0 - OK (successful)
-    //   1 - TuxBlox error
-    //   2 - Launched process error
-    // A refused signature arrives as the launched process's own exit code, since the layer is
-    // what refuses it; the launcher reads that out of the log.
     return rc == 0 ? 0 : 2;
 }
 
 int main(int argc, char *argv[]) {
-    // Before anything is written, so the log this process and everything it
-    // launches shares cannot outgrow what a person can open and send. Does
-    // nothing when the output is a terminal rather than a launcher's log file.
     tuxblox::watchLogFile(STDERR_FILENO);
 
     try {

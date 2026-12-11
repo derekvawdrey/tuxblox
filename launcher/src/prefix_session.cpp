@@ -35,10 +35,6 @@ namespace tuxblox {
 
 namespace {
 
-// Kept in sync with the image lists in compat/tuxblox/src/support/sessions.cpp.
-// Deliberately an allowlist of the apps this launcher exists to run, not a
-// denylist of helpers -- forgetting a helper only costs a wrong run option,
-// forgetting an app breaks a launch.
 const char* const kClientImages[] = {
     "robloxplayerbeta.exe",
     "robloxstudiobeta.exe",
@@ -55,8 +51,6 @@ std::string toLower(std::string s) {
 }
 
 std::string readWholeFile(const fs::path& path) {
-    // Opening is not enough: a process that exits mid-scan fails the READ, and libstdc++ throws
-    // from underflow whatever the exceptions mask says, which used to abort the whole launcher.
     try {
         std::ifstream f(path, std::ios::binary);
         if (!f) return "";
@@ -66,11 +60,6 @@ std::string readWholeFile(const fs::path& path) {
     }
 }
 
-// os.path.normpath's shape for our purposes: collapse the path and drop any
-// trailing separator, so ".../pfx/" and ".../pfx" compare equal. session.cpp sets
-// WINEPREFIX with a trailing slash (prefix_dir = path("pfx/"), line 774) and
-// pid_wineprefix() normpaths it away before comparing -- do the same on both
-// sides or the comparison never matches.
 std::string normalizePath(const std::string& p) {
     if (p.empty()) return p;
     std::string s = fs::path(p).lexically_normal().string();
@@ -92,17 +81,12 @@ bool imageIsInstaller(const std::string& image) {
     return false;
 }
 
-// The image a layer process was told to run. Its own path has no ".exe" in it,
-// so the first one in the whole command line is the Roblox executable.
 std::string layerTargetImage(const std::string& cmdlineBlob) {
     std::string joined = cmdlineBlob;
     for (char& c : joined) if (c == '\0') c = ' ';
     return wineImageNameFromCmdline(joined);
 }
 
-// Symlinks resolved, not just the path collapsed: /proc/<pid>/exe is a resolved
-// path, and an install reached through a symlink spells its own paths the other
-// way, so both sides of a comparison have to be put in the same form.
 std::string resolvedPath(const std::string& p) {
     if (p.empty()) return p;
     std::error_code ec;
@@ -110,7 +94,6 @@ std::string resolvedPath(const std::string& p) {
     return normalizePath(ec ? p : resolved.string());
 }
 
-// The PPid line of /proc/<pid>/status, or -1. Read from status rather than stat because stat's second field is the executable name, which may itself contain spaces and brackets.
 int parentPidIn(const std::string& procRoot, int pid) {
     std::ifstream file(procRoot + "/" + std::to_string(pid) + "/status");
     if (!file) return -1;
@@ -130,10 +113,8 @@ bool anyAlive(const std::vector<int>& pids) {
     return false;
 }
 
-// Mirrors the private signal index the macOS runtime reserves for a stop, so the two move together.
 int runtimeStopSignal() { return SIGRTMAX - 5; }
 
-// SIGTERM reaches the guest, which catches it and carries on, so the runtime's own stop signal is used.
 void stopMacClients(const std::vector<int>& pids) {
     if (pids.empty()) return;
     for (int pid : pids) ::kill(pid, runtimeStopSignal());
@@ -176,9 +157,6 @@ std::vector<int> collectPrefixPidsIn(const std::string& procRoot, const std::str
         const int pid = std::atoi(name.c_str());
         if (pid <= 0 || pid == self) continue;
 
-        // No cmdline pre-filter here: this has to catch wineserver and the
-        // Wine services, which are not in the session-holder allowlist. An
-        // unreadable environ (another user's process) simply doesn't match.
         if (wineprefixFromEnviron(readWholeFile(entry.path() / "environ")) != want) continue;
         pids.push_back(pid);
     }
@@ -190,8 +168,6 @@ int terminatePrefixProcesses(const std::string& prefixDir) {
     for (int pid : pids) ::kill(pid, SIGTERM);
     if (pids.empty()) return 0;
 
-    // Give them a moment to exit on their own, then insist. Polling rather
-    // than one long sleep so a clean shutdown isn't made to wait.
     for (int waited = 0; waited < 3000; waited += 100) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         bool anyAlive = false;
@@ -205,13 +181,6 @@ int terminatePrefixProcesses(const std::string& prefixDir) {
 }
 
 std::string wineImageNameFromCmdline(const std::string& firstCmdlineToken) {
-    // A wine process's /proc/<pid>/cmdline holds the *Windows* command line
-    // ("C:\...\RobloxStudioBeta.exe -foo"). comm is no use here: it holds
-    // whatever the app named its main thread, which for Studio is literally
-    // "Main". Cut at the first ".exe", not the first space -- the image path
-    // itself can contain spaces, and the arguments after it can contain further
-    // ".exe" paths (RobloxCrashHandler's --attachment= list, for one). Same rule
-    // as pidWineImage() in compat/tuxblox/src/launch/session.cpp.
     const std::string lower = toLower(firstCmdlineToken);
     const size_t cut = lower.find(".exe");
     if (cut == std::string::npos) return "";
@@ -234,9 +203,6 @@ PrefixSessions prefixSessionsIn(const std::string& procRoot, const std::string& 
         const std::string name = entry.path().filename().string();
         if (name.empty() || name.find_first_not_of("0123456789") != std::string::npos) continue;
 
-        // Image name first: cmdline is world-readable and cheap, and it narrows
-        // a few hundred processes down to the handful worth reading environ for
-        // (environ is not world-readable). Same ordering as sessions.cpp.
         const std::string cmdline = readWholeFile(entry.path() / "cmdline");
         const size_t nul = cmdline.find('\0');
         const std::string first = nul == std::string::npos ? cmdline : cmdline.substr(0, nul);
@@ -329,9 +295,6 @@ std::vector<int> layerProcessesForIn(const std::string& procRoot, const std::str
                                      LaunchTarget target) {
     std::vector<int> pids;
     std::error_code ec;
-    // Resolved, so an install reached through a symlink still matches: otherwise
-    // every Stop falls back to killing Roblox outright, and the layer's non-zero
-    // exit shows the crash window this exists to avoid.
     const std::string layerBinary = resolvedPath(compatBinaryPath(installDir));
     const std::string wantPrefix = resolvedPath(installDir + "/runtime");
     const std::string wantImage = target == LaunchTarget::Player ? "robloxplayerbeta.exe"
@@ -370,7 +333,6 @@ int layerProcessForSessionIn(const std::string& procRoot, const std::string& ins
     const std::vector<int> layers = layerProcessesForIn(procRoot, installDir, target);
     if (layers.empty()) return -1;
 
-    // Bounded rather than "until pid 1", so a /proc that disagrees with itself cannot spin here.
     int pid = robloxPid;
     for (int step = 0; step < 32 && pid > 1; ++step) {
         if (std::find(layers.begin(), layers.end(), pid) != layers.end()) return pid;
@@ -381,7 +343,6 @@ int layerProcessForSessionIn(const std::string& procRoot, const std::string& ins
 }
 
 bool stopPrefixSession(const std::string& installDir, LaunchTarget target, int robloxPid) {
-    // After the exec no layer process is left to signal, so stop the marked process itself.
     {
         std::ifstream environ("/proc/" + std::to_string(robloxPid) + "/environ", std::ios::binary);
         std::istreambuf_iterator<char> first(environ), last;
@@ -395,7 +356,6 @@ bool stopPrefixSession(const std::string& installDir, LaunchTarget target, int r
     const int layer = layerProcessForSessionIn("/proc", installDir, target, robloxPid);
     if (layer <= 0) return false;
 
-    // The same stand-down the whole-app Stop uses, aimed at one session's layer process.
     const std::vector<int> client{robloxPid};
     ::kill(layer, SIGUSR1);
     for (int waited = 0; waited < 5000; waited += 100) {
@@ -417,12 +377,9 @@ int stopPrefixSessions(const std::string& installDir, LaunchTarget target) {
                                                                     : sessions.studioPids;
     if (clients.empty()) return 0;
 
-    // No layer process to stand down: the exec replaced it.
+    // no layer process to stand down: the exec replaced it.
     stopMacClients(macClientPids(installDir, target));
 
-    // SIGUSR1 is the compatibility layer's "stand down" signal: it closes the
-    // session and reports success, so no crash window appears. A session whose
-    // layer process has gone is stopped directly instead.
     for (int pid : layerProcessesFor(installDir, target)) ::kill(pid, SIGUSR1);
 
     for (int waited = 0; waited < 5000; waited += 100) {
@@ -430,8 +387,6 @@ int stopPrefixSessions(const std::string& installDir, LaunchTarget target) {
         if (!anyAlive(clients)) return static_cast<int>(clients.size());
     }
 
-    // Roblox under the runtime routinely ignores SIGTERM, the same reason
-    // terminatePrefixProcesses() escalates.
     for (int pid : clients) ::kill(pid, SIGTERM);
     for (int waited = 0; waited < 3000; waited += 100) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));

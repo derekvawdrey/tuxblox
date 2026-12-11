@@ -83,7 +83,7 @@ unsigned long long processCpuTicks(const std::string& procRoot, int pid) {
 
     std::istringstream fields(stat.substr(afterName + 1));
     std::string field;
-    // The user time is the fourteenth field and the system time the fifteenth.
+    // User time is field fourteen, system time fifteen.
     for (int index = 3; index <= 13; ++index) {
         if (!(fields >> field)) return 0;
     }

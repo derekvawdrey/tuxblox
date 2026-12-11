@@ -174,10 +174,6 @@ static DBusHandlerResult response_filter(DBusConnection *conn, DBusMessage *msg,
     return DBUS_HANDLER_RESULT_HANDLED;
 }
 
-/* Calls FileChooser.OpenFile and blocks for the Response signal. Returns FALSE
- * only if the portal itself couldn't be reached (caller should fall back to
- * Wine's native dialog); returns TRUE with *out_uri == NULL if the user
- * cancelled. *out_uri is malloc'd on success, caller frees it. */
 static BOOL portal_open_file(const char *title, const char *initial_dir_path, BOOL directory,
                               char **out_uri)
 {
@@ -237,17 +233,6 @@ static BOOL portal_open_file(const char *title, const char *initial_dir_path, BO
         return FALSE;
     }
 
-    /* read_write_dispatch() returns FALSE once the connection has been
-     * fully disconnected (portal backend crash, compositor restart, bus
-     * restart while the dialog is open, etc). Without checking this we'd
-     * either busy-spin or block forever with no way for the caller to ever
-     * regain control. Treat a dead connection the same as any other
-     * portal-unreachable failure below, rather than reporting a false
-     * "reachable, cancelled" result. */
-    /* See the matching comment in dlls/comdlg32/unixlib.c's
-     * portal_open_or_save: this wait has no timeout, so a hang here would be
-     * silent. tuxblox trace markers bracket it for the same item 6
-     * investigation. */
     TRACE_(tuxblox)("portal wait BEGIN method=OpenFile title=%s\n", title);
     while (!pending.done)
     {
@@ -285,12 +270,6 @@ static int uri_hex_digit(char c)
     return -1;
 }
 
-/* The portal answers with URIs, so anything a URI cannot hold arrives
- * percent-escaped: a space as %20, a non-ASCII character as its UTF-8 bytes.
- * Without this the escapes reach the application as part of the name. Decoding
- * in place is safe because an escape is always longer than the byte it stands
- * for. A truncated or invalid escape is copied through verbatim, as is %00 - a
- * nul would cut the path short. */
 static void unescape_uri_path(char *path)
 {
     char *out = path;

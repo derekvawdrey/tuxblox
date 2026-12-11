@@ -25,7 +25,7 @@
 #include "session_log_reader.h"
 #include "sessions_page_state.h"
 
-// Third Parties
+// third Parties
 #include <adwaita.h>
 
 namespace tuxblox {
@@ -53,7 +53,6 @@ private:
     GtkWidget *buildFilterButton();
     GtkWidget *filterCheck(const char *pLabel, bool &flag);
 
-    // What the list is showing now, so a census that says the same thing does not throw the rows away -- rebuilding them ten times a second destroys the row under the pointer before a click can land on it.
     struct RenderedRow {
         int pid = 0;
         bool running = false;
@@ -146,24 +145,18 @@ private:
     Toggle follow_;
     Toggle wrap_;
     Toggle tidy_;
-    // Kept here rather than in the settings file: which lines you want to see while reading one log is not a preference worth carrying to the next run, but it does have to survive moving between sessions.
     LogFilter filter_;
 
     std::unique_ptr<SessionLogReader> pReader_;
     std::string readerCaptured_;
     std::string readerRoblox_;
     std::vector<LogEntry> entries_;
-    // How many of them the filter let through, so the count can say what is being hidden.
     size_t shownEntries_ = 0;
     int selectedPid_ = 0;
-    // Set only when the reader actually scrolls. Working it out from the scrollbar instead latches: the scroll the page asks for is carried out later, so the next tick reads a stale position, decides the reader moved away, and then never scrolls again.
     bool readerScrolledAway_ = false;
-    // A scroll the page asked for, which must not be read back as the reader moving.
     bool selfScrolling_ = false;
-    // Where the view sat at the last move, so the next one can be told from a line arriving.
     LogScrollState lastLogScroll_;
     guint tailScrollIdle_ = 0;
-    // The reader was swapped and what is on screen belongs to the old one, so it is replaced rather than cleared the moment the new one produces anything.
     bool replacingText_ = false;
     std::string renderedQuery_;
     size_t currentMatch_ = 0;

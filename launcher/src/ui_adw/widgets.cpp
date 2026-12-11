@@ -28,7 +28,7 @@
 #include <cstring>
 #include <utility>
 
-// Third Parties
+// third Parties
 #include <adwaita.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 
@@ -46,7 +46,6 @@ static void tb_symbolic_icon_snapshot_symbolic(GtkSymbolicPaintable *pPaintable,
     graphene_rect_t bounds;
     graphene_rect_init(&bounds, 0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height));
     GtkSnapshot *pGtkSnapshot = GTK_SNAPSHOT(pSnapshot);
-    // The PNG only decides where the icon is; its colour always comes from the text around it
     gtk_snapshot_push_mask(pGtkSnapshot, GSK_MASK_MODE_ALPHA);
     gtk_snapshot_append_scaled_texture(pGtkSnapshot, pSelf->pTexture, GSK_SCALING_FILTER_TRILINEAR, &bounds);
     gtk_snapshot_pop(pGtkSnapshot);
@@ -105,13 +104,11 @@ namespace tuxblox {
 
 namespace {
 
-// The dark theme's tokens, kept in assets/theme-tokens.css so a colour is edited as CSS rather than as a C string.
 std::string themeTokens() {
     return std::string(reinterpret_cast<const char *>(kAssetThemeTokens), kAssetThemeTokensLen);
 }
 
 const char LauncherStyles[] =
-    // libadwaita puts a pencil on every editable row, from an icon theme TuxBlox does not ship, so it drew as a broken-image box
     ".editable-area > .edit-icon { -gtk-icon-size: 0; min-width: 0; min-height: 0; padding: 0; margin: 0; opacity: 0; }\n"
     "button.launch-green { background-color: @success_bg_color; color: @success_fg_color; }\n"
     "button.launch-green:hover { background-image: image(alpha(white, 0.1)); }\n"
@@ -122,10 +119,8 @@ const char LauncherStyles[] =
     "button.update-button { min-height: 0; min-width: 0; padding: 5px; background-color: @warning_bg_color; color: @warning_fg_color; }\n"
     "button.update-button:hover { background-image: image(alpha(white, 0.15)); }\n"
     "button.update-button:active { background-image: image(alpha(black, 0.1)); }\n"
-    // Deliberately not the monospace family: TuxBlox ships no monospace font, so that family is whatever the machine happens to have, and a version number needs no fixed width anyway
     "button.session-open { font-size: 0.8rem; min-height: 0; padding: 2px 11px; }\n"
     "label.version-meta { font-size: 0.75rem; line-height: 1.0; }\n"
-    // The welcome tour's theme previews: one element each, the sidebar's colour hard-stopped against the page's
     "box.theme-swatch { min-height: 34px; border-radius: 6px; box-shadow: inset 0 0 0 1px @card_shade_color; }\n"
     "box.theme-swatch-dark { background: linear-gradient(to right, #0e1117 0%, #0e1117 30%, #0a0c11 30%, #0a0c11 100%); }\n"
     "box.theme-swatch-grey { background: linear-gradient(to right, #303030 0%, #303030 30%, #242424 30%, #242424 100%); }\n"
@@ -133,13 +128,10 @@ const char LauncherStyles[] =
     "button.theme-tile { padding: 6px; }\n"
     "button.theme-tile:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }\n";
 
-// The structural panes paint the window colour over the whole area, which would bury the snow drawn behind them. Only the panes are cleared; every surface that carries content keeps the see-through colour the palette gives it.
 const char ChristmasStyles[] =
     "navigation-split-view, navigation-split-view > page, toolbarview, toolbarview > box, stack { background-color: transparent; }\n"
     "navigation-split-view > page > toolbarview > box > stack { background-color: transparent; }\n"
-    // The window is the only solid surface left, so the depth every pane is tinted over comes from here
     "window.background { background-image: radial-gradient(ellipse at 18% -12%, #131f36 0%, rgba(19, 31, 54, 0) 55%), linear-gradient(160deg, #080d18 0%, #04060a 55%, #0a1019 100%); }\n"
-    // What makes a pane read as glass rather than as a darker box: a sheen down its face, a lit top edge and a brighter rim
     ".card, list.boxed-list, list.boxed-list-separate > row { background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.13); }\n";
 
 } // namespace
@@ -240,7 +232,6 @@ bool SystemDark = false;
 } // namespace
 
 void captureSystemColourScheme() {
-    // Read while the scheme is still the desktop's, so forcing one later cannot overwrite the answer.
     SystemDark = adw_style_manager_get_dark(adw_style_manager_get_default()) != FALSE;
 }
 
@@ -257,7 +248,6 @@ void applyLauncherTheme(const std::string &wanted) {
     const std::string theme = launcherThemeFor(wanted);
     applyTheme(theme);
 
-    // The buttons are the launcher's own and are the same in every theme, so they are loaded once and left alone
     static bool installed = false;
     if (!installed) {
         installed = true;
@@ -274,7 +264,6 @@ void applyLauncherTheme(const std::string &wanted) {
         g_object_unref(pProvider);
     }
 
-    // Reloaded on every theme change rather than installed once, because it has to come back off again when the theme changes away from Christmas
     static GtkCssProvider *pSeasonal = nullptr;
     if (pSeasonal == nullptr) {
         pSeasonal = gtk_css_provider_new();
@@ -320,7 +309,6 @@ void showNotice(GtkWidget *pParent, const std::string &heading, const std::strin
 
 void confirmDestructive(GtkWidget *pParent, const std::string &heading, const std::string &body,
                         const std::string &confirmLabel, std::function<void()> onConfirm) {
-    // Escape and the close both leave onConfirm unrun, which is what makes them count as cancelling.
     adw_dialog_present(buildDialog(heading, body,
                                    {{i18n::tr("Cancel"), nullptr, nullptr},
                                     {confirmLabel, "destructive-action", std::move(onConfirm)}}),

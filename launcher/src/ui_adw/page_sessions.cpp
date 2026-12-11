@@ -41,8 +41,6 @@ namespace tuxblox {
 
 namespace {
 
-// The log is read as columns, so it is pinned to the face TuxBlox ships rather than to whatever the machine calls monospace -- on some that is a font which draws a 7 as a bare slash.
-// Carried in the page's own provider rather than the palette's, because the palette is skipped entirely on the grey theme and these are structural rather than decorative.
 void installPageStyles() {
     static bool done = false;
     if (done) return;
@@ -143,7 +141,6 @@ SessionsPage::SessionsPage(App &app) : app_(app) {
     gtk_box_append(GTK_BOX(pColumns), gtk_separator_new(GTK_ORIENTATION_VERTICAL));
     gtk_box_append(GTK_BOX(pColumns), buildLogPane());
 
-    // The page carries a bar of its own, which runs straight into the window's without a line between them.
     pRoot_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_append(GTK_BOX(pRoot_), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
     gtk_box_append(GTK_BOX(pRoot_), pColumns);
@@ -155,7 +152,6 @@ GtkWidget *SessionsPage::widget() const {
 
 GtkWidget *SessionsPage::buildList() {
     GtkWidget *pColumn = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    // A floor, not a fixed width: the window can be taken down to 640 across and the list has to give way rather than hold it open.
     gtk_widget_set_size_request(pColumn, 292, -1);
 
     pListBox_ = gtk_list_box_new();
@@ -344,7 +340,6 @@ void SessionsPage::drawChart(GtkDrawingArea *, cairo_t *pCairo, int width, int h
         top = std::max(top, value);
         floorValue = std::min(floorValue, value);
     }
-    // Scaled between what it actually reached, or a line that never left its band would read as flat.
     const double span = top - floorValue > 1.0 ? (top - floorValue) * 1.15 : 1.0;
     floorValue -= (span - (top - floorValue)) / 2.0;
 
@@ -609,7 +604,6 @@ void SessionsPage::reconcileReader(const AppSnapshot &snap) {
     }
     if (pSession == nullptr) return;
 
-    // Once a session is over, TuxBlox appends Roblox's log onto the end of its own and deletes the original -- so the capture alone is the whole thing, and going on reading both would show Roblox's half a second time. The file going is what says that has happened: the merge runs after the session, so dropping it on the session ending instead emptied the pane of everything Roblox wrote until it did.
     const std::string wantCaptured = pSession->capturedLogPath;
     const bool merged = !pSession->running && !pSession->robloxLogPath.empty() &&
                         !std::filesystem::exists(pSession->robloxLogPath);
@@ -618,11 +612,9 @@ void SessionsPage::reconcileReader(const AppSnapshot &snap) {
     if (pReader_ != nullptr && wantCaptured == readerCaptured_ && wantRoblox == readerRoblox_) return;
 
     pReader_ = std::make_unique<SessionLogReader>(wantCaptured, wantRoblox);
-    // Which file is being read is not something to spend a line on, but it is what somebody filing a bug report needs, so it stays within reach.
     gtk_widget_set_tooltip_text(GTK_WIDGET(pName_), pReader_->describeSources().c_str());
     readerCaptured_ = wantCaptured;
     readerRoblox_ = wantRoblox;
-    // Emptying the pane here would leave it blank until the new reader produces something, which reads as the log vanishing and coming back. A reader with no files to read has nothing coming, so that one is emptied at once.
     if (wantCaptured.empty() && wantRoblox.empty()) {
         entries_.clear();
         shownEntries_ = 0;
@@ -648,9 +640,6 @@ void SessionsPage::showEntries() {
     shownEntries_ = 0;
     for (const LogEntry &entry : entries_) appendEntry(entry);
     applyFind();
-    // Rebuilding puts the view back at the top, which is nowhere anybody wants to be. Scrolling here
-    // rather than from an idle callback keeps it in the same frame as the rebuild, so the top is
-    // never drawn; scroll_to_mark is made for this and completes once the new lines are laid out.
     readerScrolledAway_ = false;
     scrollToTail();
 }
@@ -765,25 +754,19 @@ void SessionsPage::update(const AppSnapshot &snap) {
         renderedEmpty_ = shown.emptyMessage;
     }
 
-    // Somebody asked for a particular session, from Home or from a launch; that outranks whatever was being read.
     const int requested = app_.takeSessionToShow();
     if (requested != 0) selectSession(requested);
 
-    // Nothing is selected yet, so the newest running session is a better first thing to look at than an empty pane.
     if (selectedPid_ == 0 && !shown.running.empty()) selectSession(shown.running.back().pid);
     if (!sameShape) highlightSelectedRow();
     refreshHeader(snap);
     if (selectedPid_ != 0) reconcileReader(snap);
 
-    // Reading two files is only worth doing while somebody is looking at them; this runs on the window's own tick, which fires for every page whether it is on screen or not.
     if (snap.activeTab != Tab::Sessions || pReader_ == nullptr) return;
 
-    // The button is the whole of it: offering the way back says more plainly than a line of text that following has stopped.
     gtk_widget_set_visible(pJumpToEnd_, follow_.on && readerScrolledAway_);
 
     std::vector<LogEntry> fresh = pReader_->pump();
-    // A file that was cleared or replaced is about to hand back everything already on screen, and a
-    // reader swapped for another replaces it the moment that one has something to show.
     if (pReader_->startedOver() || (replacingText_ && !fresh.empty())) {
         entries_.clear();
         shownEntries_ = 0;
@@ -1125,9 +1108,6 @@ void SessionsPage::scrollToTail() {
     GtkTextMark *pTail = gtk_text_buffer_get_mark(pBuffer_, "tail");
     if (pTail == nullptr) return;
     gtk_text_buffer_move_mark(pBuffer_, pTail, &end);
-    // Held at the bottom rather than merely brought into view, and finished from an idle: the view
-    // lays its lines out later, so a line arriving as this runs leaves the first attempt short of
-    // the end -- which is what used to leave the reader one line up after asking for the end.
     selfScrolling_ = true;
     gtk_text_view_scroll_to_mark(pLog_, pTail, 0.0, TRUE, 0.0, 1.0);
     if (tailScrollIdle_ == 0) tailScrollIdle_ = g_idle_add(finishTailScroll, this);
@@ -1160,7 +1140,6 @@ void SessionsPage::onLogClick(GtkGestureClick *pGesture, int presses, double x, 
     gtk_text_iter_set_line_offset(&start, 0);
     if (!gtk_text_iter_ends_line(&end)) gtk_text_iter_forward_to_line_end(&end);
     gtk_text_buffer_select_range(pSelf->pBuffer_, &start, &end);
-    // Claimed, or the view's own word selection runs straight after and replaces it.
     gtk_gesture_set_state(GTK_GESTURE(pGesture), GTK_EVENT_SEQUENCE_CLAIMED);
 }
 
@@ -1169,9 +1148,6 @@ void SessionsPage::onLogPositionChanged(GtkAdjustment *pPosition, gpointer data)
     const LogScrollState now{gtk_adjustment_get_upper(pPosition),
                              gtk_adjustment_get_page_size(pPosition),
                              gtk_adjustment_get_value(pPosition)};
-    // Our own scroll, carried out after we asked for it. Reading it back as the reader moving is
-    // what stopped the log following its own tail. Still recorded, or the reader's next move would
-    // be compared against where the view sat before this one and dismissed as the range changing.
     if (pSelf->selfScrolling_) {
         pSelf->lastLogScroll_ = now;
         return;

@@ -25,7 +25,7 @@
 
 namespace fs = std::filesystem;
 
-// Writes a NUL-delimited blob, the shape /proc/<pid>/cmdline and environ use.
+// writes a NUL-delimited blob, the shape /proc/<pid>/cmdline and environ use.
 static void writeNulJoined(const fs::path& p, const std::vector<std::string>& parts) {
     std::ofstream f(p, std::ios::binary);
     for (const auto& s : parts) {
@@ -57,9 +57,6 @@ static void makeMacProcEntry(const fs::path& procRoot, const std::string& pid,
 int main() {
     using namespace tuxblox;
 
-    // Image-name extraction: cut at the first ".exe", not the first space --
-    // the image path contains spaces, and later arguments contain further
-    // ".exe" paths.
     assert(wineImageNameFromCmdline("C:\\users\\user\\RobloxStudioBeta.exe") ==
            "robloxstudiobeta.exe");
     assert(wineImageNameFromCmdline("C:\\Program Files\\Roblox Studio\\RobloxStudioBeta.exe -foo") ==
@@ -80,10 +77,10 @@ int main() {
     const std::string wanted = (tmp / "runtime" / "pfx").string();
     const std::string other  = (tmp / "otherprefix" / "pfx").string();
 
-    // Nothing running at all.
+    // nothing running at all.
     assert(!prefixHasSessionHolderIn(procRoot.string(), wanted));
 
-    // Non-numeric /proc entries are skipped, not treated as pids.
+    // non-numeric /proc entries are skipped, not treated as pids.
     fs::create_directories(procRoot / "self");
     assert(!prefixHasSessionHolderIn(procRoot.string(), wanted));
 
@@ -91,22 +88,19 @@ int main() {
     makeProcEntry(procRoot, "101", "C:\\x\\RobloxStudioBeta.exe", other);
     assert(!prefixHasSessionHolderIn(procRoot.string(), wanted));
 
-    // A process in the right prefix, but not a holder image.
     makeProcEntry(procRoot, "102", "C:\\windows\\system32\\explorer.exe", wanted);
     assert(!prefixHasSessionHolderIn(procRoot.string(), wanted));
 
-    // The real thing.
+    // the real thing.
     makeProcEntry(procRoot, "103", "C:\\x\\RobloxStudioBeta.exe", wanted);
     assert(prefixHasSessionHolderIn(procRoot.string(), wanted));
 
-    // session.cpp sets WINEPREFIX with a trailing slash and normalises it away on
-    // comparison -- both spellings must match.
     assert(prefixHasSessionHolderIn(procRoot.string(), wanted + "/"));
     fs::remove_all(procRoot / "103");
     makeProcEntry(procRoot, "104", "C:\\x\\RobloxStudioBeta.exe", wanted + "/");
     assert(prefixHasSessionHolderIn(procRoot.string(), wanted));
 
-    // The installer counts as a holder too (SESSION_HOLDER_IMAGES).
+    // the installer counts as a holder too (SESSION_HOLDER_IMAGES).
     fs::remove_all(procRoot / "104");
     makeProcEntry(procRoot, "105", "C:\\x\\RobloxStudioInstaller.exe", wanted);
     assert(prefixHasSessionHolderIn(procRoot.string(), wanted));
@@ -114,9 +108,6 @@ int main() {
     // A missing /proc root is "nothing running", not an error.
     assert(!prefixHasSessionHolderIn((tmp / "nope").string(), wanted));
 
-    // collectPrefixPidsIn(): everything in the prefix, not just the four
-    // session-holder images -- Terminate has to take wineserver and the Wine
-    // services down too, or the prefix is left half-alive.
     {
         const fs::path killRoot = tmp / "proc_kill";
         fs::create_directories(killRoot);
@@ -130,14 +121,10 @@ int main() {
         std::sort(pids.begin(), pids.end());
         assert((pids == std::vector<int>{10, 11, 12}));
 
-        // A prefix nothing is running in yields nothing rather than everything.
         assert(collectPrefixPidsIn(killRoot.string(), (tmp / "nope").string()).empty());
-        // An empty prefix must never match every process on the machine.
         assert(collectPrefixPidsIn(killRoot.string(), "").empty());
     }
 
-    // prefixSessions(): counts and pids per app, which the Home cards and the
-    // Stop buttons both read.
     {
         const fs::path censusRoot = tmp / "proc_census";
         fs::create_directories(censusRoot);
@@ -157,10 +144,9 @@ int main() {
         assert((studioPids == std::vector<int>{20, 21}));
         assert((sessions.playerPids == std::vector<int>{22}));
 
-        // The trailing-slash spelling the layer sets WINEPREFIX with must match.
+        // the trailing-slash spelling the layer sets WINEPREFIX with must match.
         assert(prefixSessionsIn(censusRoot.string(), wanted + "/").studio == 2);
 
-        // An installer alone is not a session, but it is still a holder.
         fs::remove_all(censusRoot / "20");
         fs::remove_all(censusRoot / "21");
         fs::remove_all(censusRoot / "22");
@@ -173,27 +159,20 @@ int main() {
         PrefixSessions none = prefixSessionsIn((tmp / "nope").string(), wanted);
         assert(none.player == 0 && none.studio == 0 && none.installers == 0);
 
-        // An empty prefix must never match every process on the machine.
         PrefixSessions empty = prefixSessionsIn(censusRoot.string(), "");
         assert(empty.player == 0 && empty.studio == 0 && empty.installers == 0);
     }
 
-    // An environ that cannot be read is "not ours", never a match -- it is how
-    // another user's processes and kernel threads look.
     {
         const fs::path blindRoot = tmp / "proc_blind";
         fs::create_directories(blindRoot / "30");
         writeNulJoined(blindRoot / "30" / "cmdline", {"C:\\x\\RobloxPlayerBeta.exe"});
-        // No environ file at all.
+        // no environ file at all.
         assert(prefixSessionsIn(blindRoot.string(), wanted).player == 0);
         assert(!prefixHasSessionHolderIn(blindRoot.string(), wanted));
     }
 
-    // envValueFromEnviron(): the general form wineprefixFromEnviron now uses.
     {
-        // Built up rather than written as one literal: a NUL inside a string
-        // literal needs an exact byte count, which is a silent bug waiting to
-        // happen every time the test is edited.
         std::string blob;
         for (const char* entry : {"PATH=/usr/bin", "TUXBLOX_PREFIX=/opt/tb/runtime", "HOME=/root"}) {
             blob += entry;
@@ -202,13 +181,9 @@ int main() {
         assert(envValueFromEnviron(blob, "TUXBLOX_PREFIX") == "/opt/tb/runtime");
         assert(envValueFromEnviron(blob, "PATH") == "/usr/bin");
         assert(envValueFromEnviron(blob, "MISSING").empty());
-        // A key that is only a prefix of a real one must not match it.
         assert(envValueFromEnviron(blob, "TUXBLOX").empty());
     }
 
-    // layerProcessesForIn(): which compatibility-layer process is driving which
-    // session. Identified by the resolved /proc/<pid>/exe rather than by argv[0],
-    // so a different spelling of the same path still matches.
     {
         const fs::path layerRoot = tmp / "proc_layer";
         const fs::path installDir = tmp / "install";
@@ -232,15 +207,13 @@ int main() {
         makeLayerEntry("41", layerBinary, "/v/RobloxPlayerBeta.exe", prefixEnv);
         makeLayerEntry("42", layerBinary, "/v/RobloxStudioBeta.exe", prefixEnv);
 
-        // Another install's layer process, same image, must be left alone --
-        // stopping Studio here must not stop Studio there.
         const fs::path otherInstall = tmp / "install2";
         const fs::path otherBinary = otherInstall / "compat" / "main";
         fs::create_directories(otherBinary.parent_path());
         std::ofstream(otherBinary) << "another install";
         makeLayerEntry("43", otherBinary, "/v/RobloxStudioBeta.exe", (otherInstall / "runtime").string());
 
-        // The same binary, pointed at a different drive by TUXBLOX_PREFIX.
+        // the same binary, pointed at a different drive by TUXBLOX_PREFIX.
         makeLayerEntry("44", layerBinary, "/v/RobloxStudioBeta.exe", (tmp / "elsewhere").string());
 
         // A Roblox process itself is not a layer process.
@@ -255,17 +228,13 @@ int main() {
                                                      LaunchTarget::Player);
         assert((player == std::vector<int>{41}));
 
-        // An install reached through a symlink still matches. /proc/<pid>/exe is
-        // fully resolved, so comparing it against an unresolved install path finds
-        // nothing, every Stop falls back to killing Roblox outright, and the layer
-        // then exits non-zero -- which is the crash window this exists to avoid.
         const fs::path linkedInstall = tmp / "install-link";
         fs::create_directory_symlink(installDir, linkedInstall);
         std::vector<int> viaLink = layerProcessesForIn(layerRoot.string(), linkedInstall.string(),
                                                       LaunchTarget::Player);
         assert((viaLink == std::vector<int>{41}));
 
-        // Nothing running for an install with no processes at all.
+        // nothing running for an install with no processes at all.
         assert(layerProcessesForIn(layerRoot.string(), (tmp / "install3").string(),
                                    LaunchTarget::Studio).empty());
         // A missing /proc root is "nothing running", not an error.
@@ -273,9 +242,6 @@ int main() {
                                    LaunchTarget::Studio).empty());
     }
 
-    // Stopping an app with nothing running is a no-op that reports zero, not an
-    // error -- the census a click acts on is up to a second old, so it can
-    // always race a session that just exited.
     {
         const fs::path quietInstall = tmp / "install_quiet";
         fs::create_directories(quietInstall / "runtime" / "pfx");
@@ -283,10 +249,6 @@ int main() {
         assert(stopPrefixSessions(quietInstall.string(), LaunchTarget::Studio) == 0);
     }
 
-    // layerProcessForSessionIn(): which layer process owns ONE session, so Stop can
-    // close that session and leave the others alone. Found by walking /proc parentage
-    // up from the Roblox process, because the layer's child is not always Roblox
-    // itself -- in virtual-desktop mode it is explorer, which then starts Roblox.
     {
         const fs::path sessRoot = tmp / "proc_session";
         const fs::path installDir = tmp / "install";

@@ -26,7 +26,6 @@ namespace fs = std::filesystem;
 namespace tuxblox {
 
 namespace {
-// An environment variable naming a folder is only usable when it is absolute, the same rule TUXBLOX_ROOT follows.
 const char* absoluteEnv(const char* name) {
     const char* value = std::getenv(name);
     if (value == nullptr || value[0] == '\0') return nullptr;

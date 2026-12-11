@@ -3,8 +3,9 @@
 #	path = compat/wine
 #	url = https://github.com/ValveSoftware/wine
 [submodule "compat/dxvk"]
-	path = compat/submodules/dxvk
-	url = https://github.com/doitsujin/dxvk.git
+	path = compat/dxvk
+	url = https://github.com/tuxblox/dxvk
+	branch = tuxblox
 [submodule "compat/openvr"]
 	path = compat/submodules/openvr
 	url = https://github.com/ValveSoftware/openvr
@@ -158,3 +159,12 @@
 [submodule "shared/ui/submodules/gtk"]
 	path = shared/ui/submodules/gtk
 	url = https://gitlab.gnome.org/GNOME/gtk
+[submodule "compat/submodules/glslang-externals/spirv-tools"]
+	path = compat/submodules/glslang-externals/spirv-tools
+	url = https://github.com/KhronosGroup/SPIRV-Tools.git
+[submodule "compat/submodules/glslang-externals/spirv-headers"]
+	path = compat/submodules/glslang-externals/spirv-headers
+	url = https://github.com/KhronosGroup/SPIRV-Headers.git
+[submodule "compat/submodules/glslang-externals/googletest"]
+	path = compat/submodules/glslang-externals/googletest
+	url = https://github.com/google/googletest.git

@@ -36,6 +36,7 @@ CARGO_DIR ?= $(HOME)/.cargo-tuxblox
 BUILD := $(ROOT)/build
 ART := $(BUILD)/.artifacts
 PROTON := $(ART)/proton
+GLSLANG_EXT := $(ROOT)/compat/submodules/glslang-externals
 UI_SUBMODULES := $(shell ls -d $(ROOT)/shared/ui/submodules/*/ 2>/dev/null | head -1)
 UI_REVS := $(shell git -C $(ROOT) ls-files --stage shared/ui/submodules 2>/dev/null | awk '{n=split($$4,p,"/"); print p[n]"="substr($$2,1,12)}' | tr '\n' ' ')
 UI_DIST := $(ART)/ui
@@ -49,7 +50,7 @@ ROSEMARY := $(NATIVE)/compat/rosemary
 DARWIN_BUNDLE := $(NATIVE)/compat/minidarwin-x86_64.bundle
 UI := $(UI_DIST)/ui-stack-x86_64.tar.zst
 LIBS := $(ART)/shared/lib/libcurl.a
-PATCHES := $(ART)/.patches
+SUBMODULES := $(ART)/.submodules
 PODMAN := $(ART)/.podman
 
 COMPAT_VERSION := $(shell cat compat/VERSION 2>/dev/null)
@@ -312,9 +313,18 @@ $(PODMAN): Containerfile
 	podman build -t tuxblox-builder -f $(ROOT)/Containerfile $(ROOT)
 	@touch $@
 
-$(PATCHES): compat/Makefile.in $(wildcard compat/patches/*/*)
+$(SUBMODULES): .gitmodules
 	@mkdir -p $(dir $@)
-	$(ROOT)/compat/apply-patches.sh
+	@# FEX is 1.4GB and only builds for aarch64 targets, so x86_64 never needs it
+	@set -e; cd $(ROOT); \
+	if [ "$${TARGET_ARCH:-x86_64}" = arm64 ]; then \
+	    git submodule update --init --force -- compat; \
+	else \
+	    git config -f .gitmodules --get-regexp '^submodule\..*\.path$$' | awk '{print $$2}' | \
+	        grep '^compat/' | grep -v '/FEX$$' | \
+	        xargs -r git submodule update --init --force --; \
+	fi; \
+	git submodule update --init -- shared
 	@touch $@
 
 LIBS_SUBMODULES := shared/crypto/openssl:OPENSSL_COMMIT shared/network/libcurl:CURL_COMMIT \
@@ -1070,35 +1080,34 @@ export BUILD_ENTRY_POINT
 
 define prepare_layer
 	@mkdir -p $(PROTON)
-	bash $(ROOT)/shared/tools/fetch-sources.sh --manifest $(ROOT)/compat/crypto \
-	    --sources-dir $(ROOT)/compat/sources/crypto --label "layer crypto"
-	@set -e; . $(ROOT)/compat/crypto/versions.env; \
-	mkdir -p $(ROOT)/compat/sources/crypto/src; \
-	for p in gmp-$$GMP_VERSION nettle-$$NETTLE_VERSION libtasn1-$$LIBTASN1_VERSION gnutls-$$GNUTLS_VERSION; do \
-	    [ -d "$(ROOT)/compat/sources/crypto/src/$$p" ] && continue; \
-	    echo ":: Extracting $$p"; \
-	    tar -xf $(ROOT)/compat/sources/crypto/$$p.tar.* -C $(ROOT)/compat/sources/crypto/src; \
-	    d=$(ROOT)/compat/sources/crypto/src/$$p; \
-	    find $$d -name aclocal.m4 -exec touch {} +; \
-	    find $$d -name configure -exec touch {} +; \
-	    find $$d -name 'config.h.in' -exec touch {} +; \
-	    find $$d -name 'Makefile.in' -exec touch {} +; \
+	@# git records no mtimes, so autotools would regenerate configure
+	@set -e; for d in gmp nettle libtasn1 gnutls; do \
+	    s=$(ROOT)/compat/$$d; \
+	    find $$s -name aclocal.m4 -exec touch {} +; \
+	    find $$s -name configure -exec touch {} +; \
+	    find $$s -name 'config.h.in' -exec touch {} +; \
+	    find $$s -name 'Makefile.in' -exec touch {} +; \
 	done
 	cd $(PROTON) && $(ROOT)/compat/configure.sh --enable-ccache
 	cd $(PROTON) && make -j$(JOBS) TUXBLOX_COMPAT_VERSION=$(COMPAT_VERSION) all-source
+	@# the submodules pin what known_good.json names, so update_glslang_sources.py never runs
+	@set -e; for d in spirv-tools spirv-headers googletest; do \
+	    [ -n "$$(ls -A $(GLSLANG_EXT)/$$d 2>/dev/null)" ] || \
+	        { printf '!! %s is empty. Run: git submodule update --init %s\n' "$(GLSLANG_EXT)/$$d" "$(GLSLANG_EXT)/$$d" >&2; exit 1; }; \
+	done
 	cd $(PROTON)/src-glslang && rm -rf External/spirv-tools External/googletest && \
-	    key=$$(sha256sum known_good.json | cut -c1-16); \
-	    cache=$(ROOT)/compat/sources/glslang-externals-$$key.tar; \
-	    if [ -f "$$cache" ]; then echo ":: Using cached glslang externals"; tar -xf "$$cache"; \
-	    else python3 update_glslang_sources.py && mkdir -p "$$(dirname "$$cache")" && \
-	        tar -cf "$$cache.part" External && mv -f "$$cache.part" "$$cache" && \
-	        echo ":: Cached glslang externals for future builds"; fi
+	    mkdir -p External/spirv-tools/external/spirv-headers External/googletest && \
+	    cp -a $(GLSLANG_EXT)/spirv-tools/. External/spirv-tools/ && \
+	    cp -a $(GLSLANG_EXT)/spirv-headers/. External/spirv-tools/external/spirv-headers/ && \
+	    cp -a $(GLSLANG_EXT)/googletest/. External/googletest/ && \
+	    rm -rf External/spirv-tools/.git External/spirv-tools/external/spirv-headers/.git External/googletest/.git
+	cd compat/dxvk && git submodule update --init --recursive
 	cd compat/submodules/dxvk-nvapi && git submodule update --init --recursive
 	cd $(PROTON) && make wine-x86_64-configure TUXBLOX_COMPAT_VERSION=$(COMPAT_VERSION)
 	cd $(PROTON)/obj-wine-x86_64 && make nls/locale.nls
 endef
 
-$(COMPAT): $(COMPAT_SRC) $(PATCHES) $(LIBS) $(LAUNCHER) $(WEBVIEW) | $(PODMAN)
+$(COMPAT): $(COMPAT_SRC) $(SUBMODULES) $(LIBS) $(LAUNCHER) $(WEBVIEW) | $(PODMAN)
 	$(prepare_layer)
 	cd $(PROTON) && make -j$(JOBS) TUXBLOX_COMPAT_VERSION=$(COMPAT_VERSION)
 	@printf '%s' "$$BUILD_ENTRY_POINT" | bash -s -- $(PROTON)
@@ -1149,7 +1158,7 @@ z.close()' $@ $(ROOT)/$(DARWIN_SPEC) \
 	    $(DARWIN_SRC)/minidarwin-rootfs-x86_64-r21.tar.gz
 
 .PHONY: compat-build
-compat-build: $(COMPAT_SRC) $(PATCHES) $(LIBS) | $(PODMAN)
+compat-build: $(COMPAT_SRC) $(SUBMODULES) $(LIBS) | $(PODMAN)
 	$(prepare_layer)
 	cd $(PROTON) && make -j$(JOBS) TUXBLOX_COMPAT_VERSION=$(COMPAT_VERSION) all-build
 	@echo ":: Compiled, not staged. build/compat is untouched, so run make compat to get a usable layer."
@@ -1337,7 +1346,6 @@ clean:
 
 .PHONY: distclean
 distclean: clean
-	rm -rf compat/sources
 
 .PHONY: help
 help:

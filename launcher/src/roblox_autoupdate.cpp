@@ -77,9 +77,15 @@ std::vector<std::string> updateEnvironment(const std::string& installDir, Launch
     };
 }
 
+bool robloxInstallerDoesFirstInstall(const std::string& installDir, LaunchTarget target) {
+    return scanPrefixVersions(installDir, target).empty();
+}
+
 void runRobloxUpdateCheck(const std::string& installDir, LaunchTarget target,
                            const Settings& settings) {
     if (macclient::servesTarget(target)) return;
+
+    if (robloxInstallerDoesFirstInstall(installDir, target)) return;
 
     const std::optional<std::string> exe = ownExePath();
     if (!canRunUpdateCheck(settings, exe)) {

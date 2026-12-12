@@ -29,7 +29,6 @@ namespace fs = std::filesystem;
 int main() {
     using namespace tuxblox;
 
-    // With a drive on disk, the paths follow the account folder that is in it.
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_account";
         fs::remove_all(base);
@@ -42,7 +41,6 @@ int main() {
     assert(robloxVersionsDir("/home/a/.tuxblox") ==
            "/home/a/.tuxblox/runtime/pfx/drive_c/users/user/AppData/Local/Roblox/Versions");
 
-    // The setting is now the only thing that decides: the program it runs is this one.
     {
         Settings on;
         on.autoUpdateRoblox = true;
@@ -51,12 +49,10 @@ int main() {
         assert(shouldRunUpdateCheck(on));
         assert(!shouldRunUpdateCheck(off));
 
-        // Resolution is /proc/self/exe and nothing else; a readable one is this test binary.
         assert(ownExePath().has_value());
         assert(!ownExePath()->empty());
         assert(ownExePath()->front() == '/');
 
-        // An unresolvable executable skips the check rather than blocking the launch.
         const std::optional<std::string> none;
         const std::optional<std::string> some{"/usr/bin/true"};
         assert(canRunUpdateCheck(on, some));
@@ -65,8 +61,6 @@ int main() {
         assert(!canRunUpdateCheck(off, none));
     }
 
-    // The environment handed to the child names the app being launched, so
-    // --update-roblox resolves the right binaryType.
     {
         const auto player = updateEnvironment("/home/a/.tuxblox", LaunchTarget::Player);
         bool sawApp = false, sawDir = false;
@@ -85,7 +79,26 @@ int main() {
         assert(sawStudio);
     }
 
-    // removeSupersededVersions() deletes the other builds of ONE app, and nothing else.
+    {
+        const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_first";
+        fs::remove_all(base);
+        const fs::path versions = fs::path(robloxVersionsDir(base.string()));
+        fs::create_directories(versions);
+
+        assert(robloxInstallerDoesFirstInstall(base.string(), LaunchTarget::Studio));
+        assert(robloxInstallerDoesFirstInstall(base.string(), LaunchTarget::Player));
+
+        fs::create_directories(versions / "version-studio");
+        FILE* f = fopen((versions / "version-studio" / "RobloxStudioBeta.exe").string().c_str(), "w");
+        assert(f);
+        fclose(f);
+
+        assert(!robloxInstallerDoesFirstInstall(base.string(), LaunchTarget::Studio));
+        // one app being installed says nothing about the other.
+        assert(robloxInstallerDoesFirstInstall(base.string(), LaunchTarget::Player));
+        fs::remove_all(base);
+    }
+
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_prune";
         fs::remove_all(base);
@@ -118,8 +131,6 @@ int main() {
         assert(fs::exists(versions / "version-studio"));        // the other app is never touched
         assert(fs::exists(versions / "version-studio.zip"));
 
-        // An update that installed nothing must not delete anything: the active version is then
-        // one the user chose on purpose.
         makeVersion("version-second", "RobloxPlayerBeta.exe");
         removeSupersededVersions(base.string(), LaunchTarget::Player, "");
         assert(fs::exists(versions / "version-keep"));
@@ -129,8 +140,6 @@ int main() {
     }
 
 
-    // The collection rule is now "what the update just installed, what Roblox points at, and what is
-    // still running". Nothing else survives, and no record of anybody's earlier choice exists to consult.
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_collect";
         fs::remove_all(base);
@@ -153,7 +162,6 @@ int main() {
         fs::remove_all(base);
     }
 
-    // What Roblox has recorded as its own is kept even when the updater just installed another.
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_keepactive";
         fs::remove_all(base);
@@ -178,7 +186,6 @@ int main() {
         fs::remove_all(base);
     }
 
-    // Nothing installed means nothing is superseded, so the whole collection is skipped.
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_noop";
         fs::remove_all(base);
@@ -194,8 +201,6 @@ int main() {
     }
 
 
-    // The collector only ever touches the drive, so a macOS-client app has nothing here to collect
-    // and a build it left in the drive from the Windows days is not the updater's to remove.
     {
         const fs::path base = fs::temp_directory_path() / "tuxblox_test_autoupdate_macplayer";
         fs::remove_all(base);

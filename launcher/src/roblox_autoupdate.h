@@ -28,6 +28,8 @@ std::optional<std::string> ownExePath();
 // where Roblox keeps its installed versions inside the virtual drive.
 std::string robloxVersionsDir(const std::string& installDir);
 
+bool robloxInstallerDoesFirstInstall(const std::string& installDir, LaunchTarget target);
+
 bool shouldRunUpdateCheck(const Settings& settings);
 
 bool canRunUpdateCheck(const Settings& settings, const std::optional<std::string>& exe);

@@ -16,8 +16,6 @@ __pycache__/
 
 .DS_Store
 
-compat/sources/
-
 .vscode/
 .claude/
 .superpowers/

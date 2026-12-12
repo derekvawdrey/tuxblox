@@ -226,7 +226,7 @@ void SettingsPage::buildEnvironment() {
     addRow(card, settingRow(i18n::tr("Preferred graphics card"), "", pGpu_));
 
     toggleRow(card, i18n::tr("Enable VSync"),
-              i18n::tr("Synchronize Roblox's frame rate limit with your monitor's refresh rate, this overrides Roblox's own frame rate setting"),
+              i18n::tr("Synchronize Roblox's frame rate limit with your monitor's refresh rate at the presentation level"),
               &Settings::vsync);
     toggleRow(card, i18n::tr("Parallel shader compilation"),
               i18n::tr("Compile Roblox's shaders using all the available cores on this system's processor"),
@@ -235,7 +235,7 @@ void SettingsPage::buildEnvironment() {
               i18n::tr("Speed up the rendering of web panels using your graphics card"),
               &Settings::webviewGpu);
     toggleRow(card, i18n::tr("Virtual Desktop Mode"),
-              i18n::tr("Run Roblox in a separate window that acts as a desktop"), &Settings::virtualDesktop);
+              i18n::tr("Run Roblox Studio in a separate window that acts as a desktop"), &Settings::virtualDesktop);
 
     pEnvironment_ = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(pEnvironment_), i18n::tr("VARIABLE=value"));

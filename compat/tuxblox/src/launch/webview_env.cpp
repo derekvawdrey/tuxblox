@@ -24,6 +24,9 @@
 namespace tuxblox {
 namespace {
 
+// Renamed by webkitgtk-bundle/package.sh so a host libEGL_mesa.so.0 is not shadowed.
+constexpr const char *kGlvndSoftwareVendor = "tuxbloxsw";
+
 // Distributions disagree on the spelling; only the ones that exist are named.
 constexpr std::array<const char *, 3> HostGbmBackendDirs = {
     "/usr/lib/gbm",
@@ -114,8 +117,8 @@ void setWebviewRelocationEnv(const std::string& bundleDir) {
         setVar("LIBGL_DRIVERS_PATH", bundleDir + "/lib/x86_64-linux-gnu/dri");
         setVar("LIBGL_ALWAYS_SOFTWARE", "1");
         setVar("__EGL_VENDOR_LIBRARY_FILENAMES",
-               bundleDir + "/share/glvnd/egl_vendor.d/50_mesa.json");
-        setVar("__GLX_VENDOR_LIBRARY_NAME", "mesa");
+               bundleDir + "/share/glvnd/egl_vendor.d/99_" + kGlvndSoftwareVendor + ".json");
+        setVar("__GLX_VENDOR_LIBRARY_NAME", kGlvndSoftwareVendor);
     }
 
     // Overwritten, not honoured: an inherited value is what is being corrected.

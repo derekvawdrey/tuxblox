@@ -92,7 +92,7 @@ If you find or suspect a security vulnerability, in TuxBlox or in how it handles
 
 ## 6. Project rules
 
-- **Do not edit** **`compat/changelogs.md`**, **`launcher/changelogs.md`**, **`installer/changelogs.md`**, or **`studio-mcp/changelogs.md`**. Maintainers write changelogs at release time.
+- **Do not write changelogs.** They are not kept in the repository: maintainers write them at release time and they are published with the release.
 - **Do not weaken security features**: integrity verification (Authenticode and signed-code checks), the DLL override allowlist, the root-launch block and similar. Changes here need explicit maintainer approval.
 - **The synthetic machine identity is immutable.** Do not add ways to regenerate, override or rotate it (environment variables, config flags, registry keys, buttons and so on).
 - **Never rebase the compatibility layer onto upstream Wine or Proton.** Upstream fixes are applied by hand by the maintainers.

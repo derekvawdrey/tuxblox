@@ -36,7 +36,8 @@ WINE_DEFAULT_DEBUG_CHANNEL(dwmapi);
 /* Size of one Windows 11 caption button at 100% scale, measured off a window of a known width. */
 #define CAPTION_BUTTON_CX 49
 #define CAPTION_BUTTON_CY 32
-#define DWM_ROUND_RADIUS 8
+/* rosemary's own window corner radius, so both halves round alike. */
+#define DWM_ROUND_RADIUS 10
 #define DWM_ROUND_SMALL_RADIUS 4
 
 

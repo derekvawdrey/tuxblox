@@ -32,6 +32,7 @@
 #include "ui_adw/message_box.h"
 #include "fastflag_file.h"
 #include "versions_manifest.h"
+#include "desktop_integration.h"
 #include "wine_shortcut_export.h"
 #include <ctime>
 #include <optional>
@@ -52,6 +53,7 @@ int runWatchAndLaunch(const std::string& installDir, LaunchTarget target, const 
 
     runRobloxUpdateCheck(installDir, target, settings);
     exportPrefixShortcuts(installDir, selfExePath());
+    claimLaunchAssociations(installDir, target);
     auto extraEnv = launchEnvPairs(settings);
 
     applyFastFlags(installDir, target, settings);

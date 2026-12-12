@@ -26,6 +26,7 @@
 #include "process_name.h"
 #include "roblox_autoupdate.h"
 #include "server_region.h"
+#include "desktop_integration.h"
 #include "wine_shortcut_export.h"
 #include <cstdio>
 #include "settings.h"
@@ -46,6 +47,7 @@ int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, c
     runRobloxUpdateCheck(installDir, target, settings);
     applyFastFlags(installDir, target, settings);
     exportPrefixShortcuts(installDir, selfExePath());
+    claimLaunchAssociations(installDir, target);
 
     const std::vector<std::string> extraEnv = launchEnvPairs(settings);
 

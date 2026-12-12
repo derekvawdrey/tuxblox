@@ -214,6 +214,9 @@ flatpak: $(TUXBLOX_ICONS)
 	done
 	install -Dm644 packaging/flatpak/net.tuxblox.TuxBlox.metainfo.xml \
 	    $(FLATPAK_DEST)/share/metainfo/net.tuxblox.TuxBlox.metainfo.xml
+	@# Without this the place entry above names types no database defines, so no Roblox file matches it
+	install -Dm644 packaging/flatpak/net.tuxblox.TuxBlox.mime.xml \
+	    $(FLATPAK_DEST)/share/mime/packages/net.tuxblox.TuxBlox.xml
 	for s in 128 256 512; do \
 	    install -Dm644 $(ASSETS_DIR)/tuxblox/$${s}x$${s}.png \
 	        $(FLATPAK_DEST)/share/icons/hicolor/$${s}x$${s}/apps/net.tuxblox.TuxBlox.png; \

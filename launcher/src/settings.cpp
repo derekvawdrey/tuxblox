@@ -118,6 +118,7 @@ Settings loadSettings(const std::string& installDir) {
         settings.parallelShaderCompile = j.value("parallel_shader_compile", true);
         settings.minimizeToBackground = j.value("minimize_to_background", false);
         settings.autoUpdateRoblox = j.value("auto_update_roblox", true);
+        settings.setDefaultHandler = j.value("set_default_handler", true);
         settings.gpu = j.value("gpu", std::string(""));
         settings.discordRpc = j.value("discord_rpc", false);
         settings.serverRegionNotify = j.value("server_region_notify", false);
@@ -162,6 +163,7 @@ void saveSettings(const std::string& installDir, const Settings& settings) {
         j["parallel_shader_compile"] = settings.parallelShaderCompile;
         j["minimize_to_background"] = settings.minimizeToBackground;
         j["auto_update_roblox"] = settings.autoUpdateRoblox;
+        j["set_default_handler"] = settings.setDefaultHandler;
         j["gpu"] = settings.gpu;
         j["discord_rpc"] = settings.discordRpc;
         j["server_region_notify"] = settings.serverRegionNotify;

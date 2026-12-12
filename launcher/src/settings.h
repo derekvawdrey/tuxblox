@@ -51,6 +51,7 @@ struct Settings {
     bool parallelShaderCompile = true;
     bool minimizeToBackground = false;
     bool autoUpdateRoblox = true;
+    bool setDefaultHandler = true;
     std::string theme = "system";
     // the welcome tour is shown once; absent means unseen.
     bool welcomeSeen = false;

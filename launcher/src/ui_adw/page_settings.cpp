@@ -23,6 +23,7 @@
 #include "i18n.h"
 #include "open_url.h"
 #include "seasonal.h"
+#include "session_facts.h"
 #include "packaged_form.h"
 #include "version.h"
 #include "widgets.h"
@@ -205,6 +206,11 @@ void SettingsPage::buildLauncher() {
 
     toggleRow(card, i18n::tr("Automatic Roblox updates"),
               i18n::tr("Install a new Roblox version when one is out"), &Settings::autoUpdateRoblox);
+
+    if (!isFlatpak()) {
+        toggleRow(card, i18n::tr("Set TuxBlox as the default for Roblox protocols and files"), "",
+                  &Settings::setDefaultHandler);
+    }
 }
 
 void SettingsPage::buildEnvironment() {

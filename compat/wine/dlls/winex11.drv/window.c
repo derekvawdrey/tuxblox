@@ -3891,6 +3891,7 @@ static BOOL defer_first_map( struct x11drv_win_data *data, BOOL activate )
 {
     if (data->map_released) return FALSE;
     if (data->embedded) return FALSE;  /* an embedder decides when its client appears */
+    if (data->hwnd == NtUserGetDesktopWindow()) return FALSE;  /* the flush never lists the desktop window */
     if (!data->map_deferred)
     {
         data->map_deferred = 1;

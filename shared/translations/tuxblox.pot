@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TuxBlox\n"
 "Report-Msgid-Bugs-To: cherry@tuxblox.net\n"
-"POT-Creation-Date: 2026-12-07 21:35+0300\n"
+"POT-Creation-Date: 2026-12-12 14:13+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -65,9 +65,6 @@ msgstr ""
 msgid "Advanced"
 msgstr ""
 
-msgid "Allow"
-msgstr ""
-
 msgid "Always send crash reports"
 msgstr ""
 
@@ -78,12 +75,6 @@ msgid "An unknown error has occurred which has crashed TuxBlox.\n"
 msgstr ""
 
 msgid "Anti-aliasing"
-msgstr ""
-
-msgid "Ask"
-msgstr ""
-
-msgid "Ask shows a prompt each time. Allow or Block skips it."
 msgstr ""
 
 msgid "Assertion failed"
@@ -105,9 +96,6 @@ msgstr ""
 msgid "Automatically close this window whenever Roblox starts"
 msgstr ""
 
-msgid "Block"
-msgstr ""
-
 msgid "Breakpoint"
 msgstr ""
 
@@ -121,12 +109,6 @@ msgid "Cancelled."
 msgstr ""
 
 msgid "Cancelled. Cleaning up..."
-msgstr ""
-
-msgid "Change Roblox channel?"
-msgstr ""
-
-msgid "Channel"
 msgstr ""
 
 msgid "Check that you can write to that folder and try again."
@@ -156,9 +138,6 @@ msgid "Clear client cache"
 msgstr ""
 
 msgid "Clear the client cache?"
-msgstr ""
-
-msgid "Client"
 msgstr ""
 
 msgid "Close"
@@ -300,7 +279,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-msgid "Download"
+msgid "Download this client again, or remove it"
 msgstr ""
 
 msgid "Downloading Roblox Player"
@@ -848,10 +827,6 @@ msgid ""
 "so there is nothing to install."
 msgstr ""
 
-#, c++-format
-msgid "Roblox is trying to change your channel from <b>{0}</b> to <b>{1}</b>."
-msgstr ""
-
 msgid "Roblox is up to date"
 msgstr ""
 
@@ -864,7 +839,7 @@ msgstr ""
 msgid "Run \"flatpak update\" to install it."
 msgstr ""
 
-msgid "Run Roblox in a separate window that acts as a desktop"
+msgid "Run Roblox Studio in a separate window that acts as a desktop"
 msgstr ""
 
 msgid "Running"
@@ -913,6 +888,9 @@ msgid "Session log for {0} {1} (PID {2})"
 msgstr ""
 
 msgid "Sessions"
+msgstr ""
+
+msgid "Set TuxBlox as the default for Roblox protocols and files"
 msgstr ""
 
 msgid "Settings"
@@ -969,15 +947,12 @@ msgstr ""
 msgid "Stopping…"
 msgstr ""
 
-msgid "Storage"
-msgstr ""
-
 msgid "Studio"
 msgstr ""
 
 msgid ""
-"Synchronize Roblox's frame rate limit with your monitor's refresh rate, this "
-"overrides Roblox's own frame rate setting"
+"Synchronize Roblox's frame rate limit with your monitor's refresh rate at "
+"the presentation level"
 msgstr ""
 
 msgid "System language"
@@ -1073,10 +1048,6 @@ msgstr ""
 
 #, c++-format
 msgid "This is not valid JSON: {0}"
-msgstr ""
-
-#, c++-format
-msgid "To always allow or block channel changes, set it in <u>{0}</u>."
 msgstr ""
 
 msgid "TuxBlox"
@@ -1334,9 +1305,6 @@ msgid "Website"
 msgstr ""
 
 msgid "What's new"
-msgstr ""
-
-msgid "When Roblox changes your channel"
 msgstr ""
 
 msgid "Would you like to update?"

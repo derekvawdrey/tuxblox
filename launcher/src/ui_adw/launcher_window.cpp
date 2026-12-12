@@ -38,7 +38,6 @@
 #include "page_home.h"
 #include "page_sessions.h"
 #include "page_settings.h"
-#include "page_client.h"
 #include "snow.h"
 #include "welcome_tour.h"
 #include "welcome_tour_state.h"
@@ -400,7 +399,6 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
 
     addPage(*pUi, Tab::Start, i18n::tr("Home"), kAssetHome, kAssetHomeLen, false, std::make_unique<HomePage>(app, pUi->installDir));
     addPage(*pUi, Tab::Sessions, i18n::tr("Sessions"), kAssetSessions, kAssetSessionsLen, false, std::make_unique<SessionsPage>(app));
-    addPage(*pUi, Tab::Client, i18n::tr("Client"), kAssetDownload, kAssetDownloadLen, false, std::make_unique<ClientPage>(app));
     addPage(*pUi, Tab::Engine, i18n::tr("Engine"), kAssetEngine, kAssetEngineLen, false, std::make_unique<EnginePage>(app));
     addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, true, std::make_unique<SettingsPage>(app));
     addPage(*pUi, Tab::About, i18n::tr("About"), kAssetInfo, kAssetInfoLen, true, std::make_unique<AboutPage>(pUi->installDir));

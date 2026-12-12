@@ -30,7 +30,7 @@
 
 namespace tuxblox {
 
-enum class Tab { Start, About, Settings, Client, Engine, Sessions };
+enum class Tab { Start, About, Settings, Engine, Sessions };
 
 enum class LaunchFollowUp { CloseWindow, ShowSessions };
 
@@ -82,7 +82,6 @@ struct AppSnapshot {
     std::vector<ComponentChange> updateChanges;
     bool flatpakBundleBehindRelease = false;
     bool updateAwaitingRestart = false;
-    // An update exists but this install cannot apply it: a Flatpak, or an image somewhere read-only
     bool updateNeedsExternalAction = false;
 
     std::optional<unsigned long long> clientCacheBytes;

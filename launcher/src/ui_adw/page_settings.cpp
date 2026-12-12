@@ -302,6 +302,20 @@ void SettingsPage::buildAdvanced() {
     toggleRow(card, i18n::tr("Debug Mode"),
               i18n::tr("Records much more information in session logs. Turn this on if you're reporting a bug."),
               &Settings::debugLogging);
+
+    GtkWidget *pSize = tbxLabel("", "tbx-stat-label");
+    pCacheSize_ = GTK_LABEL(pSize);
+    pClearCache_ = gtk_button_new_with_label(i18n::tr("Clear cache"));
+    gtk_widget_add_css_class(pClearCache_, "tbx-btn-outline");
+    gtk_widget_add_css_class(pClearCache_, "tbx-btn-sm");
+    g_signal_connect(pClearCache_, "clicked", G_CALLBACK(onClearCache), this);
+    GtkWidget *pCache = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 14);
+    gtk_box_append(GTK_BOX(pCache), pSize);
+    gtk_box_append(GTK_BOX(pCache), pClearCache_);
+    addRow(card, settingRow(i18n::tr("Clear client cache"),
+                            i18n::tr("Removes Roblox's cached files. They're created again when needed."),
+                            pCache));
+
     actionRow(card, i18n::tr("Open Registry Editor"), "", i18n::tr("Open"), "tbx-btn-outline",
               G_CALLBACK(onRegistryEditor), nullptr);
     actionRow(card, i18n::tr("Copy MCP Gateway Location"), "", i18n::tr("Copy"), "tbx-btn-outline",
@@ -502,6 +516,13 @@ void SettingsPage::onUninstallRoblox(GtkButton *pButton, gpointer data) {
                        i18n::tr("Uninstall"), [pApp] { pApp->requestUninstallRoblox(); });
 }
 
+void SettingsPage::onClearCache(GtkButton *pButton, gpointer data) {
+    App *pApp = &static_cast<SettingsPage *>(data)->app_;
+    confirmDestructive(GTK_WIDGET(pButton), i18n::tr("Clear the client cache?"),
+                       i18n::tr("Roblox creates these files again when it needs them."),
+                       i18n::tr("Clear cache"), [pApp] { pApp->requestClearClientCache(); });
+}
+
 void SettingsPage::onUninstall(GtkButton *pButton, gpointer data) {
     App *pApp = &static_cast<SettingsPage *>(data)->app_;
     confirmDestructive(GTK_WIDGET(pButton), i18n::tr("Uninstall TuxBlox?"),
@@ -543,6 +564,19 @@ void SettingsPage::update(const AppSnapshot &snap) {
         seed(snap.settings);
         refreshUnsaved();
     }
+
+    if (!askedCacheSize_) {
+        askedCacheSize_ = true;
+        app_.requestClientCacheSize();
+    }
+    if (!snap.clientCacheError.empty()) {
+        setLabelText(pCacheSize_, snap.clientCacheError);
+    } else if (snap.clientCacheBytes) {
+        setLabelText(pCacheSize_, formatBytes(*snap.clientCacheBytes));
+    } else {
+        setLabelText(pCacheSize_, i18n::tr("measuring"));
+    }
+    gtk_widget_set_sensitive(pClearCache_, snap.clientCacheBytes.has_value());
 
     gtk_widget_set_sensitive(GTK_WIDGET(pWipe_), !snap.wipePrefix.inProgress);
     setButtonLabel(pWipe_, snap.wipePrefix.inProgress ? i18n::tr("Resetting…") : i18n::tr("Reset"));

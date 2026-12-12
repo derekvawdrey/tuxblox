@@ -311,7 +311,6 @@ if(TUXBLOX_UI_STACK_DEV OR TUXBLOX_SYSTEM_UI)
         src/ui_adw/launcher_window.cpp
         src/ui_adw/page_home.cpp
         src/ui_adw/page_settings.cpp
-        src/ui_adw/page_client.cpp
         src/ui_adw/page_engine.cpp
         src/ui_adw/markdown_view.cpp
         src/ui_adw/page_about.cpp

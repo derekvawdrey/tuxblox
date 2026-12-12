@@ -75,6 +75,7 @@ private:
     static void onCancel(GtkButton *, gpointer data);
     static void onRegistryEditor(GtkButton *pButton, gpointer data);
     static void onCopyMcpPath(GtkButton *pButton, gpointer data);
+    static void onClearCache(GtkButton *pButton, gpointer data);
     static void onTerminate(GtkButton *pButton, gpointer data);
     static gboolean onTerminateReset(gpointer data);
     static void onWipe(GtkButton *pButton, gpointer data);
@@ -96,6 +97,10 @@ private:
     GtkWidget *pEnvironment_ = nullptr;
     GtkWidget *pDiscordNested_ = nullptr;
     GtkWidget *pDiscordChevron_ = nullptr;
+
+    GtkLabel *pCacheSize_ = nullptr;
+    GtkWidget *pClearCache_ = nullptr;
+    bool askedCacheSize_ = false;
 
     GtkWidget *pUnsavedBar_ = nullptr;
     GtkLabel *pUnsavedLabel_ = nullptr;

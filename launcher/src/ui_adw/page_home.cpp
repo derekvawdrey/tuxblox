@@ -17,6 +17,7 @@
 #include "page_home.h"
 
 #include "flag_startup.h"
+#include "asset_chevron_down.h"
 #include "asset_download.h"
 #include "asset_play.h"
 #include "asset_roblox_player.h"
@@ -59,6 +60,11 @@ GtkWidget *statColumn(const std::string &caption, GtkLabel *&pValueOut) {
     return pBox;
 }
 
+void closeMenu(GtkWidget *pItem) {
+    GtkWidget *pPopover = gtk_widget_get_ancestor(pItem, GTK_TYPE_POPOVER);
+    if (pPopover != nullptr) gtk_popover_popdown(GTK_POPOVER(pPopover));
+}
+
 std::string activeVersionOf(const AppSnapshot &snap, LaunchTarget target) {
     const AppVersions &versions = target == LaunchTarget::Player ? snap.versions.player : snap.versions.studio;
     for (const InstalledVersion &installed : versions.installed) {
@@ -89,6 +95,19 @@ HomePage::HomePage(App &app, std::string) : app_(app) {
     gtk_box_append(GTK_BOX(pCards_), buildCard(player_, "Roblox Player"));
     gtk_box_append(GTK_BOX(pCards_), buildCard(studio_, "Roblox Studio"));
     gtk_box_append(GTK_BOX(pBox), pCards_);
+
+    pInstallLabel_ = GTK_LABEL(tbxLabel("", "tbx-row-subtitle"));
+    pInstallBar_ = gtk_progress_bar_new();
+    pInstallBox_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_widget_set_margin_top(pInstallBox_, 14);
+    gtk_box_append(GTK_BOX(pInstallBox_), GTK_WIDGET(pInstallLabel_));
+    gtk_box_append(GTK_BOX(pInstallBox_), pInstallBar_);
+    gtk_widget_set_visible(pInstallBox_, FALSE);
+    gtk_box_append(GTK_BOX(pBox), pInstallBox_);
+
+    pInstallError_ = errorLabel();
+    gtk_widget_set_margin_top(pInstallError_, 10);
+    gtk_box_append(GTK_BOX(pBox), pInstallError_);
 
     pPanel_ = buildPanel();
     gtk_widget_set_margin_top(pPanel_, 15);
@@ -145,11 +164,18 @@ GtkWidget *HomePage::buildCard(Card &card, const char *pTitle) {
     gtk_label_set_ellipsize(GTK_LABEL(pState), PANGO_ELLIPSIZE_END);
     card.pState = GTK_LABEL(pState);
 
+    GtkWidget *pVersion = tbxLabel("", "tbx-stat-label");
+    gtk_label_set_ellipsize(GTK_LABEL(pVersion), PANGO_ELLIPSIZE_END);
+    gtk_label_set_xalign(GTK_LABEL(pVersion), 0.0f);
+    gtk_widget_set_visible(pVersion, FALSE);
+    card.pVersion = GTK_LABEL(pVersion);
+
     GtkWidget *pText = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_hexpand(pText, TRUE);
     gtk_widget_set_valign(pText, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(pText), tbxLabel(pTitle, "tbx-card-title"));
     gtk_box_append(GTK_BOX(pText), pState);
+    gtk_box_append(GTK_BOX(pText), pVersion);
 
     const bool player = card.target == LaunchTarget::Player;
     GtkWidget *pTile = iconImage(player ? kAssetRobloxPlayer : kAssetRobloxStudio,
@@ -174,18 +200,48 @@ GtkWidget *HomePage::buildCard(Card &card, const char *pTitle) {
     g_object_set_data(G_OBJECT(pButton), "tuxblox-target", GINT_TO_POINTER(static_cast<int>(card.target)));
     g_signal_connect(pButton, "clicked", G_CALLBACK(onLaunchClicked), this);
 
+    card.pMenu = buildCardMenu(card);
+
     GtkWidget *pInner = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     gtk_widget_set_margin_start(pInner, 16);
-    gtk_widget_set_margin_end(pInner, 16);
+    gtk_widget_set_margin_end(pInner, 12);
     gtk_widget_set_margin_top(pInner, 12);
     gtk_widget_set_margin_bottom(pInner, 12);
     gtk_box_append(GTK_BOX(pInner), pTile);
     gtk_box_append(GTK_BOX(pInner), pText);
     gtk_box_append(GTK_BOX(pInner), pButton);
+    gtk_box_append(GTK_BOX(pInner), card.pMenu);
 
     GtkWidget *pCard = tbxCard();
     gtk_box_append(GTK_BOX(pCard), pInner);
     return pCard;
+}
+
+GtkWidget *HomePage::menuItem(Card &card, const char *pLabel, GCallback onClicked) {
+    GtkWidget *pItem = gtk_button_new_with_label(pLabel);
+    gtk_widget_add_css_class(pItem, "flat");
+    gtk_widget_set_halign(gtk_button_get_child(GTK_BUTTON(pItem)), GTK_ALIGN_START);
+    g_object_set_data(G_OBJECT(pItem), "tuxblox-card", &card);
+    g_signal_connect(pItem, "clicked", onClicked, this);
+    return pItem;
+}
+
+GtkWidget *HomePage::buildCardMenu(Card &card) {
+    GtkWidget *pList = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_box_append(GTK_BOX(pList), menuItem(card, i18n::tr("Reinstall"), G_CALLBACK(onReinstallClicked)));
+    gtk_box_append(GTK_BOX(pList), menuItem(card, i18n::tr("Uninstall"), G_CALLBACK(onUninstallClicked)));
+
+    GtkWidget *pPopover = gtk_popover_new();
+    gtk_popover_set_child(GTK_POPOVER(pPopover), pList);
+
+    GtkWidget *pButton = gtk_menu_button_new();
+    gtk_menu_button_set_child(GTK_MENU_BUTTON(pButton), iconImage(kAssetChevronDown, kAssetChevronDownLen, 12));
+    gtk_menu_button_set_popover(GTK_MENU_BUTTON(pButton), pPopover);
+    gtk_widget_add_css_class(pButton, "flat");
+    gtk_widget_add_css_class(pButton, "tbx-icon-button");
+    gtk_widget_set_valign(pButton, GTK_ALIGN_CENTER);
+    gtk_widget_set_tooltip_text(pButton, i18n::tr("Download this client again, or remove it"));
+    return pButton;
 }
 
 GtkWidget *HomePage::buildPanel() {
@@ -326,6 +382,33 @@ void HomePage::onLaunchClicked(GtkButton *pButton, gpointer data) {
     pSelf->app_.setActiveTab(Tab::Sessions);
 }
 
+void HomePage::onReinstallClicked(GtkButton *pButton, gpointer data) {
+    auto *pSelf = static_cast<HomePage *>(data);
+    auto *pCard = static_cast<Card *>(g_object_get_data(G_OBJECT(pButton), "tuxblox-card"));
+    closeMenu(GTK_WIDGET(pButton));
+    pSelf->app_.requestInstallVersion(pCard->target, VersionSelectMode::Latest, "live");
+}
+
+void HomePage::onUninstallClicked(GtkButton *pButton, gpointer data) {
+    auto *pSelf = static_cast<HomePage *>(data);
+    auto *pCard = static_cast<Card *>(g_object_get_data(G_OBJECT(pButton), "tuxblox-card"));
+    const LaunchTarget target = pCard->target;
+    GtkWidget *pParent = GTK_WIDGET(pCard->pButton);
+    closeMenu(GTK_WIDGET(pButton));
+    const std::string name = target == LaunchTarget::Player ? "Roblox Player" : "Roblox Studio";
+    confirmDestructive(
+        pParent, i18n::trf("Remove {0}?", {name}),
+        i18n::tr("The client's files are deleted. Launching installs it again."),
+        i18n::tr("Uninstall"), [pSelf, target]() {
+            const AppSnapshot snap = pSelf->app_.snapshot();
+            const AppVersions &versions =
+                target == LaunchTarget::Player ? snap.versions.player : snap.versions.studio;
+            for (const InstalledVersion &installed : versions.installed) {
+                pSelf->app_.requestDeleteVersion(target, installed.hash);
+            }
+        });
+}
+
 void HomePage::onShowClicked(GtkButton *pButton, gpointer data) {
     auto *pSelf = static_cast<HomePage *>(data);
     pSelf->app_.showSession(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(pButton), "tuxblox-pid")));
@@ -353,7 +436,8 @@ gboolean HomePage::onLaunchCooldownOver(gpointer data) {
     return G_SOURCE_REMOVE;
 }
 
-void HomePage::setCard(Card &card, bool installed, int sessions, bool stopping, bool launchPending) {
+void HomePage::setCard(Card &card, bool installed, int sessions, bool stopping, bool launchPending,
+                       const std::string &version, bool busy) {
     const bool player = card.target == LaunchTarget::Player;
     std::string state;
     if (!installed) {
@@ -365,6 +449,10 @@ void HomePage::setCard(Card &card, bool installed, int sessions, bool stopping, 
         state = i18n::tr("Not running");
     }
     setLabelText(card.pState, state);
+    setLabelText(card.pVersion, version);
+    gtk_widget_set_visible(GTK_WIDGET(card.pVersion), installed && !version.empty());
+    gtk_widget_set_visible(card.pMenu, installed);
+    gtk_widget_set_sensitive(card.pMenu, !busy);
     const bool green = installed && sessions > 0 && player;
     if (green) {
         gtk_widget_add_css_class(GTK_WIDGET(card.pState), "tbx-running");
@@ -425,12 +513,21 @@ void HomePage::setUpdateState(const std::string &text, const std::string &styleC
 void HomePage::update(const AppSnapshot &snap) {
     const bool playerPending = snap.launchPending && snap.launchPendingTarget == LaunchTarget::Player;
     const bool studioPending = snap.launchPending && snap.launchPendingTarget == LaunchTarget::Studio;
+    const bool installing = snap.versionInstall.phase != VersionInstallPhase::Idle &&
+                            snap.versionInstall.phase != VersionInstallPhase::Done &&
+                            snap.versionInstall.phase != VersionInstallPhase::Error;
     setCard(player_, !snap.versions.player.activeHash.empty(), snap.sessions.player, snap.stoppingPlayer,
-            playerPending);
+            playerPending, activeVersionOf(snap, LaunchTarget::Player), installing);
     setCard(studio_, !snap.versions.studio.activeHash.empty(), snap.sessions.studio, snap.stoppingStudio,
-            studioPending);
+            studioPending, activeVersionOf(snap, LaunchTarget::Studio), installing);
 
     const bool applying = snap.update.phase == UpdatePhase::PreparingUpdater;
+    gtk_widget_set_visible(pInstallBox_, installing && !applying);
+    if (installing) {
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(pInstallBar_), snap.versionInstall.fraction);
+        setLabelText(pInstallLabel_, i18n::tr("Downloading the Roblox client"));
+    }
+    showError(pInstallError_, applying ? "" : snap.versionInstall.errorMessage);
     gtk_widget_set_visible(pUpdateStatus_, applying);
     gtk_widget_set_visible(pUpdateBar_, applying);
     gtk_widget_set_visible(pCards_, !applying);

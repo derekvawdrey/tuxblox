@@ -25,8 +25,6 @@ bool showErrorMessageBoxWithAction(const std::string &title, const std::string &
 
 void showErrorMessageBoxWithCopy(const std::string &title, const std::string &message, const std::string &copyText);
 
-bool showChannelChangeBox(const std::string &current, const std::string &asked);
-
 void showChangelogsBox(const std::string &version, const std::string &markdown);
 
 struct MessageBoxOutcome {

@@ -31,7 +31,6 @@ struct FastFlagSet {
 };
 
 inline constexpr const char* kGraphicsChoices[] = {"automatic", "d3d11", "vulkan", "opengl"};
-inline constexpr const char* kChannelChangeChoices[] = {"allow", "prompt", "block"};
 
 struct Settings {
     std::string envVars;
@@ -57,7 +56,6 @@ struct Settings {
     bool welcomeSeen = false;
     std::string language = "system";
     FastFlagSet fastFlags;
-    std::string robloxChannelChange = "allow";
     std::string graphics = "automatic";
 };
 

@@ -46,10 +46,6 @@ extern "C" int tuxblox_show_error_box_with_action(const char* title, const char*
     return showErrorMessageBoxWithAction(title, message, actionLabel) ? 1 : 0;
 }
 
-extern "C" int tuxblox_show_channel_change_box(const char* current, const char* asked) {
-    return showChannelChangeBox(current, asked) ? 1 : 0;
-}
-
 extern "C" void tuxblox_show_changelogs_box(const char* version, const char* markdown) {
     showChangelogsBox(version, markdown);
 }

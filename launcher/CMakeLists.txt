@@ -193,7 +193,6 @@ add_library(launcher_core STATIC
     src/settings.cpp
     src/fastflag_file.cpp
     src/engine_settings.cpp
-    src/launch_uri.cpp
     src/fastflag_import.cpp
     src/versions_manifest.cpp
     src/crash_report.cpp

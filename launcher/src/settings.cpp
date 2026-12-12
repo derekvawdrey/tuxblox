@@ -45,13 +45,6 @@ bool isKnownGraphics(const std::string& graphics) {
     return false;
 }
 
-bool isKnownChannelChange(const std::string& choice) {
-    for (const char* known : kChannelChangeChoices) {
-        if (choice == known) return true;
-    }
-    return false;
-}
-
 bool isKnownChannel(const std::string& channel) {
     return channel == "stable" || channel == "canary" || channel == "experimental";
 }
@@ -136,8 +129,6 @@ Settings loadSettings(const std::string& installDir) {
             j.value("language", std::string("system")));
         const std::string graphics = j.value("graphics", std::string("automatic"));
         settings.graphics = isKnownGraphics(graphics) ? graphics : "automatic";
-        const std::string channelChange = j.value("roblox_channel_change", std::string("allow"));
-        settings.robloxChannelChange = isKnownChannelChange(channelChange) ? channelChange : "allow";
         const auto welcome = j.find("welcome_seen");
         settings.welcomeSeen = welcome != j.end() && welcome->is_boolean() && welcome->get<bool>();
 
@@ -179,7 +170,6 @@ void saveSettings(const std::string& installDir, const Settings& settings) {
         j["theme"] = settings.theme;
         j["language"] = settings.language;
         j["graphics"] = settings.graphics;
-        j["roblox_channel_change"] = settings.robloxChannelChange;
         j["welcome_seen"] = settings.welcomeSeen;
         j["fast_flags"] = {{"player", fastFlagsToJson(settings.fastFlags.player)},
                             {"studio", fastFlagsToJson(settings.fastFlags.studio)}};

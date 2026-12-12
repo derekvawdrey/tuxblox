@@ -212,21 +212,6 @@ void runDialog(AdwDialog *pDialog, GdkTexture *pIcon, Window parent = None) {
 
 } // namespace
 
-bool showChannelChangeBox(const std::string &current, const std::string &asked) {
-    bool startedGtk = false;
-    if (!startInterface(&startedGtk)) return false;
-
-    bool allowed = false;
-    std::vector<DialogButton> buttons;
-    buttons.push_back({i18n::tr("Block"), "tbx-btn-outline", nullptr, false});
-    buttons.push_back({i18n::tr("Allow"), "tbx-btn-primary", [&allowed] { allowed = true; }, true});
-
-    runDialog(buildChannelDialog(current, asked, std::move(buttons)), nullptr);
-
-    if (startedGtk) restoreBundledEnvironment();
-    return allowed;
-}
-
 void showChangelogsBox(const std::string &version, const std::string &markdown) {
     bool startedGtk = false;
     if (!startInterface(&startedGtk)) return;

@@ -20,15 +20,12 @@
 #include "i18n.h"
 #include "root_guard.h"
 #include "install_paths.h"
-#include "launch_uri.h"
 #include "prefix_session.h"
 #include "presence_loop.h"
 #include "process_launcher.h"
 #include "process_name.h"
 #include "roblox_autoupdate.h"
 #include "server_region.h"
-#include "ui_adw/message_box.h"
-#include "roblox_registry.h"
 #include "wine_shortcut_export.h"
 #include <cstdio>
 #include "settings.h"
@@ -40,33 +37,11 @@
 
 namespace tuxblox {
 
-namespace {
-
-std::string resolveChannelChange(const std::string& installDir, LaunchTarget target,
-                                 const Settings& settings, const std::string& uri) {
-    const std::string current = robloxRecordedChannel(installDir, target);
-    const std::string asked = requestedChannelChange(uri, current);
-    const ChannelChange decision = channelChangeDecision(settings.robloxChannelChange, asked, current);
-    if (decision == ChannelChange::Allow) return uri;
-
-    // settled either way, leaving no token that still says otherwise
-    if (decision == ChannelChange::Prompt && showChannelChangeBox(current, asked)) {
-        return withLaunchUriChannel(uri, asked);
-    }
-
-    fprintf(stderr, "TuxBlox: kept the channel, the launch asked for another\n");
-    return withLaunchUriChannel(uri, current);
-}
-
-} // namespace
-
-int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, const std::string& rawUri) {
+int runHeadlessQuickLaunch(const std::string& installDir, LaunchTarget target, const std::string& uri) {
     initLauncherFlags(installDir);
 
     const Settings settings = loadSettings(installDir);
     i18n::initializeFromSetting(settings.language);
-
-    const std::string uri = resolveChannelChange(installDir, target, settings, rawUri);
 
     runRobloxUpdateCheck(installDir, target, settings);
     applyFastFlags(installDir, target, settings);

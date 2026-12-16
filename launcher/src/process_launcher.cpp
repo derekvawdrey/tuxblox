@@ -370,6 +370,9 @@ static void macClientEnv(LaunchTarget target, const std::string& installDir,
                   (flagBool("tbxFlagRosemaryRejectCustomTopbars") ? "1" : "0"));
     env.push_back(std::string("ROSEMARY_PLAIN_CTRL_CLICK=") +
                   (flagBool("tbxFlagPlainCtrlClick") ? "1" : "0"));
+    if (const std::string icons = windowControlIconsPath(); !icons.empty()) {
+        env.push_back("ROSEMARY_WINDOW_CONTROLS=" + icons);
+    }
     if (const std::string hz = reportedRefreshRate(flagInt("tbxIntReportedRefreshRate"), settings.vsync);
         !hz.empty()) {
         env.push_back("ROSEMARY_SCREEN_REFRESH_RATE=" + hz);

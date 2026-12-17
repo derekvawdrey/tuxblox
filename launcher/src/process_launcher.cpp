@@ -230,6 +230,7 @@ bool TrackedProcess::start(const std::vector<std::string>& argv, const std::vect
             }
         }
 
+        clearInheritedQtEnvironment();
         for (const auto& kv : env) {
             auto pos = kv.find('=');
             if (pos != std::string::npos) {
@@ -403,6 +404,7 @@ bool launchRegistryEditor(const std::string& installDir) {
     if (outer == 0) {
         if (fork() == 0) {
             setsid();
+            clearInheritedQtEnvironment();
             for (const std::string& pair : env) {
                 const size_t equals = pair.find('=');
                 if (equals != std::string::npos) {

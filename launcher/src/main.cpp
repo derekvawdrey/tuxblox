@@ -99,12 +99,7 @@ int runMessageBoxCommand(int argc, char** argv) {
 }
 
 bool bypassSystemRequirements() {
-    std::string dir;
-    try {
-        dir = tuxblox::installDir();
-    } catch (...) {
-    }
-    if (!tuxblox::flagBoolOffline(dir, "tuxbloxBypassSystemRequirements")) return false;
+    if (!tuxblox::bypassesSystemRequirements()) return false;
     fprintf(stderr, "TuxBlox: tuxbloxBypassSystemRequirements is set, starting on a system that "
                     "does not meet every requirement\n");
     return true;

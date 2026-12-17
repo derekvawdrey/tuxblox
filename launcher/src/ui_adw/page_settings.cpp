@@ -232,6 +232,7 @@ void SettingsPage::buildEnvironment() {
               &Settings::webviewGpu);
     toggleRow(card, i18n::tr("Virtual Desktop Mode"),
               i18n::tr("Run Roblox Studio in a separate window that acts as a desktop"), &Settings::virtualDesktop);
+    toggleRow(card, i18n::tr("Use Wine file manager for Studio"), "", &Settings::wineFileDialog);
 
     pEnvironment_ = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(pEnvironment_), i18n::tr("VARIABLE=value"));

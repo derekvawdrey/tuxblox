@@ -105,6 +105,7 @@ Settings loadSettings(const std::string& installDir) {
         settings.webviewGpu = j.value("webview_gpu", true);
         settings.noRollback = j.value("norollback", false);
         settings.virtualDesktop = j.value("virtual_desktop", false);
+        settings.wineFileDialog = j.value("wine_file_dialog", false);
         settings.debugLogging = j.value("debug_logging", false);
         settings.vsync = j.value("vsync", true);
         settings.parallelShaderCompile = j.value("parallel_shader_compile", true);
@@ -146,6 +147,7 @@ void saveSettings(const std::string& installDir, const Settings& settings) {
         j["webview_gpu"] = settings.webviewGpu;
         j["norollback"] = settings.noRollback;
         j["virtual_desktop"] = settings.virtualDesktop;
+        j["wine_file_dialog"] = settings.wineFileDialog;
         j["debug_logging"] = settings.debugLogging;
         j["vsync"] = settings.vsync;
         j["parallel_shader_compile"] = settings.parallelShaderCompile;
@@ -191,6 +193,10 @@ std::vector<std::string> launchEnvPairs(const Settings& settings) {
 
     if (settings.virtualDesktop) {
         pairs.push_back("TUXBLOX_VIRTUAL_DESKTOP=1");
+    }
+
+    if (settings.wineFileDialog) {
+        pairs.push_back("TUXBLOX_USE_WINE_FILE_DIALOG=1");
     }
 
     if (settings.debugLogging) {

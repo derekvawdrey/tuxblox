@@ -695,7 +695,7 @@ void Prefix::syncWebViewVersionKeys(bool microsoft) {
 void Prefix::recordShortcutTranslation() {
     setRegKeyValues(prefixDir / "user.reg", "Software\\\\TuxBlox",
                     {{"TranslateWindowsShortcuts",
-                      flagBool("tbxFlagTranslateWindowsShortcuts") ? "\"Y\"" : "\"N\""}});
+                      flagBool("tuxbloxTranslateWindowsShortcuts") ? "\"Y\"" : "\"N\""}});
 }
 
 void Prefix::recordWebViewMode() {

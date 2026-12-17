@@ -903,8 +903,7 @@ void Prefix::syncResizeBorder() {
 }
 
 void Prefix::syncHaptics() {
-    const bool enabled = envOrEmpty("TUXBLOX_HAPTICS") != "0";
-    const std::string hidraw = enabled ? "dword:00000000" : "dword:00000001";
+    const std::string hidraw = "dword:00000000";
 
     const fs::path systemReg = prefixDir / "system.reg";
     bool changed = false;
@@ -916,7 +915,7 @@ void Prefix::syncHaptics() {
     }
 
     if (changed) {
-        log(enabled ? "Enabled controller vibration" : "Disabled controller vibration");
+        log("Enabled controller vibration");
     }
 }
 

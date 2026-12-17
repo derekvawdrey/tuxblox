@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxblox\n"
 "Report-Msgid-Bugs-To: cherry@tuxblox.net\n"
-"POT-Creation-Date: 2026-12-15 22:41+0300\n"
+"POT-Creation-Date: 2026-12-17 19:02+0300\n"
 "Last-Translator: Yan Henridev <228758946+yanhenrique-"
 "dev@users.noreply.github.com>\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -166,9 +166,6 @@ msgstr "Conectado a um servidor em {0}"
 
 msgid "Contacting Roblox servers"
 msgstr "Contatando os servidores do Roblox"
-
-msgid "Controller"
-msgstr "Controle"
 
 msgid "Copied"
 msgstr ""
@@ -331,9 +328,6 @@ msgstr "Falha ao baixar {0}: {1}"
 
 msgid "Enable Discord Rich Presence"
 msgstr "Ativar Discord Rich Presence"
-
-msgid "Enable Haptics"
-msgstr "Ativar retorno tátil"
 
 #, fuzzy
 msgid "Enable VSync"
@@ -563,11 +557,6 @@ msgstr "Tema do launcher"
 #, c++-format
 msgid "Launcher {0}"
 msgstr "Launcher {0}"
-
-#, fuzzy
-msgid "Let Roblox vibrate your controller"
-msgstr ""
-"Um recurso experimental que permite que o Roblox faça seu controle vibrar"
 
 msgid "Let games use the Rich Presence API"
 msgstr "Permitir que jogos usem a API Rich Presence"
@@ -1632,6 +1621,17 @@ msgid "{} session running"
 msgid_plural "{} sessions running"
 msgstr[0] "Nada em execução"
 msgstr[1] "Nada em execução"
+
+#~ msgid "Controller"
+#~ msgstr "Controle"
+
+#~ msgid "Enable Haptics"
+#~ msgstr "Ativar retorno tátil"
+
+#, fuzzy
+#~ msgid "Let Roblox vibrate your controller"
+#~ msgstr ""
+#~ "Um recurso experimental que permite que o Roblox faça seu controle vibrar"
 
 #, fuzzy
 #~ msgid "Reinstall"

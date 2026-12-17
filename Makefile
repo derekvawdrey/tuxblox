@@ -142,7 +142,7 @@ $(TUXBLOX_ICONS): $(ASSETS_DIR)/tuxblox/%.png: assets/images/tuxblox.svg
 APPIMAGE_DIR := $(BUILD)/appimage
 APPIMAGE_APPDIR := $(APPIMAGE_DIR)/TuxBlox.AppDir
 APPIMAGE := $(APPIMAGE_DIR)/TuxBlox.AppImage
-APPIMAGE_PARTS := compat libtuxblox TuxBloxLauncher studio-mcp
+APPIMAGE_PARTS := compat TuxBloxLauncher studio-mcp
 
 appimage: $(TUXBLOX_ICONS)
 	@missing=''; \
@@ -192,7 +192,7 @@ FLATPAK_DESKTOP_FILES = net.tuxblox.TuxBlox net.tuxblox.TuxBlox.Player \
 ifdef FLATPAK_DEST
 flatpak: $(TUXBLOX_ICONS)
 	@missing=''; \
-	for p in compat libtuxblox TuxBloxLauncher studio-mcp; do \
+	for p in compat TuxBloxLauncher studio-mcp; do \
 	    [ -e '$(FLATPAK_PREBUILT)'/$$p ] || missing="$$missing $$p"; \
 	done; \
 	[ -z "$$missing" ] && exit 0; \
@@ -203,9 +203,8 @@ flatpak: $(TUXBLOX_ICONS)
 	install -Dm755 $(FLATPAK_PREBUILT)/TuxBloxLauncher $(FLATPAK_DEST)/tuxblox/TuxBloxLauncher
 	install -Dm755 $(FLATPAK_PREBUILT)/studio-mcp $(FLATPAK_DEST)/tuxblox/studio-mcp
 	@# cp -a, because -L would flatten the layer's symlinks into gigabytes
-	rm -rf $(FLATPAK_DEST)/tuxblox/compat $(FLATPAK_DEST)/tuxblox/libtuxblox
+	rm -rf $(FLATPAK_DEST)/tuxblox/compat
 	cp -a $(FLATPAK_PREBUILT)/compat $(FLATPAK_DEST)/tuxblox/compat
-	cp -a $(FLATPAK_PREBUILT)/libtuxblox $(FLATPAK_DEST)/tuxblox/libtuxblox
 	install -Dm755 packaging/flatpak/tuxblox $(FLATPAK_DEST)/bin/tuxblox
 	sed -i 's|^TUXBLOX_PACKAGED_CHANNEL=.*|TUXBLOX_PACKAGED_CHANNEL=$(CHANNEL)|' $(FLATPAK_DEST)/bin/tuxblox
 	install -Dm644 packaging/flatpak/ld.so.conf $(FLATPAK_DEST)/etc/ld.so.conf
@@ -1033,9 +1032,7 @@ $(LAUNCHER): $(LAUNCHER_SRC) $(SHARED_SRC) $(LIBS) $(UI) $(ASSET_FILES) $(TUXBLO
 	@mkdir -p $(ART)
 	rm -rf $(ART)/launcher && mv launcher/build $(ART)/launcher
 	cp $(ART)/launcher/TuxBloxLauncher $@
-	rm -rf $(NATIVE)/libtuxblox && mkdir -p $(NATIVE)/libtuxblox
-	tar --zstd -xf $(UI) -C $(NATIVE)/libtuxblox
-	cp $(ART)/launcher/libtuxbloxui.so $(NATIVE)/libtuxblox/lib/x86_64-linux-gnu/
+	rm -rf $(NATIVE)/libtuxblox
 
 define BUILD_ENTRY_POINT
 set -euo pipefail
@@ -1358,7 +1355,7 @@ help:
 	@echo "make launcher        the launcher only"
 	@echo "make installer       the installer only"
 	@echo "make studio-mcp      the Studio MCP gateway only"
-	@echo "make appimage        the installer as an AppImage"
+	@echo "make appimage        the whole of TuxBlox as an AppImage (needs appimagetool)"
 	@echo "make flatpak         the whole of TuxBlox as a Flatpak"
 	@echo "make assets          render assets/images/tuxblox.svg into build/assets/ (needs librsvg)"
 	@echo "make compat          the compatibility layer only"

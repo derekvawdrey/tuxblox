@@ -123,9 +123,7 @@ int main(int argc, char** argv) {
 
 #ifdef TUXBLOX_HAS_UI_PAYLOAD
     setUiStackPayload(embeddedUiStackPayload());
-    // A packaged form already ships a matching stack beside its launcher, and its own directory is
-    // read-only, so placing would unpack 45MB into the cache for nothing.
-    if (!isPackaged()) {
+    {
         const std::string placeFailure = placeEmbeddedUiStack();
         if (!placeFailure.empty()) fprintf(stderr, "TuxBlox: %s\n", placeFailure.c_str());
     }

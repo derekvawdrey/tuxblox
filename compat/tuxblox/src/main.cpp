@@ -162,6 +162,16 @@ std::string linkPlayerData(const std::filesystem::path& prefix,
     return relocated;
 }
 
+bool launchesPlayer(const std::vector<std::string>& target) {
+    for (const std::string& argument : target) {
+        if (argument.find("/Roblox.app") != std::string::npos ||
+            argument.find("/RobloxPlayer") != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int execRosemary(const std::filesystem::path& layerDir, const std::string& tuxbloxPrefix,
                  const std::vector<std::string>& target) {
     const std::filesystem::path rosemary = layerDir / "rosemary";
@@ -186,7 +196,10 @@ int execRosemary(const std::filesystem::path& layerDir, const std::string& tuxbl
 
     if (!relocated.empty()) ::setenv("ROSEMARY_PREFIX_RELOCATED", relocated.c_str(), 1);
 
-    std::vector<std::string> arguments{rosemary.string(), "run"};
+    // discord looks for Roblox's Windows name in argv[0].
+    const std::filesystem::path spelling =
+            launchesPlayer(target) ? layerDir / "RobloxPlayerBeta.exe" : rosemary;
+    std::vector<std::string> arguments{spelling.string(), "run"};
     arguments.insert(arguments.end(), target.begin(), target.end());
 
     std::vector<char *> raw;

@@ -3799,12 +3799,7 @@ pub mod video {
         }
     }
 
-    /// Let the host treat only `rects` of `window` as opaque, in its
-    /// coordinates, so alpha shows everywhere else. An empty list keeps the
-    /// whole window see-through.
-    ///
-    /// Wayland only: an X11 window's alpha is the visual's, settled when the
-    /// window was made.
+    /// Wayland only: let the host treat only `rects` of `window` as opaque.
     pub fn set_window_opaque_region(window: Window, rects: &[Rect]) -> bool {
         match host_is_wayland() {
             true => wayland_surface(window)
@@ -3813,11 +3808,7 @@ pub mod video {
         }
     }
 
-    /// Cut `window`'s frame to `bands`, in its coordinates. An empty list
-    /// restores the whole rectangle.
-    ///
-    /// X11 only: a Wayland window shows its own alpha, so its corners are
-    /// painted rather than cut.
+    /// X11 only: cut `window`'s frame to `bands`; an empty list restores it.
     pub fn set_window_corner_shape(window: Window, bands: &[Rect]) -> bool {
         match host_is_wayland() {
             true => false,

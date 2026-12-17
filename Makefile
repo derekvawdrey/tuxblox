@@ -167,8 +167,9 @@ appimage: $(TUXBLOX_ICONS)
 	cp $(NATIVE)/TuxBloxLauncher $(APPIMAGE_DIR)/TuxBloxLauncher
 	@# A failed pack must leave no image behind, or the next deploy publishes the last one
 	rm -f $(APPIMAGE)
+	@# ARCH, because the layer ships i386 Wine beside the x86_64 one and the tool will not guess
 	@if command -v appimagetool >/dev/null 2>&1; then \
-	    appimagetool $(APPIMAGE_APPDIR) $(APPIMAGE); \
+	    ARCH=x86_64 appimagetool $(APPIMAGE_APPDIR) $(APPIMAGE); \
 	else \
 	    printf '!! appimagetool was not found, so the AppDir was assembled but not packed\n' >&2; \
 	    printf '   it runs in place: %s/AppRun\n' '$(APPIMAGE_APPDIR)' >&2; \

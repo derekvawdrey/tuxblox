@@ -962,8 +962,9 @@ fn sync_devices(post_notifications: bool) {
     }
 }
 
-/// Refresh attachment and input state. Called by AppKit's event pump.
-pub fn pump() {
+/// Refresh attachment and input state. Called by AppKit's event pump, with
+/// `active` saying whether this application holds the host's keyboard.
+pub fn pump(active: bool) {
     static POLLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     if POLLING.swap(true, Ordering::AcqRel) {
@@ -978,6 +979,9 @@ pub fn pump() {
     let _guard = Guard;
     bootstrap();
     sync_devices(true);
+    if !delivering_input(active) {
+        return;
+    }
     let controllers: Vec<usize> = CONTROLLERS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -987,6 +991,16 @@ pub fn pump() {
     for controller in controllers {
         poll_controller(controller as Id);
     }
+}
+
+/// Whether input reaches the guest right now. An inactive application gets
+/// none unless it asked for background events, which is macOS's own rule and
+/// what stops a program in the background from driving the pointer.
+///
+/// Attachment is not input: a controller plugged in while the guest is in the
+/// background is still announced, as macOS announces it.
+fn delivering_input(active: bool) -> bool {
+    active || MONITOR_BACKGROUND_EVENTS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Install GameController's classes and methods. Idempotent.
@@ -1423,7 +1437,7 @@ mod tests {
                 std::ptr::null_mut(),
             );
         }
-        pump();
+        pump(true);
     }
     unsafe extern "C" fn button_changed(block: Id, button: Id, value: f32, pressed: u8) {
         unsafe { callback_events(block) }
@@ -1539,7 +1553,7 @@ mod tests {
             assert!((x - 0.5).abs() < 0.001);
             assert!((y - 0.5).abs() < 0.001);
         }
-        pump();
+        pump(true);
         let profile_id = controller.extended;
         let direction = unsafe { *(profile.left_thumbstick as *const Direction) };
         let events = Mutex::new(CallbackEvents::default());
@@ -1598,7 +1612,7 @@ mod tests {
             sdl3::virtual_joystick::set_axis(joystick, sdl3::gamepad_axis::LEFT_Y, 0);
             sdl3::virtual_joystick::set_button(joystick, sdl3::gamepad_button::SOUTH, false);
         }
-        pump();
+        pump(true);
         {
             let events = events.lock().unwrap();
             assert_eq!(events.axes, [(direction.x_axis as usize, -1.0)]);
@@ -1622,7 +1636,7 @@ mod tests {
                     .is_null()
             );
         }
-        pump();
+        pump(true);
         assert_eq!(
             events.lock().unwrap().profiles.len(),
             2,
@@ -1631,7 +1645,7 @@ mod tests {
         unsafe {
             sdl3::virtual_joystick::set_button(joystick, sdl3::gamepad_button::SOUTH, true);
         }
-        pump();
+        pump(true);
         assert_eq!(
             events.lock().unwrap().pressed,
             [

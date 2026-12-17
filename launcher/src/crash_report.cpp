@@ -98,16 +98,15 @@ bool namesASecret(const std::string& name) {
 
 nlohmann::json envVarsJson(const std::string& envVars) {
     nlohmann::json out = nlohmann::json::object();
-    std::istringstream lines(envVars);
-    std::string line;
-    while (std::getline(lines, line) && out.size() < 32) {
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos || eq == 0 || eq > 64) continue;
-        const std::string name = line.substr(0, eq);
+    for (const std::string& pair : parseEnvPairs(envVars)) {
+        if (out.size() >= 32) break;
+        const size_t eq = pair.find('=');
+        if (eq == 0 || eq > 64) continue;
+        const std::string name = pair.substr(0, eq);
         if (!std::isalpha(static_cast<unsigned char>(name[0])) && name[0] != '_') continue;
         if (name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") !=
             std::string::npos) continue;
-        out[name] = namesASecret(name) ? std::string("<redacted>") : line.substr(eq + 1, 256);
+        out[name] = namesASecret(name) ? std::string("<redacted>") : pair.substr(eq + 1, 256);
     }
     return out;
 }

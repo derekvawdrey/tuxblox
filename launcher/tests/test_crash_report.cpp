@@ -69,7 +69,7 @@ int main() {
         report.systemInfo.hasRootPrivileges = false;
         report.settings.channel = "canary";
         report.settings.envVars =
-            "MESA_LOADER_DRIVER_OVERRIDE=zink\nBAD NAME=1\nBAR=2\nROBLOSECURITY=abcd1234\n"
+            "MESA_LOADER_DRIVER_OVERRIDE=zink\nBAD NAME=1\nBAR=2 ROBLOSECURITY=abcd1234\n"
             "MY_API_TOKEN=zzzz9999\nSDL_VIDEODRIVER=x11\n";
         report.settings.fastFlags.player = {{"FFlagDebugDisplayFPS", "true"},
                                              {"FStringSecret", "do not send"},
@@ -104,12 +104,12 @@ int main() {
         }
 
         const auto& envVars = j.at("settings").at("tuxblox").at("env_vars");
-        assert(envVars.size() == 5);
+        assert(envVars.size() == 6);
         assert(envVars.at("MESA_LOADER_DRIVER_OVERRIDE").get<std::string>() == "zink");
         assert(envVars.at("SDL_VIDEODRIVER").get<std::string>() == "x11");
         assert(envVars.at("BAR").get<std::string>() == "2");
         assert(!envVars.contains("BAD NAME"));
-        // A credential is never reported, whatever the user named it.
+        assert(envVars.at("NAME").get<std::string>() == "1");
         assert(envVars.at("ROBLOSECURITY").get<std::string>() == "<redacted>");
         assert(envVars.at("MY_API_TOKEN").get<std::string>() == "<redacted>");
         assert(j.dump().find("abcd1234") == std::string::npos);

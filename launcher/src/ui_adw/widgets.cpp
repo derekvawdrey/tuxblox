@@ -18,6 +18,8 @@
 
 #include "asset_chevron_down.h"
 #include "asset_theme_tokens.h"
+#include "asset_tokens_dark.h"
+#include "asset_tokens_light.h"
 
 #include "flag_startup.h"
 #include "seasonal.h"
@@ -107,6 +109,32 @@ namespace {
 std::string themeTokens() {
     return std::string(reinterpret_cast<const char *>(kAssetThemeTokens), kAssetThemeTokensLen);
 }
+
+// grey keeps libadwaita's own dark, christmas paints over dark
+bool themeIsLight(const std::string &theme) {
+    if (theme == "light") return true;
+    if (theme == "system") return !systemPrefersDark();
+    return false;
+}
+
+std::string themeColours(const std::string &theme) {
+    const bool light = themeIsLight(theme);
+    const unsigned char *pBytes = light ? kAssetTokensLight : kAssetTokensDark;
+    const size_t length = light ? kAssetTokensLightLen : kAssetTokensDarkLen;
+    return std::string(reinterpret_cast<const char *>(pBytes), length);
+}
+
+GtkCssProvider *pColourProvider = nullptr;
+std::string AppliedTheme;
+
+void loadThemeColours() {
+    if (pColourProvider == nullptr) return;
+    gtk_css_provider_load_from_string(pColourProvider,
+                                      (themeColours(AppliedTheme) + themeTokens()).c_str());
+}
+
+// system follows the desktop, so the colours move without the setting moving
+void onSystemSchemeChanged(GObject *, GParamSpec *, gpointer) { loadThemeColours(); }
 
 const char LauncherStyles[] =
     ".editable-area > .edit-icon { -gtk-icon-size: 0; min-width: 0; min-height: 0; padding: 0; margin: 0; opacity: 0; }\n"
@@ -248,15 +276,20 @@ void applyLauncherTheme(const std::string &wanted) {
     const std::string theme = launcherThemeFor(wanted);
     applyTheme(theme);
 
+    AppliedTheme = theme;
+    if (pColourProvider == nullptr) {
+        pColourProvider = gtk_css_provider_new();
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                                   GTK_STYLE_PROVIDER(pColourProvider),
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+        g_signal_connect(adw_style_manager_get_default(), "notify::dark",
+                         G_CALLBACK(onSystemSchemeChanged), nullptr);
+    }
+    loadThemeColours();
+
     static bool installed = false;
     if (!installed) {
         installed = true;
-        GtkCssProvider *pTokens = gtk_css_provider_new();
-        gtk_css_provider_load_from_string(pTokens, themeTokens().c_str());
-        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pTokens),
-                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-        g_object_unref(pTokens);
-
         GtkCssProvider *pProvider = gtk_css_provider_new();
         gtk_css_provider_load_from_string(pProvider, LauncherStyles);
         gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pProvider),

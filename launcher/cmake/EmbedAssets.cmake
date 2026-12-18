@@ -59,6 +59,8 @@ function(embedPlainFile input headerName symbol name)
 endfunction()
 
 embedPlainFile("${CMAKE_SOURCE_DIR}/../assets/css/theme-tokens.css" asset_theme_tokens.h kAssetThemeTokens theme-tokens)
+embedPlainFile("${CMAKE_SOURCE_DIR}/../assets/css/tokens-dark.css" asset_tokens_dark.h kAssetTokensDark tokens-dark)
+embedPlainFile("${CMAKE_SOURCE_DIR}/../assets/css/tokens-light.css" asset_tokens_light.h kAssetTokensLight tokens-light)
 
 function(embedAsset name headerName symbol)
     # Defaults to png so anything that must stay a bitmap needs nothing said about it

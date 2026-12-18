@@ -22,7 +22,6 @@
 #include "flag_startup.h"
 #include "i18n.h"
 #include "open_url.h"
-#include "seasonal.h"
 #include "session_facts.h"
 #include "packaged_form.h"
 #include "version.h"
@@ -39,12 +38,10 @@ const char *const Channels[] = {"stable", "canary", "experimental"};
 const char *const ChannelLabels[] = {"Stable", "Canary", "Experimental"};
 
 // what settings.json stores, in the order the dropdown offers them
-const char *const Themes[] = {"system", "dark", "grey", "light", "christmas"};
-const char *const ThemeLabels[] = {"System theme", "Moon Dark", "Grey", "Light", "Christmas"};
+const char *const Themes[] = {"system", "grey", "light"};
+const char *const ThemeLabels[] = {"System theme", "Dark", "Light"};
 
-size_t themeCount() {
-    return christmasThemeAvailable() && launcherFlags().christmasTheme ? 5 : 4;
-}
+size_t themeCount() { return G_N_ELEMENTS(Themes); }
 
 std::string automaticGpuLabel(const std::vector<GpuDevice> &gpus) {
     if (gpus.empty()) return i18n::tr("Automatic");

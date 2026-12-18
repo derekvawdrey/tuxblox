@@ -22,7 +22,6 @@
 #include "asset_tokens_light.h"
 
 #include "flag_startup.h"
-#include "seasonal.h"
 #include "adw_look.h"
 #include "dialog.h"
 #include "i18n.h"
@@ -110,7 +109,6 @@ std::string themeTokens() {
     return std::string(reinterpret_cast<const char *>(kAssetThemeTokens), kAssetThemeTokensLen);
 }
 
-// grey keeps libadwaita's own dark, christmas paints over dark
 bool themeIsLight(const std::string &theme) {
     if (theme == "light") return true;
     if (theme == "system") return !systemPrefersDark();
@@ -156,11 +154,6 @@ const char LauncherStyles[] =
     "button.theme-tile { padding: 6px; }\n"
     "button.theme-tile:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }\n";
 
-const char ChristmasStyles[] =
-    "navigation-split-view, navigation-split-view > page, toolbarview, toolbarview > box, stack { background-color: transparent; }\n"
-    "navigation-split-view > page > toolbarview > box > stack { background-color: transparent; }\n"
-    "window.background { background-image: radial-gradient(ellipse at 18% -12%, #131f36 0%, rgba(19, 31, 54, 0) 55%), linear-gradient(160deg, #080d18 0%, #04060a 55%, #0a1019 100%); }\n"
-    ".card, list.boxed-list, list.boxed-list-separate > row { background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.13); }\n";
 
 } // namespace
 
@@ -267,10 +260,7 @@ bool systemPrefersDark() {
     return SystemDark;
 }
 
-std::string launcherThemeFor(const std::string &theme) {
-    if (theme != "christmas") return theme;
-    return christmasThemeAvailable() && launcherFlags().christmasTheme ? theme : "system";
-}
+std::string launcherThemeFor(const std::string &theme) { return theme; }
 
 void applyLauncherTheme(const std::string &wanted) {
     const std::string theme = launcherThemeFor(wanted);
@@ -297,13 +287,6 @@ void applyLauncherTheme(const std::string &wanted) {
         g_object_unref(pProvider);
     }
 
-    static GtkCssProvider *pSeasonal = nullptr;
-    if (pSeasonal == nullptr) {
-        pSeasonal = gtk_css_provider_new();
-        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(pSeasonal),
-                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-    }
-    gtk_css_provider_load_from_string(pSeasonal, theme == "christmas" ? ChristmasStyles : "");
 }
 
 GtkWidget *tbxCard() {

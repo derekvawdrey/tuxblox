@@ -2,7 +2,6 @@
   {"name": "tuxbloxEnableCustomThemes", "value": false, "type": "bool"},
   {"name": "tuxbloxEnableRobloxNextVersionDownload", "value": true, "type": "bool"},
   {"name": "tuxbloxEnableParallelWorkersForRobloxInstaller", "value": true, "type": "bool"},
-  {"name": "tuxbloxEnableChristmasTheme", "value": true, "type": "bool"},
   {"name": "tuxbloxDisableGeoTool", "value": false, "type": "bool"},
   {"name": "tuxbloxDisableCrashTelemetry", "value": false, "type": "bool"},
   {"name": "tuxbloxDisableUpdater", "value": false, "type": "bool", "localOnly": true},

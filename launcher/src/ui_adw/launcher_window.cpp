@@ -38,7 +38,6 @@
 #include "page_home.h"
 #include "page_sessions.h"
 #include "page_settings.h"
-#include "snow.h"
 #include "welcome_tour.h"
 #include "welcome_tour_state.h"
 #include "widgets.h"
@@ -79,7 +78,6 @@ struct WindowUi {
     std::optional<Tab> shownTab;
     ActionNotification updateNotice;
     std::string appliedTheme;
-    GtkWidget *pSnow = nullptr;
     GtkLabel *pSessionCount = nullptr;
     int shownSessionCount = -1;
     bool containerWarningShown = false;
@@ -176,7 +174,6 @@ gboolean onTick(gpointer data) {
     if (pUi->appliedTheme != launcherThemeFor(snap.settings.theme)) {
         pUi->appliedTheme = launcherThemeFor(snap.settings.theme);
         applyLauncherTheme(pUi->appliedTheme);
-        if (pUi->pSnow != nullptr) gtk_widget_set_visible(pUi->pSnow, pUi->appliedTheme == "christmas");
     }
     if (pUi->pSessionCount != nullptr) {
         int running = 0;
@@ -403,13 +400,7 @@ void onActivate(GtkApplication *pGtkApp, gpointer data) {
     addPage(*pUi, Tab::Settings, i18n::tr("Settings"), kAssetSettings, kAssetSettingsLen, true, std::make_unique<SettingsPage>(app));
     addPage(*pUi, Tab::About, i18n::tr("About"), kAssetInfo, kAssetInfoLen, true, std::make_unique<AboutPage>(pUi->installDir));
 
-    GtkWidget *pOverlay = gtk_overlay_new();
-    pUi->pSnow = createSnowLayer();
-    gtk_overlay_set_child(GTK_OVERLAY(pOverlay), pUi->pSnow);
-    gtk_overlay_add_overlay(GTK_OVERLAY(pOverlay), pSplit);
-    gtk_overlay_set_measure_overlay(GTK_OVERLAY(pOverlay), pSplit, TRUE);
-    gtk_widget_set_visible(pUi->pSnow, pUi->appliedTheme == "christmas");
-    adw_application_window_set_content(ADW_APPLICATION_WINDOW(pWindow), pOverlay);
+    adw_application_window_set_content(ADW_APPLICATION_WINDOW(pWindow), pSplit);
 
     onTick(pUi);
     pUi->tickId = g_timeout_add(100, onTick, pUi);

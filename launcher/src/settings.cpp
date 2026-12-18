@@ -17,7 +17,6 @@
 #include "settings.h"
 #include "i18n.h"
 #include "json.hpp"
-#include "seasonal.h"
 #include "system_info.h"
 #include <filesystem>
 #include <fstream>
@@ -34,8 +33,13 @@ std::string settingsFilePath(const std::string& installDir) {
 }
 
 bool isKnownTheme(const std::string& theme) {
-    if (theme == "christmas") return christmasThemeAvailable();
-    return theme == "system" || theme == "dark" || theme == "grey" || theme == "light";
+    return theme == "system" || theme == "grey" || theme == "light";
+}
+
+// the two that went were both dark, so they land on the one that stayed
+std::string migrateTheme(const std::string& theme) {
+    if (theme == "dark" || theme == "christmas") return "grey";
+    return theme;
 }
 
 bool isKnownChannel(const std::string& channel) {
@@ -116,7 +120,7 @@ Settings loadSettings(const std::string& installDir) {
         settings.serverRegionNotify = j.value("server_region_notify", false);
         settings.discordJoinButton = j.value("discord_join_button", true);
         settings.discordGameStatus = j.value("discord_game_status", true);
-        const std::string theme = j.value("theme", std::string("system"));
+        const std::string theme = migrateTheme(j.value("theme", std::string("system")));
         settings.theme = isKnownTheme(theme) ? theme : "system";
         settings.language = i18n::normalizeLanguageSetting(
             j.value("language", std::string("system")));

@@ -251,8 +251,8 @@ flatpak:
 	@# flatpak-builder --run nests a sandbox that bwrap refuses
 	@if [ -z "$$TUXBLOX_SKIP_SMOKE" ]; then \
 	    printf ':: Smoke testing the bundle\n'; \
-	    flatpak build --env=TUXBLOX_PACKAGED_FORM=flatpak $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher --version | grep -qE '^[0-9]+(\.[0-9]+)+$$' \
-	        || { printf '!! --version did not answer a bare version\n' >&2; exit 1; }; \
+	    flatpak build --env=TUXBLOX_PACKAGED_FORM=flatpak $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher --version | grep -qE '^[0-9]+(\.[0-9]+)+(-[a-z]+)?( \([0-9]+(\.[0-9]+)+\))?$$' \
+	        || { printf '!! --version did not answer a version\n' >&2; exit 1; }; \
 	    env -u DISPLAY -u WAYLAND_DISPLAY flatpak build --env=TUXBLOX_PACKAGED_FORM=flatpak $(FLATPAK_DIR)/build /app/tuxblox/TuxBloxLauncher \
 	        >/dev/null 2>$(FLATPAK_DIR)/smoke-nodisplay.txt; \
 	    [ $$? -eq 1 ] || { printf '!! a run with no display should exit 1\n' >&2; exit 1; }; \

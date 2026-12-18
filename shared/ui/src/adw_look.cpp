@@ -54,10 +54,11 @@ std::string CurrentTheme = "system";
 
 void loadPalette() {
     if (pPalette == nullptr) return;
-    std::string css;
+    // grey takes libadwaita's own colours, but the widget rules still apply to it
+    std::string css = paletteStylesCss();
     if (CurrentTheme != "grey") {
         const bool dark = adw_style_manager_get_dark(adw_style_manager_get_default());
-        css = std::string(dark ? darkPaletteCss() : lightPaletteCss()) + paletteStylesCss();
+        css = std::string(dark ? darkPaletteCss() : lightPaletteCss()) + css;
     }
     gtk_css_provider_load_from_string(pPalette, css.c_str());
 }

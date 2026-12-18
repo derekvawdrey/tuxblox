@@ -126,7 +126,12 @@ GtkWidget *SettingsPage::settingRow(const std::string &title, const std::string 
     gtk_widget_set_hexpand(pText, TRUE);
     gtk_widget_set_valign(pText, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(pText), pTitleRow);
-    if (!subtitle.empty()) gtk_box_append(GTK_BOX(pText), tbxLabel(subtitle, "tbx-row-subtitle"));
+    if (!subtitle.empty()) {
+        GtkWidget *pSubtitle = tbxLabel(subtitle, "tbx-row-subtitle");
+        gtk_label_set_wrap(GTK_LABEL(pSubtitle), TRUE);
+        gtk_label_set_wrap_mode(GTK_LABEL(pSubtitle), PANGO_WRAP_WORD_CHAR);
+        gtk_box_append(GTK_BOX(pText), pSubtitle);
+    }
 
     gtk_widget_set_valign(pControl, GTK_ALIGN_CENTER);
 

@@ -236,6 +236,12 @@ static inline BOOL ignore_error( Display *display, XErrorEvent *event )
         (event->error_code == BadMatch ||
          event->error_code == BadWindow)) return TRUE;
 
+    /* the cursor clipping window belongs to the desktop process, it is destroyed if that process exits */
+    if ((event->request_code == X_MapWindow ||
+         event->request_code == X_UnmapWindow ||
+         event->request_code == X_GrabPointer) &&
+        event->error_code == BadWindow) return TRUE;
+
     /* the clipboard display interacts with external windows, ignore all errors */
     if (display == clipboard_display) return TRUE;
 

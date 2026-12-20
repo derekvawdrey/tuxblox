@@ -1807,7 +1807,7 @@ void X11DRV_XRandR_Init(void)
 {
     struct x11drv_display_device_handler display_handler;
     struct x11drv_settings_handler settings_handler;
-    int event_base, error_base, minor, ret;
+    int event_base, minor, ret;
     static int major;
     Bool ok;
 
@@ -1816,7 +1816,7 @@ void X11DRV_XRandR_Init(void)
     if (!(ret = load_xrandr())) return;  /* can't load the Xrandr library */
 
     /* see if Xrandr is available */
-    if (!pXRRQueryExtension( gdi_display, &event_base, &error_base )) return;
+    if (!pXRRQueryExtension( gdi_display, &event_base, &xrandr_error_base )) return;
     X11DRV_expect_error( gdi_display, XRandRErrorHandler, NULL );
     ok = pXRRQueryVersion( gdi_display, &major, &minor );
     if (X11DRV_check_error() || !ok) return;

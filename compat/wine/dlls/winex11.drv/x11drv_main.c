@@ -43,6 +43,9 @@
 #include <X11/extensions/sync.h>
 #endif
 #endif
+#ifdef HAVE_X11_EXTENSIONS_XRANDR_H
+#include <X11/extensions/randr.h>
+#endif
 
 #include "ntstatus.h"
 #define WIN32_NO_STATUS
@@ -88,6 +91,7 @@ BOOL shape_layered_windows = TRUE;
 int copy_default_colors = 128;
 int alloc_system_colors = 256;
 int xrender_error_base = 0;
+int xrandr_error_base = 0;
 int xfixes_event_base = 0;
 char *process_name = NULL;
 HANDLE steam_overlay_event;
@@ -247,6 +251,12 @@ static inline BOOL ignore_error( Display *display, XErrorEvent *event )
         {
             if (event->error_code == xrender_error_base + BadPicture) return TRUE;
         }
+#endif
+#ifdef HAVE_X11_EXTENSIONS_XRANDR_H
+        /* outputs and CRTCs are destroyed when a monitor is unplugged or powered off,
+         * which can happen while we are still querying them */
+        if (xrandr_error_base && event->error_code >= xrandr_error_base &&
+            event->error_code < xrandr_error_base + RRNumberErrors) return TRUE;
 #endif
     }
     return FALSE;
